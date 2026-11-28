@@ -35,7 +35,7 @@ struct SolvrApp: App {
 
         Settings {
             TabView {
-                PrecisionSettingsView()
+                PrecisionSettingsView(access: appDelegate.access)
                     .tabItem { Label("General", systemImage: "gearshape") }
                 AppearanceSettingsView()
                     .tabItem { Label("Appearance", systemImage: "circle.lefthalf.filled") }

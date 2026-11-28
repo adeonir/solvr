@@ -105,7 +105,12 @@ struct AccessCoordinatorTests {
     }
 
     private func makeCoordinator() -> AccessCoordinator {
-        AccessCoordinator(presentation: presentation, presence: presence, defaults: defaults)
+        AccessCoordinator(
+            presentation: presentation,
+            presence: presence,
+            hotkeys: TestHotkeyRegistration(),
+            defaults: defaults
+        )
     }
 
     private func finishPendingMainQueueWork() async {

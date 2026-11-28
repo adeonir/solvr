@@ -70,7 +70,12 @@ private struct SettingsHeaderModifier: ViewModifier {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var settingsFieldDrawsBorder = false
+}
+
 private struct SettingsFieldModifier: ViewModifier {
+    let pointer: PointerStyle
     private let active = ActiveTheme()
     @FocusState private var isFocused: Bool
 
@@ -80,6 +85,7 @@ private struct SettingsFieldModifier: ViewModifier {
         } else {
             let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
             content
+                .environment(\.settingsFieldDrawsBorder, true)
                 .textFieldStyle(.plain)
                 .focused($isFocused)
                 .padding(.horizontal, 6)
@@ -91,7 +97,7 @@ private struct SettingsFieldModifier: ViewModifier {
                 )
                 .overlay(shape.strokeBorder(Color(active.theme.border)))
                 .contentShape(shape)
-                .pointerStyle(.horizontalText)
+                .pointerStyle(pointer)
         }
     }
 }
@@ -109,7 +115,7 @@ extension View {
         modifier(SettingsHeaderModifier())
     }
 
-    func settingsField() -> some View {
-        modifier(SettingsFieldModifier())
+    func settingsField(pointer: PointerStyle = .horizontalText) -> some View {
+        modifier(SettingsFieldModifier(pointer: pointer))
     }
 }

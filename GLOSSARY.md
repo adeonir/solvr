@@ -28,6 +28,10 @@ The app while Show in Menu Bar is off: it shows in the Dock, with its app menu a
 **Menu bar icon**:
 The icon of the app in the menu bar, whose menu holds Open Solvr, Settings… and Quit Solvr.
 
+**Global hotkey**:
+The shortcut that opens the sheet window from any app, in menu bar mode or Dock mode. It needs Command, Option, or Control, and none exists until the user records one in Settings.
+_Avoid_: global shortcut
+
 **Expression**:
 One line of a sheet that evaluates to a result.
 _Avoid_: calculation, formula, line

@@ -5,10 +5,14 @@ struct PrecisionSettingsView: View {
     static let generalKey = "generalPrecision"
     static let cryptoKey = "cryptoPrecision"
     static let showInMenuBarKey = "showInMenuBar"
+    static let globalHotkeyKey = "globalHotkey"
+
+    let access: AccessCoordinator
 
     @AppStorage(generalKey) private var generalPrecision = PrecisionSetting.generalDefault
     @AppStorage(cryptoKey) private var cryptoPrecision = PrecisionSetting.cryptoDefault
     @AppStorage(showInMenuBarKey) private var showInMenuBar = false
+    @AppStorage(globalHotkeyKey) private var globalHotkey: Shortcut?
     @State private var generalText = ""
     @State private var cryptoText = ""
     @FocusState private var focused: Field?
@@ -24,6 +28,37 @@ struct PrecisionSettingsView: View {
 
     private var cryptoValue: Int {
         PrecisionSetting.stored(cryptoPrecision, in: PrecisionSetting.cryptoRange, default: PrecisionSetting.cryptoDefault)
+    }
+
+    private var recorderTitle: String {
+        access.isRecordingHotkey ? "Type Shortcut" : globalHotkey?.displayText ?? "Record Shortcut"
+    }
+
+    private var hotkeyRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Global Hotkey")
+                Spacer()
+                ShortcutRecorder(title: recorderTitle, coordinator: access)
+                    .frame(width: 140, height: 22)
+                    .settingsField(pointer: .default)
+            }
+            .frame(height: AppearanceSettingsView.rowHeight)
+            Text("Another app or macOS may already hold the combination. Solvr does not check.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if let rejection = access.hotkeyRejection {
+                Text(rejection.message)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+            if access.isHotkeyInactive {
+                Text("The shortcut is not active because macOS could not register it.")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+        .settingsRow()
     }
 
     var body: some View {
@@ -58,6 +93,7 @@ struct PrecisionSettingsView: View {
                 Toggle("Show in Menu Bar", isOn: $showInMenuBar)
                     .frame(height: AppearanceSettingsView.rowHeight)
                     .settingsRow()
+                hotkeyRow
             } header: {
                 Text("Access").settingsHeader()
             }

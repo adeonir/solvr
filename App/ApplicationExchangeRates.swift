@@ -49,12 +49,14 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var access = AccessCoordinator(
         presentation: sheetWindows,
         presence: ActivationPolicyPresence(),
+        hotkeys: CarbonHotkeyRegistration(),
         defaults: .standard
     )
 
     func applicationDidFinishLaunching(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)
         access.applyStoredPresence()
+        access.registerStoredHotkey()
         // SwiftUI attaches the content of a new launch window only after this method returns.
         DispatchQueue.main.async {
             guard !NSApp.isHidden else { return }
