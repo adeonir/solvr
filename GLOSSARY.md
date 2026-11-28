@@ -16,6 +16,18 @@ _Avoid_: main window, editor window, document window
 The sheet most recently selected in any sheet window, which a new sheet window selects.
 _Avoid_: recent sheet, last sheet
 
+**Show in Menu Bar**:
+The option that moves the app from the Dock to the menu bar, and back to the Dock when turned off. It is off by default.
+
+**Menu bar mode**:
+The app while Show in Menu Bar is on: it shows the menu bar icon, with no Dock icon and no app menu.
+
+**Dock mode**:
+The app while Show in Menu Bar is off: it shows in the Dock, with its app menu and no menu bar icon.
+
+**Menu bar icon**:
+The icon of the app in the menu bar, whose menu holds Open Solvr, Settings… and Quit Solvr.
+
 **Expression**:
 One line of a sheet that evaluates to a result.
 _Avoid_: calculation, formula, line

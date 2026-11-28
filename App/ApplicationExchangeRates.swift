@@ -46,19 +46,27 @@ final class ApplicationExchangeRates: NSObject {
 @MainActor
 final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     let sheetWindows = SceneSheetWindowPresentation()
-    private(set) lazy var access = AccessCoordinator(presentation: sheetWindows)
+    private(set) lazy var access = AccessCoordinator(
+        presentation: sheetWindows,
+        presence: ActivationPolicyPresence(),
+        defaults: .standard
+    )
 
     func applicationDidFinishLaunching(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)
+        access.applyStoredPresence()
         // SwiftUI attaches the content of a new launch window only after this method returns.
         DispatchQueue.main.async {
             guard !NSApp.isHidden else { return }
-            self.access.openSheetWindow()
+            self.access.openSheetWindowOnLaunchOrReopen()
         }
     }
 
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
-        access.openSheetWindow()
+        // A reopen resets the activation policy to regular, so the sheet window opens after the reopen ends.
+        DispatchQueue.main.async {
+            self.access.openSheetWindowOnLaunchOrReopen()
+        }
         return false
     }
 

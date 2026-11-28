@@ -4,9 +4,11 @@ import SwiftUI
 struct PrecisionSettingsView: View {
     static let generalKey = "generalPrecision"
     static let cryptoKey = "cryptoPrecision"
+    static let showInMenuBarKey = "showInMenuBar"
 
     @AppStorage(generalKey) private var generalPrecision = PrecisionSetting.generalDefault
     @AppStorage(cryptoKey) private var cryptoPrecision = PrecisionSetting.cryptoDefault
+    @AppStorage(showInMenuBarKey) private var showInMenuBar = false
     @State private var generalText = ""
     @State private var cryptoText = ""
     @FocusState private var focused: Field?
@@ -51,6 +53,13 @@ struct PrecisionSettingsView: View {
                 .settingsRow()
             } header: {
                 Text("Calculation").settingsHeader()
+            }
+            Section {
+                Toggle("Show in Menu Bar", isOn: $showInMenuBar)
+                    .frame(height: AppearanceSettingsView.rowHeight)
+                    .settingsRow()
+            } header: {
+                Text("Access").settingsHeader()
             }
         }
         .formStyle(.grouped)

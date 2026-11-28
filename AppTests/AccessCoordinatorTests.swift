@@ -1,3 +1,4 @@
+import Foundation
 @testable import Solvr
 import Testing
 
@@ -5,6 +6,7 @@ import Testing
 final class TestSheetWindow: SheetWindow {
     let name: String
     var isMiniaturized = false
+    private(set) var isInFrontOfOtherApps = false
     private unowned let presentation: TestSheetWindowPresentation
 
     init(name: String, presentation: TestSheetWindowPresentation) {
@@ -19,12 +21,29 @@ final class TestSheetWindow: SheetWindow {
     func makeKeyAndOrderFront(_: Any?) {
         presentation.moveToFront(self)
     }
+
+    func orderFrontRegardless() {
+        isInFrontOfOtherApps = true
+        presentation.moveToFront(self)
+    }
+}
+
+@MainActor
+final class TestSettingsWindow: AppWindow {
+    var isInFrontOfOtherApps = true
+
+    func makeKeyAndOrderFront(_: Any?) {}
+
+    func orderFrontRegardless() {
+        isInFrontOfOtherApps = true
+    }
 }
 
 @MainActor
 final class TestSheetWindowPresentation: SheetWindowPresentation {
     private(set) var frontToBack: [TestSheetWindow] = []
     private(set) var isAppActive = false
+    var frontWindow: (any AppWindow)?
 
     @discardableResult
     func addWindow(named name: String) -> TestSheetWindow {
@@ -52,11 +71,155 @@ final class TestSheetWindowPresentation: SheetWindowPresentation {
 }
 
 @MainActor
+final class TestAppPresence: AppPresence {
+    enum Place {
+        case dock
+        case menuBar
+    }
+
+    private(set) var place: Place?
+    var afterMove: () -> Void = {}
+
+    func showInDock() {
+        place = .dock
+        afterMove()
+    }
+
+    func showInMenuBar() {
+        place = .menuBar
+        afterMove()
+    }
+}
+
+@MainActor
+@Suite(.serialized)
 struct AccessCoordinatorTests {
+    private static let suiteName = "dev.adeonir.labs.AppTests.AccessCoordinator"
     private let presentation = TestSheetWindowPresentation()
+    private let presence = TestAppPresence()
+    private let defaults: UserDefaults
+
+    init() throws {
+        defaults = try #require(UserDefaults(suiteName: Self.suiteName))
+        defaults.removePersistentDomain(forName: Self.suiteName)
+    }
+
+    private func makeCoordinator() -> AccessCoordinator {
+        AccessCoordinator(presentation: presentation, presence: presence, defaults: defaults)
+    }
+
+    private func finishPendingMainQueueWork() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+    }
+
+    @Test func applyingWithNoStoredChoiceShowsTheAppInTheDock() {
+        let coordinator = makeCoordinator()
+
+        coordinator.applyStoredPresence()
+
+        #expect(presence.place == .dock)
+    }
+
+    @Test func applyingAStoredShowInMenuBarChoiceMovesTheAppToTheMenuBar() {
+        defaults.set(true, forKey: PrecisionSettingsView.showInMenuBarKey)
+        defer { defaults.removePersistentDomain(forName: Self.suiteName) }
+        let coordinator = makeCoordinator()
+
+        coordinator.applyStoredPresence()
+
+        #expect(presence.place == .menuBar)
+    }
+
+    @Test func turningShowInMenuBarOffReturnsTheAppToTheDockWithItsWindowsOpen() {
+        defaults.set(true, forKey: PrecisionSettingsView.showInMenuBarKey)
+        defer { defaults.removePersistentDomain(forName: Self.suiteName) }
+        let coordinator = makeCoordinator()
+        coordinator.sheetWindowOpened(presentation.addWindow(named: "first"))
+        coordinator.sheetWindowOpened(presentation.addWindow(named: "second"))
+        coordinator.applyStoredPresence()
+        defaults.set(false, forKey: PrecisionSettingsView.showInMenuBarKey)
+
+        coordinator.showInMenuBarChanged()
+
+        #expect(presence.place == .dock)
+        #expect(presentation.frontToBack.map(\.name) == ["second", "first"])
+    }
+
+    @Test func changingShowInMenuBarKeepsTheSettingsWindowInFront() async {
+        defaults.set(true, forKey: PrecisionSettingsView.showInMenuBarKey)
+        defer { defaults.removePersistentDomain(forName: Self.suiteName) }
+        let settings = TestSettingsWindow()
+        presentation.frontWindow = settings
+        presence.afterMove = { [presentation] in
+            settings.isInFrontOfOtherApps = false
+            presentation.frontWindow = nil
+        }
+        let coordinator = makeCoordinator()
+
+        coordinator.showInMenuBarChanged()
+        await finishPendingMainQueueWork()
+
+        #expect(settings.isInFrontOfOtherApps)
+        #expect(presentation.isAppActive)
+    }
+
+    @Test func reopeningInMenuBarModeKeepsTheAppOutOfTheDockAndShowsTheSheetWindow() {
+        defaults.set(true, forKey: PrecisionSettingsView.showInMenuBarKey)
+        defer { defaults.removePersistentDomain(forName: Self.suiteName) }
+        let coordinator = makeCoordinator()
+        let window = presentation.addWindow(named: "open")
+        coordinator.sheetWindowOpened(window)
+        presence.showInDock()
+
+        coordinator.openSheetWindowOnLaunchOrReopen()
+
+        #expect(presence.place == .menuBar)
+        #expect(window.isInFrontOfOtherApps)
+        #expect(presentation.frontToBack.count == 1)
+        #expect(presentation.isAppActive)
+    }
+
+    @Test func reopeningInDockModeKeepsTheAppInTheDock() {
+        let coordinator = makeCoordinator()
+        coordinator.applyStoredPresence()
+        let window = presentation.addWindow(named: "open")
+        coordinator.sheetWindowOpened(window)
+
+        coordinator.openSheetWindowOnLaunchOrReopen()
+
+        #expect(presence.place == .dock)
+        #expect(presentation.frontToBack.map(\.name) == ["open"])
+        #expect(presentation.isAppActive)
+    }
+
+    @Test func aSheetWindowCreatedOnLaunchInMenuBarModeComesInFrontOfOtherApps() async throws {
+        defaults.set(true, forKey: PrecisionSettingsView.showInMenuBarKey)
+        defer { defaults.removePersistentDomain(forName: Self.suiteName) }
+        let coordinator = makeCoordinator()
+        coordinator.openSheetWindowOnLaunchOrReopen()
+        let created = try #require(presentation.frontToBack.first)
+
+        coordinator.sheetWindowOpened(created)
+        await finishPendingMainQueueWork()
+
+        #expect(created.isInFrontOfOtherApps)
+    }
+
+    @Test func openingSettingsActivatesTheAppBeforeShowingTheWindow() {
+        let coordinator = makeCoordinator()
+        var wasActiveWhenShown: Bool?
+
+        coordinator.openSettingsWindow {
+            wasActiveWhenShown = presentation.isAppActive
+        }
+
+        #expect(wasActiveWhenShown == true)
+    }
 
     @Test func openingWithNoSheetWindowCreatesOneAndActivatesTheApp() {
-        let coordinator = AccessCoordinator(presentation: presentation)
+        let coordinator = makeCoordinator()
 
         coordinator.openSheetWindow()
 
@@ -65,7 +228,7 @@ struct AccessCoordinatorTests {
     }
 
     @Test func openingWithAMinimizedSheetWindowRestoresItWithoutCreatingASecond() {
-        let coordinator = AccessCoordinator(presentation: presentation)
+        let coordinator = makeCoordinator()
         let window = presentation.addWindow(named: "minimized")
         coordinator.sheetWindowOpened(window)
         window.isMiniaturized = true
@@ -78,7 +241,7 @@ struct AccessCoordinatorTests {
     }
 
     @Test func openingBringsOnlyTheMostRecentlyActiveSheetWindowForward() {
-        let coordinator = AccessCoordinator(presentation: presentation)
+        let coordinator = makeCoordinator()
         let first = presentation.addWindow(named: "first")
         let second = presentation.addWindow(named: "second")
         let third = presentation.addWindow(named: "third")
@@ -96,7 +259,7 @@ struct AccessCoordinatorTests {
     }
 
     @Test func openingAfterTheLastSheetWindowClosesCreatesOne() {
-        let coordinator = AccessCoordinator(presentation: presentation)
+        let coordinator = makeCoordinator()
         let window = presentation.addWindow(named: "closed")
         coordinator.sheetWindowOpened(window)
         coordinator.sheetWindowActivated(window)
@@ -109,7 +272,7 @@ struct AccessCoordinatorTests {
     }
 
     @Test func openingSkipsAClosedSheetWindowForTheOneStillOpen() {
-        let coordinator = AccessCoordinator(presentation: presentation)
+        let coordinator = makeCoordinator()
         let remaining = presentation.addWindow(named: "remaining")
         let closed = presentation.addWindow(named: "closed")
         for window in [remaining, closed] {

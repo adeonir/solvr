@@ -7,6 +7,7 @@ import SwiftUI
 struct SolvrApp: App {
     @NSApplicationDelegateAdaptor(SolvrApplicationDelegate.self) private var appDelegate
     @AppStorage(AppearanceMode.key) private var modeName = AppearanceMode.auto.rawValue
+    @AppStorage(PrecisionSettingsView.showInMenuBarKey) private var showInMenuBar = false
     @Environment(\.openWindow) private var openWindow
 
     /// Set on the app rather than through preferredColorScheme: a nil color
@@ -26,6 +27,11 @@ struct SolvrApp: App {
                 .onChange(of: modeName, initial: true) { applyAppearance() }
         }
         .defaultSize(width: 648, height: 498)
+        .onChange(of: showInMenuBar) { appDelegate.access.showInMenuBarChanged() }
+
+        MenuBarExtra("Solvr", systemImage: "equal.square", isInserted: $showInMenuBar) {
+            AccessMenu(coordinator: appDelegate.access)
+        }
 
         Settings {
             TabView {
