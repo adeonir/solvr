@@ -4,8 +4,9 @@ import Testing
 
 struct LastOpenedSheetTests {
     @Test func aNewSheetWindowSelectsTheLastOpenedSheet() throws {
-        let suiteName = "LastOpenedSheetTests.\(UUID().uuidString)"
+        let suiteName = "dev.adeonir.labs.AppTests.LastOpenedSheet"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let sheetIDs = [UUID(), UUID(), UUID()]
         let earlierWindow = LastOpenedSheet(defaults: defaults)
