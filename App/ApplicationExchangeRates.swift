@@ -45,8 +45,21 @@ final class ApplicationExchangeRates: NSObject {
 
 @MainActor
 final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
+    let sheetWindows = SceneSheetWindowPresentation()
+    private(set) lazy var access = AccessCoordinator(presentation: sheetWindows)
+
     func applicationDidFinishLaunching(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)
+        // SwiftUI attaches the content of a new launch window only after this method returns.
+        DispatchQueue.main.async {
+            guard !NSApp.isHidden else { return }
+            self.access.openSheetWindow()
+        }
+    }
+
+    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        access.openSheetWindow()
+        return false
     }
 
     func applicationDidBecomeActive(_: Notification) {

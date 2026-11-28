@@ -8,6 +8,14 @@ A text calculator for the Mac. This glossary defines the words that the product,
 A saved, named page of text that holds expressions, variables, headings, comments, and text lines, in a format close to Markdown. Variables and earlier expressions in a sheet keep their meaning until someone deletes them.
 _Avoid_: note, calculation, document, file
 
+**Sheet window**:
+A window of the app that shows the list of sheets and one open sheet. The Settings window is not a sheet window.
+_Avoid_: main window, editor window, document window
+
+**Last opened sheet**:
+The sheet most recently selected in any sheet window, which a new sheet window selects.
+_Avoid_: recent sheet, last sheet
+
 **Expression**:
 One line of a sheet that evaluates to a result.
 _Avoid_: calculation, formula, line

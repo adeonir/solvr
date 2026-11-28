@@ -7,6 +7,7 @@ import SwiftUI
 struct SolvrApp: App {
     @NSApplicationDelegateAdaptor(SolvrApplicationDelegate.self) private var appDelegate
     @AppStorage(AppearanceMode.key) private var modeName = AppearanceMode.auto.rawValue
+    @Environment(\.openWindow) private var openWindow
 
     /// Set on the app rather than through preferredColorScheme: a nil color
     /// scheme does not return a window to the macOS appearance until the
@@ -16,8 +17,12 @@ struct SolvrApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Solvr") {
+        // A launch can restore no window, so the action cannot come from the view of a window.
+        let _ = appDelegate.sheetWindows.openWindow = openWindow
+
+        WindowGroup("Solvr", id: SceneSheetWindowPresentation.sceneID) {
             SheetEditorView()
+                .background(SheetWindowTracker(coordinator: appDelegate.access))
                 .onChange(of: modeName, initial: true) { applyAppearance() }
         }
         .defaultSize(width: 648, height: 498)
@@ -96,6 +101,7 @@ private struct SheetEditorView: View {
     @State private var sheetToDelete: StoredSheet?
     private let store = SheetStore(folder: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "Solvr/Sheets"))
     private let logger = Logger(subsystem: "Solvr", category: "SheetStore")
+    private let lastOpenedSheet = LastOpenedSheet()
 
     private var palette: Palette {
         Palette(Theme.active(
@@ -193,7 +199,7 @@ private struct SheetEditorView: View {
             guard let sheet = sheets.first(where: { $0.id == id }) else { return }
             sheetText = sheet.text
             sheetTitle = sheet.title
-            UserDefaults.standard.set(sheet.id.uuidString, forKey: "lastOpenedSheetID")
+            lastOpenedSheet.record(sheet.id)
             openSheet()
         }
         .onChange(of: titleFocused) { _, focused in
@@ -307,8 +313,7 @@ private struct SheetEditorView: View {
                 let sheet = try store.create(title: "Untitled")
                 sheets = [sheet]
             }
-            let lastOpened = UserDefaults.standard.string(forKey: "lastOpenedSheetID").flatMap(UUID.init(uuidString:))
-            selectedID = SheetLaunch.selection(in: sheets.map(\.id), lastOpened: lastOpened)
+            selectedID = lastOpenedSheet.selection(in: sheets.map(\.id))
         } catch {
             logger.error("Could not list sheets: \(error.localizedDescription)")
         }
