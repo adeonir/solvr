@@ -8,12 +8,12 @@ A text calculator for the Mac. This glossary defines the words that the product,
 A saved, named page of text that holds expressions, variables, headings, comments, and text lines, in a format close to Markdown. Variables and earlier expressions in a sheet keep their meaning until someone deletes them.
 _Avoid_: note, calculation, document, file
 
-**Sheet window**:
-A window of the app that shows the list of sheets and one open sheet. The Settings window is not a sheet window.
-_Avoid_: main window, editor window, document window
+**Main window**:
+A window of the app that shows the list of sheets and one open sheet. The Settings window is not a main window.
+_Avoid_: sheet window, editor window, document window
 
 **Last opened sheet**:
-The sheet most recently selected in any sheet window, which a new sheet window selects.
+The sheet most recently selected in any main window, which a new main window selects.
 _Avoid_: recent sheet, last sheet
 
 **Show in Menu Bar**:
@@ -23,7 +23,7 @@ The option that puts the menu bar icon in the menu bar, and takes it away when t
 The icon of the app in the menu bar, whose menu holds Open Solvr, Settings… and Quit Solvr.
 
 **Global hotkey**:
-The shortcut that opens the sheet window from any app. It needs Command, Option, or Control, and none exists until the user records one in Settings.
+The shortcut that opens the main window from any app. It needs Command, Option, or Control, and none exists until the user records one in Settings.
 _Avoid_: global shortcut
 
 **Launch at Login**:

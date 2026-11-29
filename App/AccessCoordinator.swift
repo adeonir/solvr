@@ -28,7 +28,7 @@ extension SheetWindowPresentation {
 
 @MainActor
 protocol HotkeyRegistration: AnyObject {
-    /// Replaces any earlier registration. A press opens the sheet window of the coordinator.
+    /// Replaces any earlier registration. A press opens the main window of the coordinator.
     func register(_ shortcut: Shortcut, opening coordinator: AccessCoordinator) throws
     func unregister()
 }
