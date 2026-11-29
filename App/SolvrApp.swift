@@ -28,8 +28,11 @@ struct SolvrApp: App {
         }
         .defaultSize(width: 648, height: 498)
 
-        MenuBarExtra("Solvr", systemImage: "equal.square", isInserted: $showInMenuBar) {
+        MenuBarExtra(isInserted: $showInMenuBar) {
             AccessMenu(coordinator: appDelegate.access)
+        } label: {
+            Image("MenuBarIcon")
+                .accessibilityLabel("Solvr")
         }
 
         Settings {
