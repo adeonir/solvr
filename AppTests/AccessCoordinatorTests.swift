@@ -249,7 +249,7 @@ struct AccessCoordinatorTests {
         coordinator.setLaunchAtLogin(true)
 
         #expect(!coordinator.isLaunchAtLoginOn)
-        #expect(coordinator.launchAtLoginFailure != nil)
+        #expect(coordinator.launchAtLoginFailure == .registrationFailed)
     }
 
     @Test func aRegistrationThatReportsNotFoundLeavesLaunchAtLoginOffWithAMessage() {
@@ -259,7 +259,7 @@ struct AccessCoordinatorTests {
         coordinator.setLaunchAtLogin(true)
 
         #expect(!coordinator.isLaunchAtLoginOn)
-        #expect(coordinator.launchAtLoginFailure != nil)
+        #expect(coordinator.launchAtLoginFailure == .registrationFailed)
     }
 
     @Test func aRemovalThatThrowsShowsTheStatusMacOSReportsAndAMessage() {
@@ -270,7 +270,7 @@ struct AccessCoordinatorTests {
         coordinator.setLaunchAtLogin(false)
 
         #expect(coordinator.launchAtLoginStatus == .enabled)
-        #expect(coordinator.launchAtLoginFailure != nil)
+        #expect(coordinator.launchAtLoginFailure == .removalFailed(.enabled))
     }
 
     @Test func openingLoginItemsAsksMacOSToOpenIt() {
