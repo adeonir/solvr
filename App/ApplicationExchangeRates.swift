@@ -56,13 +56,16 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)
         access.registerStoredHotkey()
-        // A login launch is not a default launch, and opens no window.
-        guard notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool ?? true else { return }
+        guard !Self.isLoginLaunch(notification) else { return }
         // SwiftUI attaches the content of a new launch window only after this method returns.
         DispatchQueue.main.async {
             guard !NSApp.isHidden else { return }
             self.access.openSheetWindow()
         }
+    }
+
+    private static func isLoginLaunch(_ notification: Notification) -> Bool {
+        !(notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool ?? true)
     }
 
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {

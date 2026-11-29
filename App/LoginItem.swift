@@ -23,8 +23,7 @@ enum LoginItemStatus: Equatable {
 
 @MainActor
 protocol LoginItem: AnyObject {
-    /// Reports whether the app runs from a location where macOS accepts a login item.
-    var isAvailable: Bool { get }
+    var isInApprovedLocation: Bool { get }
     var status: LoginItemStatus { get }
     func register() throws
     func unregister() throws
@@ -33,7 +32,7 @@ protocol LoginItem: AnyObject {
 
 @MainActor
 final class SystemLoginItem: LoginItem {
-    var isAvailable: Bool {
+    var isInApprovedLocation: Bool {
         Bundle.main.bundlePath.hasPrefix("/Applications/")
     }
 

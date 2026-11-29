@@ -28,8 +28,7 @@ extension SheetWindowPresentation {
 
 @MainActor
 protocol HotkeyRegistration: AnyObject {
-    /// Replaces any earlier registration. A press opens the main window of the coordinator.
-    func register(_ shortcut: Shortcut, opening coordinator: AccessCoordinator) throws
+    func replaceRegistration(_ shortcut: Shortcut, opening coordinator: AccessCoordinator) throws
     func unregister()
 }
 
@@ -69,7 +68,7 @@ final class AccessCoordinator {
     private(set) var launchAtLoginFailure: LaunchAtLoginFailure?
 
     var isLaunchAtLoginAvailable: Bool {
-        loginItem.isAvailable
+        loginItem.isInApprovedLocation
     }
 
     var isLaunchAtLoginOn: Bool {
@@ -171,7 +170,7 @@ final class AccessCoordinator {
     func registerStoredHotkey() {
         guard let hotkey else { return }
         do {
-            try hotkeys.register(hotkey, opening: self)
+            try hotkeys.replaceRegistration(hotkey, opening: self)
             isHotkeyInactive = false
         } catch {
             isHotkeyInactive = true
@@ -211,7 +210,7 @@ final class AccessCoordinator {
     private func record(_ shortcut: Shortcut) {
         isRecordingHotkey = false
         do {
-            try hotkeys.register(shortcut, opening: self)
+            try hotkeys.replaceRegistration(shortcut, opening: self)
             hotkey = shortcut
             defaults.set(shortcut.rawValue, forKey: PrecisionSettingsView.globalHotkeyKey)
             isHotkeyInactive = false

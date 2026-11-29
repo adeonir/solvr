@@ -56,7 +56,7 @@ struct TestLoginItemError: Error {}
 
 @MainActor
 final class TestLoginItem: LoginItem {
-    var isAvailable = true
+    var isInApprovedLocation = true
     var status: LoginItemStatus = .notRegistered
     var registrationOutcome: Result<LoginItemStatus, TestLoginItemError> = .success(.enabled)
     var removalOutcome: Result<LoginItemStatus, TestLoginItemError> = .success(.notRegistered)
@@ -289,7 +289,7 @@ struct AccessCoordinatorTests {
     }
 
     @Test func launchAtLoginIsUnavailableOutsideApplications() {
-        loginItem.isAvailable = false
+        loginItem.isInApprovedLocation = false
         let coordinator = makeCoordinator()
 
         #expect(!coordinator.isLaunchAtLoginAvailable)

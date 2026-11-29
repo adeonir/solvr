@@ -12,7 +12,7 @@ final class CarbonHotkeyRegistration: HotkeyRegistration {
     private var handler: EventHandlerRef?
     private var hotkey: EventHotKeyRef?
 
-    func register(_ shortcut: Shortcut, opening coordinator: AccessCoordinator) throws {
+    func replaceRegistration(_ shortcut: Shortcut, opening coordinator: AccessCoordinator) throws {
         unregister()
         try installHandler(opening: coordinator)
         let status = RegisterEventHotKey(

@@ -10,7 +10,7 @@ final class TestHotkeyRegistration: HotkeyRegistration {
     private(set) var registered: Shortcut?
     var failing: [Shortcut] = []
 
-    func register(_ shortcut: Shortcut, opening _: AccessCoordinator) throws {
+    func replaceRegistration(_ shortcut: Shortcut, opening _: AccessCoordinator) throws {
         guard !failing.contains(shortcut) else { throw Failure() }
         registered = shortcut
     }
