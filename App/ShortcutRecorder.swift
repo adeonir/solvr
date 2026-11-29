@@ -62,7 +62,8 @@ final class ShortcutRecorderButton: NSButton {
     }
 
     @objc private func startRecording() {
-        guard keyMonitor == nil, window?.makeFirstResponder(self) == true else { return }
+        guard keyMonitor == nil else { return }
+        window?.makeFirstResponder(self)
         coordinator.startRecordingHotkey()
         // A monitor takes the key before a menu or the window can act on it as a key equivalent.
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
