@@ -101,6 +101,9 @@ final class AccessCoordinator {
 
     func readLaunchAtLoginStatus() {
         launchAtLoginStatus = loginItem.status
+        if launchAtLoginStatus.isOn {
+            launchAtLoginFailure = nil
+        }
     }
 
     func setLaunchAtLogin(_ isOn: Bool) {
