@@ -6,9 +6,16 @@ final class SceneSheetWindowPresentation: SheetWindowPresentation {
     static let sceneID = "sheet"
 
     var openWindow: OpenWindowAction?
+    private var isCreationPending = false
 
     func createSheetWindow() {
-        openWindow?(id: Self.sceneID)
+        guard !isCreationPending, let openWindow else { return }
+        isCreationPending = true
+        openWindow(id: Self.sceneID)
+    }
+
+    func sheetWindowDidAttach() {
+        isCreationPending = false
     }
 
     func activateApp() {

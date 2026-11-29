@@ -18,7 +18,12 @@ extension NSWindow: SheetWindow {}
 @MainActor
 protocol SheetWindowPresentation: AnyObject {
     func createSheetWindow()
+    func sheetWindowDidAttach()
     func activateApp()
+}
+
+extension SheetWindowPresentation {
+    func sheetWindowDidAttach() {}
 }
 
 @MainActor
@@ -128,6 +133,7 @@ final class AccessCoordinator {
 
     func sheetWindowOpened(_ window: any SheetWindow) {
         sheetWindows.append(window)
+        presentation.sheetWindowDidAttach()
     }
 
     func sheetWindowActivated(_ window: any SheetWindow) {
