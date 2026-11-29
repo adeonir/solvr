@@ -17,19 +17,13 @@ The sheet most recently selected in any sheet window, which a new sheet window s
 _Avoid_: recent sheet, last sheet
 
 **Show in Menu Bar**:
-The option that moves the app from the Dock to the menu bar, and back to the Dock when turned off. It is off by default.
-
-**Menu bar mode**:
-The app while Show in Menu Bar is on: it shows the menu bar icon, with no Dock icon and no app menu.
-
-**Dock mode**:
-The app while Show in Menu Bar is off: it shows in the Dock, with its app menu and no menu bar icon.
+The option that puts the menu bar icon in the menu bar, and takes it away when turned off. It is off by default, and the app keeps its Dock icon either way.
 
 **Menu bar icon**:
 The icon of the app in the menu bar, whose menu holds Open Solvr, Settings… and Quit Solvr.
 
 **Global hotkey**:
-The shortcut that opens the sheet window from any app, in menu bar mode or Dock mode. It needs Command, Option, or Control, and none exists until the user records one in Settings.
+The shortcut that opens the sheet window from any app. It needs Command, Option, or Control, and none exists until the user records one in Settings.
 _Avoid_: global shortcut
 
 **Launch at Login**:

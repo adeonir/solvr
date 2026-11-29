@@ -27,7 +27,6 @@ struct SolvrApp: App {
                 .onChange(of: modeName, initial: true) { applyAppearance() }
         }
         .defaultSize(width: 648, height: 498)
-        .onChange(of: showInMenuBar) { appDelegate.access.showInMenuBarChanged() }
 
         MenuBarExtra("Solvr", systemImage: "equal.square", isInserted: $showInMenuBar) {
             AccessMenu(coordinator: appDelegate.access)

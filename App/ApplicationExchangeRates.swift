@@ -48,7 +48,6 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     let sheetWindows = SceneSheetWindowPresentation()
     private(set) lazy var access = AccessCoordinator(
         presentation: sheetWindows,
-        presence: ActivationPolicyPresence(),
         hotkeys: CarbonHotkeyRegistration(),
         loginItem: SystemLoginItem(),
         defaults: .standard
@@ -56,19 +55,17 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)
-        access.applyStoredPresence()
         access.registerStoredHotkey()
         // SwiftUI attaches the content of a new launch window only after this method returns.
         DispatchQueue.main.async {
             guard !NSApp.isHidden else { return }
-            self.access.openSheetWindowOnLaunchOrReopen()
+            self.access.openSheetWindow()
         }
     }
 
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
-        // A reopen resets the activation policy to regular, so the sheet window opens after the reopen ends.
         DispatchQueue.main.async {
-            self.access.openSheetWindowOnLaunchOrReopen()
+            self.access.openSheetWindow()
         }
         return false
     }

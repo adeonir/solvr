@@ -38,7 +38,6 @@ struct HotkeyTests {
     private func makeCoordinator() -> AccessCoordinator {
         AccessCoordinator(
             presentation: TestSheetWindowPresentation(),
-            presence: TestAppPresence(),
             hotkeys: hotkeys,
             loginItem: TestLoginItem(),
             defaults: defaults

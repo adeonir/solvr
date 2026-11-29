@@ -23,12 +23,6 @@ protocol SheetWindowPresentation: AnyObject {
 }
 
 @MainActor
-protocol AppPresence: AnyObject {
-    func showInDock()
-    func showInMenuBar()
-}
-
-@MainActor
 protocol HotkeyRegistration: AnyObject {
     /// Replaces any earlier registration. A press opens the sheet window of the coordinator.
     func register(_ shortcut: Shortcut, opening coordinator: AccessCoordinator) throws
@@ -83,22 +77,18 @@ final class AccessCoordinator {
     }
 
     @ObservationIgnored private let presentation: SheetWindowPresentation
-    @ObservationIgnored private let presence: AppPresence
     @ObservationIgnored private let hotkeys: HotkeyRegistration
     @ObservationIgnored private let loginItem: LoginItem
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var sheetWindows: [any SheetWindow] = []
-    @ObservationIgnored private var ordersNextSheetWindowForward = false
 
     init(
         presentation: SheetWindowPresentation,
-        presence: AppPresence,
         hotkeys: HotkeyRegistration,
         loginItem: LoginItem,
         defaults: UserDefaults
     ) {
         self.presentation = presentation
-        self.presence = presence
         self.hotkeys = hotkeys
         self.loginItem = loginItem
         self.defaults = defaults
@@ -133,34 +123,12 @@ final class AccessCoordinator {
         loginItem.openLoginItemsSettings()
     }
 
-    private var showsInMenuBar: Bool {
-        defaults.bool(forKey: PrecisionSettingsView.showInMenuBarKey)
-    }
-
     private var storedHotkey: Shortcut? {
         defaults.string(forKey: PrecisionSettingsView.globalHotkeyKey).flatMap(Shortcut.init(rawValue:))
     }
 
-    func applyStoredPresence() {
-        if showsInMenuBar {
-            presence.showInMenuBar()
-        } else {
-            presence.showInDock()
-        }
-    }
-
-    func showInMenuBarChanged() {
-        applyStoredPresence()
-    }
-
     func sheetWindowOpened(_ window: any SheetWindow) {
         sheetWindows.append(window)
-        guard ordersNextSheetWindowForward else { return }
-        ordersNextSheetWindowForward = false
-        // A new window reports itself while SwiftUI still attaches its content, so ordering waits a turn.
-        DispatchQueue.main.async {
-            window.orderFrontRegardless()
-        }
     }
 
     func sheetWindowActivated(_ window: any SheetWindow) {
@@ -170,18 +138,6 @@ final class AccessCoordinator {
 
     func sheetWindowClosed(_ window: any SheetWindow) {
         remove(window)
-    }
-
-    func openSheetWindowOnLaunchOrReopen() {
-        guard showsInMenuBar else {
-            openSheetWindow()
-            return
-        }
-        presence.showInMenuBar()
-        let existingWindow = sheetWindows.first
-        ordersNextSheetWindowForward = existingWindow == nil
-        openSheetWindow()
-        existingWindow?.orderFrontRegardless()
     }
 
     func openSettingsWindow(_ open: () -> Void) {
