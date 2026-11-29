@@ -14,7 +14,7 @@ The author uses a text calculator for quick calculations during work and wants c
 
 ## Proposed outcome
 
-Users can access the app through the Dock or menu bar, open it from any app with a global hotkey, and have it open at login.
+Users can access the app through the Dock and, with Show in Menu Bar on, the menu bar, open it from any app with a global hotkey, and have it open at login.
 
 ## Affected users and systems
 
@@ -22,8 +22,7 @@ The author and other Mac users with the same use cases; the macOS Dock, menu bar
 
 ## Constraints
 
-- The app appears either in the Dock or in the menu bar. Show in Menu Bar is off by default.
-- Enabling Show in Menu Bar moves the app from the Dock to the menu bar; disabling it moves the app back.
+- The app appears in the Dock. Show in Menu Bar adds the menu bar icon and keeps the Dock icon, and is off by default.
 - The menu bar icon menu opens the window, opens Settings, and quits the app.
 - A global hotkey opens the app from any other app. Launch at Login opens the app when the user logs in to macOS.
 - Users configure the global hotkey in Settings. No global hotkey is configured by default.
