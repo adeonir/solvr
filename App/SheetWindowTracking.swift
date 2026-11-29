@@ -7,10 +7,6 @@ final class SceneSheetWindowPresentation: SheetWindowPresentation {
 
     var openWindow: OpenWindowAction?
 
-    var frontWindow: (any AppWindow)? {
-        NSApp.keyWindow
-    }
-
     func createSheetWindow() {
         openWindow?(id: Self.sceneID)
     }

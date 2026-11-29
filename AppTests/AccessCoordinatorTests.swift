@@ -29,21 +29,9 @@ final class TestSheetWindow: SheetWindow {
 }
 
 @MainActor
-final class TestSettingsWindow: AppWindow {
-    var isInFrontOfOtherApps = true
-
-    func makeKeyAndOrderFront(_: Any?) {}
-
-    func orderFrontRegardless() {
-        isInFrontOfOtherApps = true
-    }
-}
-
-@MainActor
 final class TestSheetWindowPresentation: SheetWindowPresentation {
     private(set) var frontToBack: [TestSheetWindow] = []
     private(set) var isAppActive = false
-    var frontWindow: (any AppWindow)?
 
     @discardableResult
     func addWindow(named name: String) -> TestSheetWindow {
@@ -181,22 +169,19 @@ struct AccessCoordinatorTests {
         #expect(presentation.frontToBack.map(\.name) == ["second", "first"])
     }
 
-    @Test func changingShowInMenuBarKeepsTheSettingsWindowInFront() async {
+    @Test func changingShowInMenuBarMovesTheAppWithoutTouchingItsWindows() {
+        let coordinator = makeCoordinator()
+        let window = presentation.addWindow(named: "open")
+        coordinator.sheetWindowOpened(window)
         defaults.set(true, forKey: PrecisionSettingsView.showInMenuBarKey)
         defer { defaults.removePersistentDomain(forName: Self.suiteName) }
-        let settings = TestSettingsWindow()
-        presentation.frontWindow = settings
-        presence.afterMove = { [presentation] in
-            settings.isInFrontOfOtherApps = false
-            presentation.frontWindow = nil
-        }
-        let coordinator = makeCoordinator()
 
         coordinator.showInMenuBarChanged()
-        await finishPendingMainQueueWork()
 
-        #expect(settings.isInFrontOfOtherApps)
-        #expect(presentation.isAppActive)
+        #expect(presence.place == .menuBar)
+        #expect(!presentation.isAppActive)
+        #expect(!window.isInFrontOfOtherApps)
+        #expect(presentation.frontToBack.map(\.name) == ["open"])
     }
 
     @Test func reopeningInMenuBarModeKeepsTheAppOutOfTheDockAndShowsTheSheetWindow() {

@@ -18,7 +18,6 @@ extension NSWindow: SheetWindow {}
 
 @MainActor
 protocol SheetWindowPresentation: AnyObject {
-    var frontWindow: (any AppWindow)? { get }
     func createSheetWindow()
     func activateApp()
 }
@@ -151,15 +150,7 @@ final class AccessCoordinator {
     }
 
     func showInMenuBarChanged() {
-        let frontWindow = presentation.frontWindow
         applyStoredPresence()
-        guard let frontWindow else { return }
-        // macOS can send the app behind other apps after the activation policy change returns.
-        DispatchQueue.main.async { [presentation] in
-            presentation.activateApp()
-            frontWindow.makeKeyAndOrderFront(nil)
-            frontWindow.orderFrontRegardless()
-        }
     }
 
     func sheetWindowOpened(_ window: any SheetWindow) {
