@@ -48,25 +48,90 @@ enum HotkeyRejection: Equatable {
     }
 }
 
+enum LaunchAtLoginFailure: Equatable {
+    case registrationFailed
+    case removalFailed(LoginItemStatus)
+
+    var message: String {
+        switch self {
+        case .registrationFailed:
+            "macOS could not register Solvr to open at login."
+        case let .removalFailed(status):
+            "macOS could not remove the login item, and reports it as \(status.displayText)."
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class AccessCoordinator {
     private(set) var isRecordingHotkey = false
     private(set) var isHotkeyInactive = false
     private(set) var hotkeyRejection: HotkeyRejection?
+    private(set) var launchAtLoginStatus: LoginItemStatus
+    private(set) var launchAtLoginFailure: LaunchAtLoginFailure?
+
+    var isLaunchAtLoginAvailable: Bool {
+        loginItem.isAvailable
+    }
+
+    var isLaunchAtLoginOn: Bool {
+        launchAtLoginStatus.isOn
+    }
+
+    var needsLaunchAtLoginApproval: Bool {
+        launchAtLoginStatus == .requiresApproval
+    }
 
     @ObservationIgnored private let presentation: SheetWindowPresentation
     @ObservationIgnored private let presence: AppPresence
     @ObservationIgnored private let hotkeys: HotkeyRegistration
+    @ObservationIgnored private let loginItem: LoginItem
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var sheetWindows: [any SheetWindow] = []
     @ObservationIgnored private var ordersNextSheetWindowForward = false
 
-    init(presentation: SheetWindowPresentation, presence: AppPresence, hotkeys: HotkeyRegistration, defaults: UserDefaults) {
+    init(
+        presentation: SheetWindowPresentation,
+        presence: AppPresence,
+        hotkeys: HotkeyRegistration,
+        loginItem: LoginItem,
+        defaults: UserDefaults
+    ) {
         self.presentation = presentation
         self.presence = presence
         self.hotkeys = hotkeys
+        self.loginItem = loginItem
         self.defaults = defaults
+        launchAtLoginStatus = loginItem.status
+    }
+
+    func readLaunchAtLoginStatus() {
+        launchAtLoginStatus = loginItem.status
+    }
+
+    func setLaunchAtLogin(_ isOn: Bool) {
+        launchAtLoginFailure = nil
+        do {
+            if isOn {
+                try loginItem.register()
+            } else {
+                try loginItem.unregister()
+            }
+        } catch {
+            let status = loginItem.status
+            launchAtLoginStatus = status
+            launchAtLoginFailure = isOn ? .registrationFailed : .removalFailed(status)
+            return
+        }
+        launchAtLoginStatus = loginItem.status
+        if isOn, launchAtLoginStatus == .notFound {
+            launchAtLoginFailure = .registrationFailed
+        }
+    }
+
+    func openLoginItemsSettings() {
+        loginItem.openLoginItemsSettings()
     }
 
     private var showsInMenuBar: Bool {

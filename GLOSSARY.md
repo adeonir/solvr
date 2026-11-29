@@ -32,6 +32,9 @@ The icon of the app in the menu bar, whose menu holds Open Solvr, Settings… an
 The shortcut that opens the sheet window from any app, in menu bar mode or Dock mode. It needs Command, Option, or Control, and none exists until the user records one in Settings.
 _Avoid_: global shortcut
 
+**Launch at Login**:
+The option that opens the app when the user logs in to macOS. It is off by default, and available only when the app runs from `/Applications`.
+
 **Expression**:
 One line of a sheet that evaluates to a result.
 _Avoid_: calculation, formula, line

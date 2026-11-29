@@ -91,12 +91,40 @@ final class TestAppPresence: AppPresence {
     }
 }
 
+struct TestLoginItemError: Error {}
+
+@MainActor
+final class TestLoginItem: LoginItem {
+    var isAvailable = true
+    var status: LoginItemStatus = .notRegistered
+    var registrationOutcome: Result<LoginItemStatus, TestLoginItemError> = .success(.enabled)
+    var removalOutcome: Result<LoginItemStatus, TestLoginItemError> = .success(.notRegistered)
+    private(set) var registrationCount = 0
+    private(set) var removalCount = 0
+    private(set) var didOpenLoginItemsSettings = false
+
+    func register() throws {
+        registrationCount += 1
+        status = try registrationOutcome.get()
+    }
+
+    func unregister() throws {
+        removalCount += 1
+        status = try removalOutcome.get()
+    }
+
+    func openLoginItemsSettings() {
+        didOpenLoginItemsSettings = true
+    }
+}
+
 @MainActor
 @Suite(.serialized)
 struct AccessCoordinatorTests {
     private static let suiteName = "dev.adeonir.labs.AppTests.AccessCoordinator"
     private let presentation = TestSheetWindowPresentation()
     private let presence = TestAppPresence()
+    private let loginItem = TestLoginItem()
     private let defaults: UserDefaults
 
     init() throws {
@@ -109,6 +137,7 @@ struct AccessCoordinatorTests {
             presentation: presentation,
             presence: presence,
             hotkeys: TestHotkeyRegistration(),
+            loginItem: loginItem,
             defaults: defaults
         )
     }
@@ -290,5 +319,119 @@ struct AccessCoordinatorTests {
         coordinator.openSheetWindow()
 
         #expect(presentation.frontToBack.map(\.name) == ["remaining"])
+    }
+
+    @Test(arguments: [
+        (LoginItemStatus.notRegistered, false),
+        (.enabled, true),
+        (.requiresApproval, false),
+        (.notFound, false)
+    ])
+    func theLaunchAtLoginToggleShowsTheStatusMacOSReports(status: LoginItemStatus, isOn: Bool) {
+        loginItem.status = status
+        let coordinator = makeCoordinator()
+
+        #expect(coordinator.isLaunchAtLoginOn == isOn)
+    }
+
+    @Test func aLoginItemWaitingForApprovalShowsTheApprovalState() {
+        loginItem.status = .requiresApproval
+        let coordinator = makeCoordinator()
+
+        #expect(coordinator.needsLaunchAtLoginApproval)
+    }
+
+    @Test func readingTheStatusAgainShowsAChangeMadeInSystemSettings() {
+        loginItem.status = .enabled
+        let coordinator = makeCoordinator()
+        #expect(coordinator.isLaunchAtLoginOn)
+
+        loginItem.status = .notRegistered
+        coordinator.readLaunchAtLoginStatus()
+
+        #expect(!coordinator.isLaunchAtLoginOn)
+    }
+
+    @Test func turningLaunchAtLoginOnRegistersTheItem() {
+        loginItem.registrationOutcome = .success(.enabled)
+        let coordinator = makeCoordinator()
+
+        coordinator.setLaunchAtLogin(true)
+
+        #expect(loginItem.registrationCount == 1)
+        #expect(coordinator.isLaunchAtLoginOn)
+    }
+
+    @Test func turningLaunchAtLoginOnCanShowTheApprovalState() {
+        loginItem.registrationOutcome = .success(.requiresApproval)
+        let coordinator = makeCoordinator()
+
+        coordinator.setLaunchAtLogin(true)
+
+        #expect(coordinator.needsLaunchAtLoginApproval)
+    }
+
+    @Test func turningLaunchAtLoginOffRemovesTheItem() {
+        loginItem.status = .enabled
+        loginItem.removalOutcome = .success(.notRegistered)
+        let coordinator = makeCoordinator()
+
+        coordinator.setLaunchAtLogin(false)
+
+        #expect(loginItem.removalCount == 1)
+        #expect(!coordinator.isLaunchAtLoginOn)
+    }
+
+    @Test func aRegistrationThatThrowsLeavesLaunchAtLoginOffWithAMessage() {
+        loginItem.registrationOutcome = .failure(TestLoginItemError())
+        let coordinator = makeCoordinator()
+
+        coordinator.setLaunchAtLogin(true)
+
+        #expect(!coordinator.isLaunchAtLoginOn)
+        #expect(coordinator.launchAtLoginFailure != nil)
+    }
+
+    @Test func aRegistrationThatReportsNotFoundLeavesLaunchAtLoginOffWithAMessage() {
+        loginItem.registrationOutcome = .success(.notFound)
+        let coordinator = makeCoordinator()
+
+        coordinator.setLaunchAtLogin(true)
+
+        #expect(!coordinator.isLaunchAtLoginOn)
+        #expect(coordinator.launchAtLoginFailure != nil)
+    }
+
+    @Test func aRemovalThatThrowsShowsTheStatusMacOSReportsAndAMessage() {
+        loginItem.status = .enabled
+        loginItem.removalOutcome = .failure(TestLoginItemError())
+        let coordinator = makeCoordinator()
+
+        coordinator.setLaunchAtLogin(false)
+
+        #expect(coordinator.launchAtLoginStatus == .enabled)
+        #expect(coordinator.launchAtLoginFailure != nil)
+    }
+
+    @Test func openingLoginItemsAsksMacOSToOpenIt() {
+        loginItem.status = .requiresApproval
+        let coordinator = makeCoordinator()
+
+        coordinator.openLoginItemsSettings()
+
+        #expect(loginItem.didOpenLoginItemsSettings)
+    }
+
+    @Test func launchAtLoginIsAvailableWhereMacOSAcceptsTheItem() {
+        let coordinator = makeCoordinator()
+
+        #expect(coordinator.isLaunchAtLoginAvailable)
+    }
+
+    @Test func launchAtLoginIsUnavailableOutsideApplications() {
+        loginItem.isAvailable = false
+        let coordinator = makeCoordinator()
+
+        #expect(!coordinator.isLaunchAtLoginAvailable)
     }
 }

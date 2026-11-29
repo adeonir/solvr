@@ -50,6 +50,7 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
         presentation: sheetWindows,
         presence: ActivationPolicyPresence(),
         hotkeys: CarbonHotkeyRegistration(),
+        loginItem: SystemLoginItem(),
         defaults: .standard
     )
 
@@ -74,6 +75,7 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(true)
+        access.readLaunchAtLoginStatus()
     }
 
     func applicationDidResignActive(_: Notification) {

@@ -40,6 +40,7 @@ struct HotkeyTests {
             presentation: TestSheetWindowPresentation(),
             presence: TestAppPresence(),
             hotkeys: hotkeys,
+            loginItem: TestLoginItem(),
             defaults: defaults
         )
     }

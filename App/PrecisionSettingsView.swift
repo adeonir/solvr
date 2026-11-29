@@ -61,6 +61,37 @@ struct PrecisionSettingsView: View {
         .settingsRow()
     }
 
+    private var launchAtLoginRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle("Launch at Login", isOn: Binding(
+                get: { access.isLaunchAtLoginOn },
+                set: { access.setLaunchAtLogin($0) }
+            ))
+            .disabled(!access.isLaunchAtLoginAvailable)
+            if !access.isLaunchAtLoginAvailable {
+                Text("Solvr must run from /Applications to open at login.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if access.needsLaunchAtLoginApproval {
+                HStack(spacing: 8) {
+                    Text("Approve Solvr in Login Items to open it at login.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button("Open Login Items") {
+                        access.openLoginItemsSettings()
+                    }
+                }
+            }
+            if let failure = access.launchAtLoginFailure {
+                Text(failure.message)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+        .settingsRow()
+    }
+
     var body: some View {
         Form {
             Section {
@@ -94,6 +125,7 @@ struct PrecisionSettingsView: View {
                     .frame(height: AppearanceSettingsView.rowHeight)
                     .settingsRow()
                 hotkeyRow
+                launchAtLoginRow
             } header: {
                 Text("Access").settingsHeader()
             }
