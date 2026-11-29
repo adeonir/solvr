@@ -96,6 +96,7 @@ final class AccessCoordinator {
         self.hotkeys = hotkeys
         self.loginItem = loginItem
         self.defaults = defaults
+        hotkey = defaults.string(forKey: PrecisionSettingsView.globalHotkeyKey).flatMap(Shortcut.init(rawValue:))
         launchAtLoginStatus = loginItem.status
     }
 
@@ -130,8 +131,10 @@ final class AccessCoordinator {
         loginItem.openLoginItemsSettings()
     }
 
-    private var storedHotkey: Shortcut? {
-        defaults.string(forKey: PrecisionSettingsView.globalHotkeyKey).flatMap(Shortcut.init(rawValue:))
+    private(set) var hotkey: Shortcut?
+
+    var hotkeyDisplayText: String {
+        isRecordingHotkey ? "Type Shortcut" : hotkey?.displayText ?? "Record Shortcut"
     }
 
     func sheetWindowOpened(_ window: any SheetWindow) {
@@ -166,9 +169,9 @@ final class AccessCoordinator {
     }
 
     func registerStoredHotkey() {
-        guard let storedHotkey else { return }
+        guard let hotkey else { return }
         do {
-            try hotkeys.register(storedHotkey, opening: self)
+            try hotkeys.register(hotkey, opening: self)
             isHotkeyInactive = false
         } catch {
             isHotkeyInactive = true
@@ -209,6 +212,7 @@ final class AccessCoordinator {
         isRecordingHotkey = false
         do {
             try hotkeys.register(shortcut, opening: self)
+            hotkey = shortcut
             defaults.set(shortcut.rawValue, forKey: PrecisionSettingsView.globalHotkeyKey)
             isHotkeyInactive = false
         } catch {
@@ -222,6 +226,7 @@ final class AccessCoordinator {
         hotkeyRejection = nil
         isHotkeyInactive = false
         hotkeys.unregister()
+        hotkey = nil
         defaults.removeObject(forKey: PrecisionSettingsView.globalHotkeyKey)
     }
 

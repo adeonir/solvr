@@ -12,7 +12,6 @@ struct PrecisionSettingsView: View {
     @AppStorage(generalKey) private var generalPrecision = PrecisionSetting.generalDefault
     @AppStorage(cryptoKey) private var cryptoPrecision = PrecisionSetting.cryptoDefault
     @AppStorage(showInMenuBarKey) private var showInMenuBar = false
-    @AppStorage(globalHotkeyKey) private var globalHotkey: Shortcut?
     @State private var generalText = ""
     @State private var cryptoText = ""
     @FocusState private var focused: Field?
@@ -30,16 +29,12 @@ struct PrecisionSettingsView: View {
         PrecisionSetting.stored(cryptoPrecision, in: PrecisionSetting.cryptoRange, default: PrecisionSetting.cryptoDefault)
     }
 
-    private var recorderTitle: String {
-        access.isRecordingHotkey ? "Type Shortcut" : globalHotkey?.displayText ?? "Record Shortcut"
-    }
-
     private var hotkeyRow: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Global Hotkey")
                 Spacer()
-                ShortcutRecorder(title: recorderTitle, coordinator: access)
+                ShortcutRecorder(title: access.hotkeyDisplayText, coordinator: access)
                     .frame(width: 140, height: 22)
                     .settingsField(pointer: .default)
             }
