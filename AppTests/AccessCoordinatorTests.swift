@@ -6,7 +6,6 @@ import Testing
 final class TestSheetWindow: SheetWindow {
     let name: String
     var isMiniaturized = false
-    private(set) var isInFrontOfOtherApps = false
     private unowned let presentation: TestSheetWindowPresentation
 
     init(name: String, presentation: TestSheetWindowPresentation) {
@@ -19,11 +18,6 @@ final class TestSheetWindow: SheetWindow {
     }
 
     func makeKeyAndOrderFront(_: Any?) {
-        presentation.moveToFront(self)
-    }
-
-    func orderFrontRegardless() {
-        isInFrontOfOtherApps = true
         presentation.moveToFront(self)
     }
 }

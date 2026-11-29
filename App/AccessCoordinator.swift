@@ -5,7 +5,6 @@ import Observation
 @MainActor
 protocol AppWindow: AnyObject {
     func makeKeyAndOrderFront(_ sender: Any?)
-    func orderFrontRegardless()
 }
 
 @MainActor
