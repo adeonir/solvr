@@ -2,7 +2,7 @@
 name: 005-use-swift-testing-for-application-tests
 status: accepted
 date: 2026-10-30
-updated: 2026-10-30
+updated: 2026-12-01
 sources: []
 ---
 
@@ -16,19 +16,17 @@ The integration tests check what a direct evaluator call cannot show: the reeval
 
 ## Decision
 
-We will write the application tests with Swift Testing, at the evaluator and at the model layer, without UI automation.
+We will write the application tests with Swift Testing, at the evaluator and at the model layer. UI tests are decided in ADR-008.
 
 ## Alternatives Considered
 
 - **XCTest:** It has no built-in parameterized tests, so the examples would run in a loop inside one test.
 - **Quick and Nimble:** These are third-party libraries for behavior-style tests. They add a dependency without a need the application tests have.
-- **UI automation:** Model-layer tests cover the reevaluation triggers and the Settings without opening the window.
 
 ## Consequences
 
 - Each acceptance example is one argument of a parameterized test, and the test report shows which argument failed.
 - Model-layer tests receive the clock and the application events as injected dependencies.
-- The appearance of results, errors, and Settings is checked by hand.
 - Tests need a Swift toolchain that includes Swift Testing.
 
 ## References
