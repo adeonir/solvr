@@ -1,8 +1,6 @@
 import AppKit
 import XCTest
 
-private let finderBundleIdentifier = "com.apple.finder"
-
 @MainActor
 extension SolvrUITestCase {
     func mainWindows(of app: XCUIApplication) -> XCUIElementQuery {
@@ -64,7 +62,7 @@ extension SolvrUITestCase {
 
     /// Puts Finder in front and checks that the app under test moved to the background behind it.
     func bringFinderToTheFront(of app: XCUIApplication) {
-        let finder = XCUIApplication(bundleIdentifier: finderBundleIdentifier)
+        let finder = XCUIApplication(bundleIdentifier: Self.finderBundleIdentifier)
         finder.activate()
         XCTAssertTrue(finder.wait(for: .runningForeground, timeout: 10))
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
