@@ -7,10 +7,9 @@ final class ApplicationCityTimeZones {
     let service: CityTimeZoneService
 
     private init() {
-        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         service = CityTimeZoneService(
             source: OpenMeteoGeocodingSource(),
-            cache: FileCityTimeZoneCache(url: folder.appending(path: "Solvr/city-time-zones.json"))
+            cache: FileCityTimeZoneCache(url: LaunchData.current.folder.appending(path: "city-time-zones.json"))
         )
     }
 

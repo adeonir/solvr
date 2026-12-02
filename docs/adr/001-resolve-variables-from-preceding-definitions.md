@@ -1,12 +1,8 @@
----
-name: 001-resolve-variables-from-preceding-definitions
-status: accepted
-date: 2026-10-30
-updated: 2026-10-30
-sources: []
----
-
 # ADR-001: Resolve variables from preceding definitions
+
+- Status: accepted
+- Created: 2026-10-30
+- Updated: 2026-10-30
 
 ## Context
 
@@ -29,5 +25,9 @@ We will resolve each variable reference to its nearest preceding definition in t
 
 ## References
 
-- [Intent 001: Calculate everyday expressions correctly](../intents/001-calculate-everyday-expressions.md)
-- [Glossary: Sheet and Expression](../../GLOSSARY.md#language)
+- [docs/intents/001-calculate-everyday-expressions.md](../intents/001-calculate-everyday-expressions.md)
+- [GLOSSARY.md](../../GLOSSARY.md#language)
+
+## Sources
+
+- None

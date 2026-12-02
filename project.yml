@@ -79,6 +79,24 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.adeonir.labs.AppTests
         GENERATE_INFOPLIST_FILE: YES
 
+  UITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - UITests
+      - App/LaunchData.swift
+      - App/AccessibilityIdentifiers.swift
+    dependencies:
+      - target: Solvr
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.adeonir.labs.UITests
+        GENERATE_INFOPLIST_FILE: YES
+        ENABLE_HARDENED_RUNTIME: NO
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+
 schemes:
   Solvr:
     build:
@@ -89,3 +107,4 @@ schemes:
       targets:
         - CoreTests
         - AppTests
+        - UITests

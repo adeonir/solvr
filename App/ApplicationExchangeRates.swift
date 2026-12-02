@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import Core
 
 @MainActor
@@ -8,10 +9,9 @@ final class ApplicationExchangeRates: NSObject {
     private var timer: Timer?
 
     override private init() {
-        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         service = ExchangeRateService(
             source: CoinbaseExchangeRateSource(),
-            cache: FileExchangeRateCache(url: folder.appending(path: "Solvr/exchange-rates.json"))
+            cache: FileExchangeRateCache(url: LaunchData.current.folder.appending(path: "exchange-rates.json"))
         )
         super.init()
     }
@@ -45,12 +45,48 @@ final class ApplicationExchangeRates: NSObject {
 
 @MainActor
 final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
+    let mainWindows = SceneMainWindowPresentation()
+    private(set) lazy var access: AccessCoordinator = {
+        let menuBarIcon = SystemMenuBarIcon()
+        let coordinator = AccessCoordinator(
+            presentation: mainWindows,
+            hotkeys: CarbonHotkeyRegistration(),
+            loginItem: SystemLoginItem(),
+            menuBarIcon: menuBarIcon,
+            defaults: LaunchData.current.defaults
+        )
+        menuBarIcon.coordinator = coordinator
+        return coordinator
+    }()
+
     func applicationDidFinishLaunching(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)
+        let isLoginLaunch = Self.isLoginLaunch()
+        // SwiftUI attaches the content of a new launch window only after this method returns.
+        DispatchQueue.main.async {
+            guard !NSApp.isHidden else { return }
+            self.access.launch(isLoginLaunch: isLoginLaunch)
+        }
+    }
+
+    private static func isLoginLaunch() -> Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventClass == AEEventClass(kCoreEventClass),
+              event.eventID == AEEventID(kAEOpenApplication)
+        else { return false }
+        return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
+    }
+
+    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        DispatchQueue.main.async {
+            self.access.openMainWindow()
+        }
+        return false
     }
 
     func applicationDidBecomeActive(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(true)
+        access.readLaunchAtLoginStatus()
     }
 
     func applicationDidResignActive(_: Notification) {
