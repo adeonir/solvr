@@ -1,12 +1,8 @@
----
-name: 003-use-30-days-for-months-without-a-reference-date
-status: accepted
-date: 2026-10-30
-updated: 2026-10-30
-sources: []
----
-
 # ADR-003: Use 30 days for months without a reference date
+
+- Status: accepted
+- Created: 2026-10-30
+- Updated: 2026-10-30
 
 ## Context
 
@@ -29,4 +25,8 @@ We will convert a month to 30 days when the duration has no reference date.
 
 ## References
 
-- [Intent 001: Calculate everyday expressions correctly](../intents/001-calculate-everyday-expressions.md)
+- [docs/intents/001-calculate-everyday-expressions.md](../intents/001-calculate-everyday-expressions.md)
+
+## Sources
+
+- None

@@ -1,12 +1,8 @@
----
-name: 005-use-swift-testing-for-application-tests
-status: accepted
-date: 2026-10-30
-updated: 2026-12-01
-sources: []
----
-
 # ADR-005: Use Swift Testing for application tests
+
+- Status: accepted
+- Created: 2026-10-30
+- Updated: 2026-12-01
 
 ## Context
 
@@ -31,6 +27,10 @@ We will write the application tests with Swift Testing, at the evaluator and at 
 
 ## References
 
-- [ADR-004: Use Swift for the application](004-use-swift-for-the-application.md)
-- [Intent 001: Calculate everyday expressions correctly](../intents/001-calculate-everyday-expressions.md)
-- [Swift Testing](https://github.com/swiftlang/swift-testing)
+- [docs/adr/004-use-swift-for-the-application.md](004-use-swift-for-the-application.md)
+- [docs/intents/001-calculate-everyday-expressions.md](../intents/001-calculate-everyday-expressions.md)
+- https://github.com/swiftlang/swift-testing
+
+## Sources
+
+- None

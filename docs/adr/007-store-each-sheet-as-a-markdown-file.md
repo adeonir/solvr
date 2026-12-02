@@ -1,16 +1,12 @@
----
-name: 007-store-each-sheet-as-a-markdown-file
-status: proposed
-date: 2026-10-30
-updated: 2026-10-30
-sources: []
----
-
 # ADR-007: Store each sheet as a Markdown file
+
+- Status: proposed
+- Created: 2026-10-30
+- Updated: 2026-12-01
 
 ## Context
 
-Solvr saves each sheet locally after each change, and a sheet can be edited without an internet connection. A sheet is text in a format close to Markdown, with a title, a creation time, and a last-edit time. Two later features read sheets in other ways: iCloud sync of sheets, and export and import of sheets as text. Solvr runs on macOS 15 or later.
+Solvr saves each sheet locally after each change, and a sheet can be edited without an internet connection. A sheet is text in a format close to Markdown, with a title, a creation time, and a last-edit time. Two later features read sheets in other ways: iCloud sync of sheets, and export and import of sheets as text. Solvr runs on macOS 26 or later.
 
 ## Decision
 
@@ -31,7 +27,11 @@ We will store each sheet as one Markdown file in the Application Support folder 
 
 ## References
 
-- [PRD: Solvr](../product/PRD.md), FR-8, FR-15, FR-16, FR-26
-- [Intent 002: Keep and reuse saved sheets](../intents/002-keep-and-reuse-saved-sheets.md)
-- [Intent 014: Keep sheets and folders synced](../intents/014-sync-sheets-and-folders.md)
-- [Intent 015: Exchange sheets as text](../intents/015-exchange-sheets-as-text.md)
+- [docs/product/PRD.md](../product/PRD.md), FR-8, FR-15, FR-16, FR-26
+- [docs/intents/002-keep-and-reuse-saved-sheets.md](../intents/002-keep-and-reuse-saved-sheets.md)
+- [docs/intents/014-sync-sheets-and-folders.md](../intents/014-sync-sheets-and-folders.md)
+- [docs/intents/015-exchange-sheets-as-text.md](../intents/015-exchange-sheets-as-text.md)
+
+## Sources
+
+- None

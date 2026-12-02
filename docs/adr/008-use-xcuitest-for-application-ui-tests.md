@@ -1,7 +1,7 @@
 # ADR-008: Use XCUITest for application UI tests
 
 - Status: accepted
-- Date: 2026-12-01
+- Created: 2026-12-01
 - Updated: 2026-12-01
 
 ## Context
@@ -24,8 +24,8 @@ We will write UI tests of the application with XCUITest, and run them against th
 
 ## References
 
-- [ADR-005: Use Swift Testing for application tests](005-use-swift-testing-for-application-tests.md)
-- [Intent 008: Access the app during work](../intents/008-access-the-app-during-work.md)
+- [docs/adr/005-use-swift-testing-for-application-tests.md](005-use-swift-testing-for-application-tests.md)
+- [docs/intents/008-access-the-app-during-work.md](../intents/008-access-the-app-during-work.md)
 
 ## Sources
 

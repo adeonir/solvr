@@ -1,16 +1,12 @@
----
-name: 004-use-swift-for-the-application
-status: accepted
-date: 2026-10-30
-updated: 2026-10-30
-sources: []
----
-
 # ADR-004: Use Swift for the application
+
+- Status: accepted
+- Created: 2026-10-30
+- Updated: 2026-12-01
 
 ## Context
 
-Solvr is a text calculator for the Mac that runs on macOS 15 or later (NFR-3). The repository holds documentation and no application code yet, so no language is in use.
+Solvr is a text calculator for the Mac that runs on macOS 26 or later (NFR-3).
 
 ## Decision
 
@@ -24,5 +20,9 @@ We will write the application in Swift.
 
 ## References
 
-- [PRD: NFR-3](../product/PRD.md)
-- [Intent 001: Calculate everyday expressions correctly](../intents/001-calculate-everyday-expressions.md)
+- [docs/product/PRD.md](../product/PRD.md), NFR-3
+- [docs/intents/001-calculate-everyday-expressions.md](../intents/001-calculate-everyday-expressions.md)
+
+## Sources
+
+- None

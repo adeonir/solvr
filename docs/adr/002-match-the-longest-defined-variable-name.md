@@ -1,12 +1,8 @@
----
-name: 002-match-the-longest-defined-variable-name
-status: accepted
-date: 2026-10-30
-updated: 2026-10-30
-sources: []
----
-
 # ADR-002: Match the longest defined variable name
+
+- Status: accepted
+- Created: 2026-10-30
+- Updated: 2026-10-30
 
 ## Context
 
@@ -30,5 +26,9 @@ We will recognize the longest complete variable name defined before the referenc
 
 ## References
 
-- [Intent 001: Calculate everyday expressions correctly](../intents/001-calculate-everyday-expressions.md)
-- [ADR-001: Resolve variables from preceding definitions](001-resolve-variables-from-preceding-definitions.md)
+- [docs/intents/001-calculate-everyday-expressions.md](../intents/001-calculate-everyday-expressions.md)
+- [docs/adr/001-resolve-variables-from-preceding-definitions.md](001-resolve-variables-from-preceding-definitions.md)
+
+## Sources
+
+- None
