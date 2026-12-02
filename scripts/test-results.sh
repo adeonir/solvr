@@ -40,7 +40,7 @@ import json, sys
 
 def failures(node):
     if node.get("nodeType") == "Test Case":
-        if node.get("result") == "Passed":
+        if node.get("result") in ("Passed", "Skipped", "Expected Failure"):
             return 0
         print(node.get("name"))
         for child in node.get("children", []):
