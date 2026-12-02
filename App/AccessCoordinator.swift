@@ -66,6 +66,7 @@ final class AccessCoordinator {
     private(set) var hotkeyRejection: HotkeyRejection?
     private(set) var launchAtLoginStatus: LoginItemStatus
     private(set) var launchAtLoginFailure: LaunchAtLoginFailure?
+    private(set) var isShowInMenuBarOn: Bool
 
     var isLaunchAtLoginAvailable: Bool {
         loginItem.isInApprovedLocation
@@ -82,21 +83,27 @@ final class AccessCoordinator {
     @ObservationIgnored private let presentation: SheetWindowPresentation
     @ObservationIgnored private let hotkeys: HotkeyRegistration
     @ObservationIgnored private let loginItem: LoginItem
+    @ObservationIgnored private let menuBarIcon: MenuBarIcon
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var sheetWindows: [any SheetWindow] = []
+    @ObservationIgnored var openSettings: (@MainActor () -> Void)?
 
     init(
         presentation: SheetWindowPresentation,
         hotkeys: HotkeyRegistration,
         loginItem: LoginItem,
+        menuBarIcon: MenuBarIcon,
         defaults: UserDefaults
     ) {
         self.presentation = presentation
         self.hotkeys = hotkeys
         self.loginItem = loginItem
+        self.menuBarIcon = menuBarIcon
         self.defaults = defaults
         hotkey = defaults.string(forKey: PrecisionSettingsView.globalHotkeyKey).flatMap(Shortcut.init(rawValue:))
         launchAtLoginStatus = loginItem.status
+        isShowInMenuBarOn = defaults.bool(forKey: PrecisionSettingsView.showInMenuBarKey)
+        menuBarIcon.onRemovalByUser = { [weak self] in self?.menuBarIconWasRemoved() }
     }
 
     func readLaunchAtLoginStatus() {
@@ -150,9 +157,20 @@ final class AccessCoordinator {
         remove(window)
     }
 
-    func openSettingsWindow(_ open: () -> Void) {
+    func openSettingsWindow() {
         presentation.activateApp()
-        open()
+        openSettings?()
+    }
+
+    func setShowInMenuBar(_ isOn: Bool) {
+        guard isOn != isShowInMenuBarOn else { return }
+        isShowInMenuBarOn = isOn
+        defaults.set(isOn, forKey: PrecisionSettingsView.showInMenuBarKey)
+        if isOn {
+            menuBarIcon.insert()
+        } else {
+            menuBarIcon.remove()
+        }
     }
 
     func openSheetWindow() {
@@ -168,6 +186,9 @@ final class AccessCoordinator {
     }
 
     func launch(isLoginLaunch: Bool) {
+        if isShowInMenuBarOn {
+            menuBarIcon.insert()
+        }
         registerStoredHotkey()
         guard !isLoginLaunch else { return }
         openSheetWindow()
@@ -237,5 +258,11 @@ final class AccessCoordinator {
 
     private func remove(_ window: any SheetWindow) {
         sheetWindows.removeAll { $0 === window }
+    }
+
+    private func menuBarIconWasRemoved() {
+        isShowInMenuBarOn = false
+        defaults.set(false, forKey: PrecisionSettingsView.showInMenuBarKey)
+        menuBarIcon.remove()
     }
 }

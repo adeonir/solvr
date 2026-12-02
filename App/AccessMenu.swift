@@ -3,14 +3,13 @@ import SwiftUI
 
 struct AccessMenu: View {
     let coordinator: AccessCoordinator
-    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         Button("Open Solvr") {
             coordinator.openSheetWindow()
         }
         Button("Settings…") {
-            coordinator.openSettingsWindow { openSettings() }
+            coordinator.openSettingsWindow()
         }
         Button("Quit Solvr") {
             NSApp.terminate(nil)

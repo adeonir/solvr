@@ -7,8 +7,8 @@ import SwiftUI
 struct SolvrApp: App {
     @NSApplicationDelegateAdaptor(SolvrApplicationDelegate.self) private var appDelegate
     @AppStorage(AppearanceMode.key, store: LaunchData.current.defaults) private var modeName = AppearanceMode.auto.rawValue
-    @AppStorage(PrecisionSettingsView.showInMenuBarKey, store: LaunchData.current.defaults) private var showInMenuBar = false
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     /// Set on the app rather than through preferredColorScheme: a nil color
     /// scheme does not return a window to the macOS appearance until the
@@ -20,6 +20,7 @@ struct SolvrApp: App {
     var body: some Scene {
         // A launch can restore no window, so the action cannot come from the view of a window.
         let _ = appDelegate.sheetWindows.openWindow = openWindow
+        let _ = appDelegate.access.openSettings = { openSettings() }
 
         WindowGroup("Solvr", id: SceneSheetWindowPresentation.sceneID) {
             SheetEditorView()
@@ -27,13 +28,6 @@ struct SolvrApp: App {
                 .onChange(of: modeName, initial: true) { applyAppearance() }
         }
         .defaultSize(width: 648, height: 498)
-
-        MenuBarExtra(isInserted: $showInMenuBar) {
-            AccessMenu(coordinator: appDelegate.access)
-        } label: {
-            Image("MenuBarIcon")
-                .accessibilityLabel("Solvr")
-        }
 
         Settings {
             TabView {
