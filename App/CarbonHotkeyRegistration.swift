@@ -37,7 +37,7 @@ final class CarbonHotkeyRegistration: HotkeyRegistration {
         var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         let status = InstallEventHandler(
             GetApplicationEventTarget(),
-            openSheetWindowOnHotkeyPress,
+            openMainWindowOnHotkeyPress,
             1,
             &pressed,
             Unmanaged.passUnretained(coordinator).toOpaque(),
@@ -54,13 +54,13 @@ final class CarbonHotkeyRegistration: HotkeyRegistration {
     }
 }
 
-private func openSheetWindowOnHotkeyPress(
+private func openMainWindowOnHotkeyPress(
     _: EventHandlerCallRef?,
     _: EventRef?,
     _ userData: UnsafeMutableRawPointer?
 ) -> OSStatus {
     guard let userData else { return OSStatus(eventNotHandledErr) }
     let coordinator = Unmanaged<AccessCoordinator>.fromOpaque(userData).takeUnretainedValue()
-    Task { @MainActor in coordinator.openSheetWindow() }
+    Task { @MainActor in coordinator.openMainWindow() }
     return noErr
 }

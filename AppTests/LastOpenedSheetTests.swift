@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 struct LastOpenedSheetTests {
-    @Test func aNewSheetWindowSelectsTheLastOpenedSheet() throws {
+    @Test func aNewMainWindowSelectsTheLastOpenedSheet() throws {
         let suiteName = "dev.adeonir.labs.AppTests.LastOpenedSheet"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)

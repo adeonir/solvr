@@ -8,22 +8,22 @@ protocol AppWindow: AnyObject {
 }
 
 @MainActor
-protocol SheetWindow: AppWindow {
+protocol MainWindow: AppWindow {
     var isMiniaturized: Bool { get }
     func deminiaturize(_ sender: Any?)
 }
 
-extension NSWindow: SheetWindow {}
+extension NSWindow: MainWindow {}
 
 @MainActor
-protocol SheetWindowPresentation: AnyObject {
-    func createSheetWindow()
-    func sheetWindowDidAttach()
+protocol MainWindowPresentation: AnyObject {
+    func createMainWindow()
+    func mainWindowDidAttach()
     func activateApp()
 }
 
-extension SheetWindowPresentation {
-    func sheetWindowDidAttach() {}
+extension MainWindowPresentation {
+    func mainWindowDidAttach() {}
 }
 
 @MainActor
@@ -80,16 +80,16 @@ final class AccessCoordinator {
         launchAtLoginStatus == .requiresApproval
     }
 
-    @ObservationIgnored private let presentation: SheetWindowPresentation
+    @ObservationIgnored private let presentation: MainWindowPresentation
     @ObservationIgnored private let hotkeys: HotkeyRegistration
     @ObservationIgnored private let loginItem: LoginItem
     @ObservationIgnored private let menuBarIcon: MenuBarIcon
     @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private var sheetWindows: [any SheetWindow] = []
+    @ObservationIgnored private var mainWindows: [any MainWindow] = []
     @ObservationIgnored var openSettings: (@MainActor () -> Void)?
 
     init(
-        presentation: SheetWindowPresentation,
+        presentation: MainWindowPresentation,
         hotkeys: HotkeyRegistration,
         loginItem: LoginItem,
         menuBarIcon: MenuBarIcon,
@@ -143,17 +143,17 @@ final class AccessCoordinator {
         isRecordingHotkey ? "Type Shortcut" : hotkey?.displayText ?? "Record Shortcut"
     }
 
-    func sheetWindowOpened(_ window: any SheetWindow) {
-        sheetWindows.append(window)
-        presentation.sheetWindowDidAttach()
+    func mainWindowOpened(_ window: any MainWindow) {
+        mainWindows.append(window)
+        presentation.mainWindowDidAttach()
     }
 
-    func sheetWindowActivated(_ window: any SheetWindow) {
+    func mainWindowActivated(_ window: any MainWindow) {
         remove(window)
-        sheetWindows.insert(window, at: 0)
+        mainWindows.insert(window, at: 0)
     }
 
-    func sheetWindowClosed(_ window: any SheetWindow) {
+    func mainWindowClosed(_ window: any MainWindow) {
         remove(window)
     }
 
@@ -173,14 +173,14 @@ final class AccessCoordinator {
         }
     }
 
-    func openSheetWindow() {
-        if let window = sheetWindows.first {
+    func openMainWindow() {
+        if let window = mainWindows.first {
             if window.isMiniaturized {
                 window.deminiaturize(nil)
             }
             window.makeKeyAndOrderFront(nil)
         } else {
-            presentation.createSheetWindow()
+            presentation.createMainWindow()
         }
         presentation.activateApp()
     }
@@ -191,7 +191,7 @@ final class AccessCoordinator {
         }
         registerStoredHotkey()
         guard !isLoginLaunch else { return }
-        openSheetWindow()
+        openMainWindow()
     }
 
     func registerStoredHotkey() {
@@ -256,8 +256,8 @@ final class AccessCoordinator {
         defaults.removeObject(forKey: PrecisionSettingsView.globalHotkeyKey)
     }
 
-    private func remove(_ window: any SheetWindow) {
-        sheetWindows.removeAll { $0 === window }
+    private func remove(_ window: any MainWindow) {
+        mainWindows.removeAll { $0 === window }
     }
 
     private func menuBarIconWasRemoved() {

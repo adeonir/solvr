@@ -19,12 +19,12 @@ struct SolvrApp: App {
 
     var body: some Scene {
         // A launch can restore no window, so the action cannot come from the view of a window.
-        let _ = appDelegate.sheetWindows.openWindow = openWindow
+        let _ = appDelegate.mainWindows.openWindow = openWindow
         let _ = appDelegate.access.openSettings = { openSettings() }
 
-        WindowGroup("Solvr", id: SceneSheetWindowPresentation.sceneID) {
+        WindowGroup("Solvr", id: SceneMainWindowPresentation.sceneID) {
             SheetEditorView()
-                .background(SheetWindowTracker(coordinator: appDelegate.access))
+                .background(MainWindowTracker(coordinator: appDelegate.access))
                 .onChange(of: modeName, initial: true) { applyAppearance() }
         }
         .defaultSize(width: 648, height: 498)

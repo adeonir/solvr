@@ -44,11 +44,11 @@ final class ApplicationExchangeRates: NSObject {
 
 @MainActor
 final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
-    let sheetWindows = SceneSheetWindowPresentation()
+    let mainWindows = SceneMainWindowPresentation()
     private(set) lazy var access: AccessCoordinator = {
         let menuBarIcon = SystemMenuBarIcon()
         let coordinator = AccessCoordinator(
-            presentation: sheetWindows,
+            presentation: mainWindows,
             hotkeys: CarbonHotkeyRegistration(),
             loginItem: SystemLoginItem(),
             menuBarIcon: menuBarIcon,
@@ -74,7 +74,7 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
         DispatchQueue.main.async {
-            self.access.openSheetWindow()
+            self.access.openMainWindow()
         }
         return false
     }

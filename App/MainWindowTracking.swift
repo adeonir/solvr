@@ -2,19 +2,19 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class SceneSheetWindowPresentation: SheetWindowPresentation {
+final class SceneMainWindowPresentation: MainWindowPresentation {
     static let sceneID = "sheet"
 
     var openWindow: OpenWindowAction?
     private var isCreationPending = false
 
-    func createSheetWindow() {
+    func createMainWindow() {
         guard !isCreationPending, let openWindow else { return }
         isCreationPending = true
         openWindow(id: Self.sceneID)
     }
 
-    func sheetWindowDidAttach() {
+    func mainWindowDidAttach() {
         isCreationPending = false
     }
 
@@ -26,17 +26,17 @@ final class SceneSheetWindowPresentation: SheetWindowPresentation {
     }
 }
 
-struct SheetWindowTracker: NSViewRepresentable {
+struct MainWindowTracker: NSViewRepresentable {
     let coordinator: AccessCoordinator
 
-    func makeNSView(context _: Context) -> SheetWindowTrackingView {
-        SheetWindowTrackingView(coordinator: coordinator)
+    func makeNSView(context _: Context) -> MainWindowTrackingView {
+        MainWindowTrackingView(coordinator: coordinator)
     }
 
-    func updateNSView(_: SheetWindowTrackingView, context _: Context) {}
+    func updateNSView(_: MainWindowTrackingView, context _: Context) {}
 }
 
-final class SheetWindowTrackingView: NSView {
+final class MainWindowTrackingView: NSView {
     private let coordinator: AccessCoordinator
 
     init(coordinator: AccessCoordinator) {
@@ -56,19 +56,19 @@ final class SheetWindowTrackingView: NSView {
         super.viewDidMoveToWindow()
         guard let window else { return }
         window.setAccessibilityIdentifier(AccessibilityIdentifiers.mainWindow)
-        coordinator.sheetWindowOpened(window)
+        coordinator.mainWindowOpened(window)
         if window.isMainWindow {
-            coordinator.sheetWindowActivated(window)
+            coordinator.mainWindowActivated(window)
         }
     }
 
     @objc private func windowDidBecomeMain(_ notification: Notification) {
         guard let window, notification.object as? NSWindow === window else { return }
-        coordinator.sheetWindowActivated(window)
+        coordinator.mainWindowActivated(window)
     }
 
     @objc private func windowWillClose(_ notification: Notification) {
         guard let window, notification.object as? NSWindow === window else { return }
-        coordinator.sheetWindowClosed(window)
+        coordinator.mainWindowClosed(window)
     }
 }

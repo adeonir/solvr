@@ -37,7 +37,7 @@ struct HotkeyTests {
 
     private func makeCoordinator() -> AccessCoordinator {
         AccessCoordinator(
-            presentation: TestSheetWindowPresentation(),
+            presentation: TestMainWindowPresentation(),
             hotkeys: hotkeys,
             loginItem: TestLoginItem(),
             menuBarIcon: TestMenuBarIcon(),

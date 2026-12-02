@@ -6,7 +6,7 @@
 
 ## Context
 
-ADR-005 records Swift Testing for application tests at the evaluator and model layers. Intent 008 requires a menu bar icon, a Settings window, a sheet window brought forward by a global hotkey, and window restoration. The model-layer tests run without opening these windows, so they do not reach the menu bar icon, the Settings window, or the sheet window as a user sees them.
+ADR-005 records Swift Testing for application tests at the evaluator and model layers. Intent 008 requires a menu bar icon, a Settings window, a main window brought forward by a global hotkey, and window restoration. The model-layer tests run without opening these windows, so they do not reach the menu bar icon, the Settings window, or the main window as a user sees them.
 
 ## Decision
 
@@ -14,7 +14,7 @@ We will write UI tests of the application with XCUITest, and run them against th
 
 ## Alternatives Considered
 
-- **Model-layer tests only:** They are the approach of ADR-005. They are rejected because they do not render the menu bar icon, the Settings window, or the sheet window.
+- **Model-layer tests only:** They are the approach of ADR-005. They are rejected because they do not render the menu bar icon, the Settings window, or the main window.
 - **Manual checks only:** They are rejected because the CI workflow in `.github/workflows/ci.yml` runs the test targets on each change, and manual checks do not run there.
 
 ## Consequences
