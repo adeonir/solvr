@@ -3,7 +3,7 @@ import SwiftUI
 
 @MainActor
 final class SceneMainWindowPresentation: MainWindowPresentation {
-    static let sceneID = "sheet"
+    static let sceneID = "mainWindow"
 
     var openWindow: OpenWindowAction?
     private var isCreationPending = false
