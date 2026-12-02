@@ -45,12 +45,18 @@ final class ApplicationExchangeRates: NSObject {
 @MainActor
 final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     let sheetWindows = SceneSheetWindowPresentation()
-    private(set) lazy var access = AccessCoordinator(
-        presentation: sheetWindows,
-        hotkeys: CarbonHotkeyRegistration(),
-        loginItem: SystemLoginItem(),
-        defaults: LaunchData.current.defaults
-    )
+    private(set) lazy var access: AccessCoordinator = {
+        let menuBarIcon = SystemMenuBarIcon()
+        let coordinator = AccessCoordinator(
+            presentation: sheetWindows,
+            hotkeys: CarbonHotkeyRegistration(),
+            loginItem: SystemLoginItem(),
+            menuBarIcon: menuBarIcon,
+            defaults: LaunchData.current.defaults
+        )
+        menuBarIcon.coordinator = coordinator
+        return coordinator
+    }()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)

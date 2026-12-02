@@ -11,7 +11,6 @@ struct PrecisionSettingsView: View {
 
     @AppStorage(generalKey, store: LaunchData.current.defaults) private var generalPrecision = PrecisionSetting.generalDefault
     @AppStorage(cryptoKey, store: LaunchData.current.defaults) private var cryptoPrecision = PrecisionSetting.cryptoDefault
-    @AppStorage(showInMenuBarKey, store: LaunchData.current.defaults) private var showInMenuBar = false
     @State private var generalText = ""
     @State private var cryptoText = ""
     @FocusState private var focused: Field?
@@ -121,10 +120,13 @@ struct PrecisionSettingsView: View {
                 Text("Calculation").settingsHeader()
             }
             Section {
-                Toggle("Show in Menu Bar", isOn: $showInMenuBar)
-                    .accessibilityIdentifier(AccessibilityIdentifiers.showInMenuBarToggle)
-                    .frame(height: AppearanceSettingsView.rowHeight)
-                    .settingsRow()
+                Toggle("Show in Menu Bar", isOn: Binding(
+                    get: { access.isShowInMenuBarOn },
+                    set: { access.setShowInMenuBar($0) }
+                ))
+                .accessibilityIdentifier(AccessibilityIdentifiers.showInMenuBarToggle)
+                .frame(height: AppearanceSettingsView.rowHeight)
+                .settingsRow()
                 hotkeyRow
                 launchAtLoginRow
             } header: {

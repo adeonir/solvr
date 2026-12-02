@@ -53,6 +53,21 @@ final class TestSheetWindowPresentation: SheetWindowPresentation {
     }
 }
 
+@MainActor
+final class TestMenuBarIcon: MenuBarIcon {
+    private(set) var insertCount = 0
+    private(set) var removeCount = 0
+    var onRemovalByUser: (@MainActor () -> Void)?
+
+    func insert() {
+        insertCount += 1
+    }
+
+    func remove() {
+        removeCount += 1
+    }
+}
+
 struct TestLoginItemError: Error {}
 
 @MainActor
@@ -88,6 +103,7 @@ struct AccessCoordinatorTests {
     private let presentation = TestSheetWindowPresentation()
     private let hotkeys = TestHotkeyRegistration()
     private let loginItem = TestLoginItem()
+    private let menuBarIcon = TestMenuBarIcon()
     private let defaults: UserDefaults
 
     init() throws {
@@ -100,6 +116,7 @@ struct AccessCoordinatorTests {
             presentation: presentation,
             hotkeys: hotkeys,
             loginItem: loginItem,
+            menuBarIcon: menuBarIcon,
             defaults: defaults
         )
     }
@@ -107,10 +124,11 @@ struct AccessCoordinatorTests {
     @Test func openingSettingsActivatesTheAppBeforeShowingTheWindow() {
         let coordinator = makeCoordinator()
         var wasActiveWhenShown: Bool?
-
-        coordinator.openSettingsWindow {
+        coordinator.openSettings = {
             wasActiveWhenShown = presentation.isAppActive
         }
+
+        coordinator.openSettingsWindow()
 
         #expect(wasActiveWhenShown == true)
     }
