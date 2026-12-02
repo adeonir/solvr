@@ -13,7 +13,7 @@ struct LaunchDataTests {
         let data = LaunchData(environment: ["SOLVR_DATA_FOLDER": folder.path])
         data.defaults.set("1", forKey: "showInMenuBar")
 
-        #expect(data.folder == folder)
+        #expect(data.folder.path == folder.path)
         #expect(suite.string(forKey: "showInMenuBar") == "1")
     }
 
