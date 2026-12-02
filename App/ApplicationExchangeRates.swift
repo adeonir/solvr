@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import Core
 
 @MainActor
@@ -58,9 +59,9 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
         return coordinator
     }()
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    func applicationDidFinishLaunching(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)
-        let isLoginLaunch = Self.isLoginLaunch(notification)
+        let isLoginLaunch = Self.isLoginLaunch()
         // SwiftUI attaches the content of a new launch window only after this method returns.
         DispatchQueue.main.async {
             guard !NSApp.isHidden else { return }
@@ -68,8 +69,12 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private static func isLoginLaunch(_ notification: Notification) -> Bool {
-        !(notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool ?? true)
+    private static func isLoginLaunch() -> Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventClass == AEEventClass(kCoreEventClass),
+              event.eventID == AEEventID(kAEOpenApplication)
+        else { return false }
+        return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
     }
 
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
