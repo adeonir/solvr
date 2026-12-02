@@ -7,13 +7,20 @@ class SolvrUITestCase: XCTestCase {
     }
 
     func openSettings(of app: XCUIApplication) {
+        app.activate()
+        let settingsWindow = app.windows["com_apple_SwiftUI_Settings_window"]
         let appMenu = app.menuBars.menuBarItems["Solvr"]
-        XCTAssertTrue(appMenu.waitForExistence(timeout: 10))
-        appMenu.click()
-        let settings = appMenu.menuItems["Settings…"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 10))
-        settings.click()
-        XCTAssertTrue(app.windows["com_apple_SwiftUI_Settings_window"].waitForExistence(timeout: 10))
+        if appMenu.waitForExistence(timeout: 10) {
+            appMenu.click()
+            let settings = appMenu.menuItems["Settings…"]
+            if settings.waitForExistence(timeout: 5) {
+                settings.click()
+            }
+        }
+        if !settingsWindow.waitForExistence(timeout: 5) {
+            app.typeKey(",", modifierFlags: .command)
+        }
+        XCTAssertTrue(settingsWindow.waitForExistence(timeout: 10))
     }
 
     func isOn(_ control: XCUIElement) -> Bool {
@@ -47,6 +54,10 @@ struct IsolatedApp {
         app.terminate()
         try? FileManager.default.removeItem(at: folder)
         let suite = LaunchData.suiteName(for: folder)
-        UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        let defaults = UserDefaults(suiteName: suite)
+        defaults?.removePersistentDomain(forName: suite)
+        defaults?.synchronize()
+        let preferences = URL(filePath: NSHomeDirectory()).appending(path: "Library/Preferences/\(suite).plist")
+        try? FileManager.default.removeItem(at: preferences)
     }
 }
