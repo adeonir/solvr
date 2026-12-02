@@ -3,7 +3,7 @@ import Foundation
 
 struct LastOpenedSheet {
     private static let key = "lastOpenedSheetID"
-    var defaults = UserDefaults.standard
+    let defaults: UserDefaults
 
     func record(_ id: UUID) {
         defaults.set(id.uuidString, forKey: Self.key)
