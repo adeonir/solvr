@@ -13,6 +13,7 @@ struct ShortcutRecorder: NSViewRepresentable {
     func updateNSView(_ button: ShortcutRecorderButton, context: Context) {
         button.title = title
         button.isBordered = !context.environment.settingsFieldDrawsBorder
+        button.setAccessibilityValue(title)
     }
 }
 
@@ -24,6 +25,7 @@ final class ShortcutRecorderButton: NSButton {
         self.coordinator = coordinator
         super.init(frame: .zero)
         bezelStyle = .push
+        setAccessibilityIdentifier(AccessibilityIdentifiers.globalHotkeyField)
         target = self
         action = #selector(startRecording)
         NotificationCenter.default.addObserver(

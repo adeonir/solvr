@@ -9,9 +9,9 @@ private extension Color {
 
 private struct ActiveTheme: DynamicProperty {
     @Environment(\.colorScheme) private var colorScheme
-    @AppStorage(AppearanceMode.key) private var modeName = AppearanceMode.auto.rawValue
-    @AppStorage(AppearanceMode.lightThemeKey) private var lightThemeID = Theme.defaultLight.id
-    @AppStorage(AppearanceMode.darkThemeKey) private var darkThemeID = Theme.defaultDark.id
+    @AppStorage(AppearanceMode.key, store: LaunchData.current.defaults) private var modeName = AppearanceMode.auto.rawValue
+    @AppStorage(AppearanceMode.lightThemeKey, store: LaunchData.current.defaults) private var lightThemeID = Theme.defaultLight.id
+    @AppStorage(AppearanceMode.darkThemeKey, store: LaunchData.current.defaults) private var darkThemeID = Theme.defaultDark.id
 
     var theme: Theme {
         Theme.active(

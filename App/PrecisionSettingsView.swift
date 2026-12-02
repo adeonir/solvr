@@ -9,9 +9,9 @@ struct PrecisionSettingsView: View {
 
     let access: AccessCoordinator
 
-    @AppStorage(generalKey) private var generalPrecision = PrecisionSetting.generalDefault
-    @AppStorage(cryptoKey) private var cryptoPrecision = PrecisionSetting.cryptoDefault
-    @AppStorage(showInMenuBarKey) private var showInMenuBar = false
+    @AppStorage(generalKey, store: LaunchData.current.defaults) private var generalPrecision = PrecisionSetting.generalDefault
+    @AppStorage(cryptoKey, store: LaunchData.current.defaults) private var cryptoPrecision = PrecisionSetting.cryptoDefault
+    @AppStorage(showInMenuBarKey, store: LaunchData.current.defaults) private var showInMenuBar = false
     @State private var generalText = ""
     @State private var cryptoText = ""
     @FocusState private var focused: Field?
@@ -42,15 +42,18 @@ struct PrecisionSettingsView: View {
             Text("Another app or macOS may already hold the combination. Solvr does not check.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .accessibilityIdentifier(AccessibilityIdentifiers.globalHotkeyNote)
             if let rejection = access.hotkeyRejection {
                 Text(rejection.message)
                     .font(.caption)
                     .foregroundStyle(.red)
+                    .accessibilityIdentifier(AccessibilityIdentifiers.globalHotkeyMessage)
             }
             if access.isHotkeyInactive {
                 Text("The shortcut is not active because macOS could not register it.")
                     .font(.caption)
                     .foregroundStyle(.red)
+                    .accessibilityIdentifier(AccessibilityIdentifiers.globalHotkeyMessage)
             }
         }
         .settingsRow()
@@ -62,11 +65,13 @@ struct PrecisionSettingsView: View {
                 get: { access.isLaunchAtLoginOn },
                 set: { access.setLaunchAtLogin($0) }
             ))
+            .accessibilityIdentifier(AccessibilityIdentifiers.launchAtLoginToggle)
             .disabled(!access.isLaunchAtLoginAvailable)
             if !access.isLaunchAtLoginAvailable {
                 Text("Solvr must run from /Applications to open at login.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .accessibilityIdentifier(AccessibilityIdentifiers.launchAtLoginExplanation)
             }
             if access.needsLaunchAtLoginApproval {
                 HStack(spacing: 8) {
@@ -117,6 +122,7 @@ struct PrecisionSettingsView: View {
             }
             Section {
                 Toggle("Show in Menu Bar", isOn: $showInMenuBar)
+                    .accessibilityIdentifier(AccessibilityIdentifiers.showInMenuBarToggle)
                     .frame(height: AppearanceSettingsView.rowHeight)
                     .settingsRow()
                 hotkeyRow

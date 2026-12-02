@@ -21,13 +21,13 @@ struct AppearanceSettingsView: View {
     static let lineHeightKey = "sheetLineHeight"
     static let rowHeight: CGFloat = 24
 
-    @AppStorage(AppearanceMode.key) private var modeName = AppearanceMode.auto.rawValue
-    @AppStorage(AppearanceMode.lightThemeKey) private var lightThemeID = Theme.defaultLight.id
-    @AppStorage(AppearanceMode.darkThemeKey) private var darkThemeID = Theme.defaultDark.id
+    @AppStorage(AppearanceMode.key, store: LaunchData.current.defaults) private var modeName = AppearanceMode.auto.rawValue
+    @AppStorage(AppearanceMode.lightThemeKey, store: LaunchData.current.defaults) private var lightThemeID = Theme.defaultLight.id
+    @AppStorage(AppearanceMode.darkThemeKey, store: LaunchData.current.defaults) private var darkThemeID = Theme.defaultDark.id
     @Environment(\.colorScheme) private var colorScheme
-    @AppStorage(familyKey) private var family = SheetTypography.defaultFamily
-    @AppStorage(sizeKey) private var storedSize = TypographySetting.sizeDefault
-    @AppStorage(lineHeightKey) private var storedLineHeight = TypographySetting.lineHeightDefault
+    @AppStorage(familyKey, store: LaunchData.current.defaults) private var family = SheetTypography.defaultFamily
+    @AppStorage(sizeKey, store: LaunchData.current.defaults) private var storedSize = TypographySetting.sizeDefault
+    @AppStorage(lineHeightKey, store: LaunchData.current.defaults) private var storedLineHeight = TypographySetting.lineHeightDefault
     @State private var sizeText = ""
     @State private var lineHeightText = ""
     @FocusState private var focused: Field?

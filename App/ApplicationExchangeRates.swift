@@ -8,10 +8,9 @@ final class ApplicationExchangeRates: NSObject {
     private var timer: Timer?
 
     override private init() {
-        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         service = ExchangeRateService(
             source: CoinbaseExchangeRateSource(),
-            cache: FileExchangeRateCache(url: folder.appending(path: "Solvr/exchange-rates.json"))
+            cache: FileExchangeRateCache(url: LaunchData.current.folder.appending(path: "exchange-rates.json"))
         )
         super.init()
     }
@@ -50,7 +49,7 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
         presentation: sheetWindows,
         hotkeys: CarbonHotkeyRegistration(),
         loginItem: SystemLoginItem(),
-        defaults: .standard
+        defaults: LaunchData.current.defaults
     )
 
     func applicationDidFinishLaunching(_ notification: Notification) {

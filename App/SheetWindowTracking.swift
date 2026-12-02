@@ -55,6 +55,7 @@ final class SheetWindowTrackingView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         guard let window else { return }
+        window.setAccessibilityIdentifier(AccessibilityIdentifiers.mainWindow)
         coordinator.sheetWindowOpened(window)
         if window.isMainWindow {
             coordinator.sheetWindowActivated(window)

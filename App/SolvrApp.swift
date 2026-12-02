@@ -6,8 +6,8 @@ import SwiftUI
 @main
 struct SolvrApp: App {
     @NSApplicationDelegateAdaptor(SolvrApplicationDelegate.self) private var appDelegate
-    @AppStorage(AppearanceMode.key) private var modeName = AppearanceMode.auto.rawValue
-    @AppStorage(PrecisionSettingsView.showInMenuBarKey) private var showInMenuBar = false
+    @AppStorage(AppearanceMode.key, store: LaunchData.current.defaults) private var modeName = AppearanceMode.auto.rawValue
+    @AppStorage(PrecisionSettingsView.showInMenuBarKey, store: LaunchData.current.defaults) private var showInMenuBar = false
     @Environment(\.openWindow) private var openWindow
 
     /// Set on the app rather than through preferredColorScheme: a nil color
@@ -92,14 +92,14 @@ private struct SheetEditorView: View {
     private let cityTimeZones = ApplicationCityTimeZones.shared.service
     @State private var coordinator = SheetRefreshCoordinator()
     @Environment(\.colorScheme) private var colorScheme
-    @AppStorage(AppearanceMode.key) private var modeName = AppearanceMode.auto.rawValue
-    @AppStorage(AppearanceMode.lightThemeKey) private var lightThemeID = Theme.defaultLight.id
-    @AppStorage(AppearanceMode.darkThemeKey) private var darkThemeID = Theme.defaultDark.id
-    @AppStorage(PrecisionSettingsView.generalKey) private var generalPrecision = PrecisionSetting.generalDefault
-    @AppStorage(PrecisionSettingsView.cryptoKey) private var cryptoPrecision = PrecisionSetting.cryptoDefault
-    @AppStorage(AppearanceSettingsView.familyKey) private var fontFamily = SheetTypography.defaultFamily
-    @AppStorage(AppearanceSettingsView.sizeKey) private var fontSize = TypographySetting.sizeDefault
-    @AppStorage(AppearanceSettingsView.lineHeightKey) private var lineHeight = TypographySetting.lineHeightDefault
+    @AppStorage(AppearanceMode.key, store: LaunchData.current.defaults) private var modeName = AppearanceMode.auto.rawValue
+    @AppStorage(AppearanceMode.lightThemeKey, store: LaunchData.current.defaults) private var lightThemeID = Theme.defaultLight.id
+    @AppStorage(AppearanceMode.darkThemeKey, store: LaunchData.current.defaults) private var darkThemeID = Theme.defaultDark.id
+    @AppStorage(PrecisionSettingsView.generalKey, store: LaunchData.current.defaults) private var generalPrecision = PrecisionSetting.generalDefault
+    @AppStorage(PrecisionSettingsView.cryptoKey, store: LaunchData.current.defaults) private var cryptoPrecision = PrecisionSetting.cryptoDefault
+    @AppStorage(AppearanceSettingsView.familyKey, store: LaunchData.current.defaults) private var fontFamily = SheetTypography.defaultFamily
+    @AppStorage(AppearanceSettingsView.sizeKey, store: LaunchData.current.defaults) private var fontSize = TypographySetting.sizeDefault
+    @AppStorage(AppearanceSettingsView.lineHeightKey, store: LaunchData.current.defaults) private var lineHeight = TypographySetting.lineHeightDefault
     @State private var sheetText = ""
     @State private var sheetTitle = ""
     @FocusState private var titleFocused: Bool
@@ -107,9 +107,9 @@ private struct SheetEditorView: View {
     @State private var selectedID: UUID?
     @State private var autosave: SheetAutosave?
     @State private var sheetToDelete: StoredSheet?
-    private let store = SheetStore(folder: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "Solvr/Sheets"))
+    private let store = SheetStore(folder: LaunchData.current.folder.appending(path: "Sheets", directoryHint: .isDirectory))
     private let logger = Logger(subsystem: "Solvr", category: "SheetStore")
-    private let lastOpenedSheet = LastOpenedSheet()
+    private let lastOpenedSheet = LastOpenedSheet(defaults: LaunchData.current.defaults)
 
     private var palette: Palette {
         Palette(Theme.active(
@@ -359,7 +359,7 @@ private struct SheetEditorView: View {
     }
 
     private func requestDeletion(_ sheet: StoredSheet) {
-        if UserDefaults.standard.bool(forKey: "confirmedFirstSheetDeletion") {
+        if LaunchData.current.defaults.bool(forKey: "confirmedFirstSheetDeletion") {
             deleteSheet(sheet)
         } else {
             sheetToDelete = sheet
@@ -371,7 +371,7 @@ private struct SheetEditorView: View {
         autosave?.flush()
         do {
             try store.delete(sheet.id)
-            UserDefaults.standard.set(true, forKey: "confirmedFirstSheetDeletion")
+            LaunchData.current.defaults.set(true, forKey: "confirmedFirstSheetDeletion")
             sheets.remove(at: index)
             if sheets.isEmpty {
                 let replacement = try store.create(title: "Untitled")
