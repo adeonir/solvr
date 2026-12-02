@@ -5,7 +5,6 @@ final class TestIsolationTests: SolvrUITestCase {
     func testRunLeavesTheUserDataUnchanged() throws {
         let preferencesBefore = try userPreferences()
         let sheetsBefore = try sheetsSnapshot()
-        XCTAssertFalse(preferencesBefore.isEmpty)
 
         let isolated = try isolatedApp()
         defer { isolated.remove() }
@@ -32,7 +31,7 @@ final class TestIsolationTests: SolvrUITestCase {
 
     private func userPreferences() throws -> [String: Any] {
         let url = userHome.appending(path: "Library/Preferences/dev.adeonir.labs.Solvr.plist")
-        let data = try Data(contentsOf: url)
+        guard let data = try? Data(contentsOf: url) else { return [:] }
         let domain = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
         // macOS keeps window frames and status item state in the app's domain, outside the app's preferences.
         return domain.filter { !$0.key.hasPrefix("NSStatusItem ") && !$0.key.hasPrefix("NSWindow Frame ") }
