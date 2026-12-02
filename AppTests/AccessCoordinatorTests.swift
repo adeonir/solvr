@@ -1,3 +1,4 @@
+import Core
 import Foundation
 @testable import Solvr
 import Testing
@@ -83,7 +84,9 @@ final class TestLoginItem: LoginItem {
 @Suite(.serialized)
 struct AccessCoordinatorTests {
     private static let suiteName = "dev.adeonir.labs.AppTests.AccessCoordinator"
+    private static let controlOptionS = Shortcut(keyCode: 1, modifiers: [.control, .option])
     private let presentation = TestSheetWindowPresentation()
+    private let hotkeys = TestHotkeyRegistration()
     private let loginItem = TestLoginItem()
     private let defaults: UserDefaults
 
@@ -95,7 +98,7 @@ struct AccessCoordinatorTests {
     private func makeCoordinator() -> AccessCoordinator {
         AccessCoordinator(
             presentation: presentation,
-            hotkeys: TestHotkeyRegistration(),
+            hotkeys: hotkeys,
             loginItem: loginItem,
             defaults: defaults
         )
@@ -179,6 +182,36 @@ struct AccessCoordinatorTests {
         coordinator.openSheetWindow()
 
         #expect(presentation.frontToBack.map(\.name) == ["remaining"])
+    }
+
+    @Test func aLoginLaunchRegistersTheStoredShortcutAndOpensNoWindow() {
+        defaults.set(Self.controlOptionS.rawValue, forKey: PrecisionSettingsView.globalHotkeyKey)
+        let coordinator = makeCoordinator()
+
+        coordinator.launch(isLoginLaunch: true)
+
+        #expect(hotkeys.registered == Self.controlOptionS)
+        #expect(presentation.frontToBack.isEmpty)
+        #expect(!presentation.isAppActive)
+    }
+
+    @Test func aDefaultLaunchOpensOneWindow() {
+        let coordinator = makeCoordinator()
+
+        coordinator.launch(isLoginLaunch: false)
+
+        #expect(presentation.frontToBack.count == 1)
+        #expect(presentation.isAppActive)
+    }
+
+    @Test func openingAfterALoginLaunchCreatesOneWindow() {
+        let coordinator = makeCoordinator()
+        coordinator.launch(isLoginLaunch: true)
+
+        coordinator.openSheetWindow()
+
+        #expect(presentation.frontToBack.count == 1)
+        #expect(presentation.isAppActive)
     }
 
     @Test(arguments: [

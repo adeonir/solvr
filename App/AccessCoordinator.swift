@@ -167,6 +167,12 @@ final class AccessCoordinator {
         presentation.activateApp()
     }
 
+    func launch(isLoginLaunch: Bool) {
+        registerStoredHotkey()
+        guard !isLoginLaunch else { return }
+        openSheetWindow()
+    }
+
     func registerStoredHotkey() {
         guard let hotkey else { return }
         do {
