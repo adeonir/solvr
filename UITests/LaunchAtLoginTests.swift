@@ -13,7 +13,7 @@ final class LaunchAtLoginTests: SolvrUITestCase {
         XCTAssertFalse(launchAtLogin.isEnabled)
         XCTAssertFalse(isOn(launchAtLogin))
         XCTAssertEqual(
-            isolated.app.staticTexts[AccessibilityIdentifiers.launchAtLoginExplanation].label,
+            isolated.app.staticTexts[AccessibilityIdentifiers.launchAtLoginExplanation].value as? String,
             "Solvr must run from /Applications to open at login."
         )
     }
