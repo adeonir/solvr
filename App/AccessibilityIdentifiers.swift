@@ -4,6 +4,7 @@ enum AccessibilityIdentifiers {
     static let globalHotkeyField = "globalHotkeyField"
     static let globalHotkeyNote = "globalHotkeyNote"
     static let globalHotkeyMessage = "globalHotkeyMessage"
+    static let globalHotkeyInactiveMessage = "globalHotkeyInactiveMessage"
     static let launchAtLoginToggle = "launchAtLoginToggle"
     static let launchAtLoginExplanation = "launchAtLoginExplanation"
 }

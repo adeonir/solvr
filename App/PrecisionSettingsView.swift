@@ -52,7 +52,7 @@ struct PrecisionSettingsView: View {
                 Text("The shortcut is not active because macOS could not register it.")
                     .font(.caption)
                     .foregroundStyle(.red)
-                    .accessibilityIdentifier(AccessibilityIdentifiers.globalHotkeyMessage)
+                    .accessibilityIdentifier(AccessibilityIdentifiers.globalHotkeyInactiveMessage)
             }
         }
         .settingsRow()
