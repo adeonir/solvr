@@ -7,15 +7,20 @@ struct SheetMoveMenu: View {
     let current: UUID?
     let move: (UUID?) -> Void
 
+    /// A disabled submenu stays enabled in a context menu, so a plain item stands in for it.
     var body: some View {
-        Menu("Move to") {
-            ForEach(folders) { folder in
-                item(folder.name, folder.id)
+        if folders.isEmpty {
+            Button("Move to") {}
+                .disabled(true)
+        } else {
+            Menu("Move to") {
+                ForEach(folders) { folder in
+                    item(folder.name, folder.id)
+                }
+                Divider()
+                item("No Folder", nil)
             }
-            Divider()
-            item("No Folder", nil)
         }
-        .disabled(folders.isEmpty)
     }
 
     /// Choosing the checked location moves nothing.

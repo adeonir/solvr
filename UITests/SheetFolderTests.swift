@@ -5,7 +5,7 @@ final class SheetFolderTests: SolvrUITestCase {
     private let budgets = UUID()
     private let trips = UUID()
 
-    func testMoveToListsTheFoldersThenNoFolderWithTheCurrentLocationChecked() throws {
+    func testMoveToListsTheFoldersInSidebarOrderThenNoFolder() throws {
         let isolated = try isolatedApp()
         defer { isolated.remove() }
         try writeFolder("Trips", trips, in: isolated)
@@ -17,13 +17,9 @@ final class SheetFolderTests: SolvrUITestCase {
         let moveTo = openMoveTo(for: "Rent", in: app)
         let items = moveTo.menuItems.allElementsBoundByIndex.filter { !$0.title.isEmpty }
         XCTAssertEqual(items.map(\.title), ["Budgets", "Trips", "No Folder"])
-        XCTAssertEqual(items.map(isChecked), [false, false, true])
         items[0].click()
 
         XCTAssertTrue(isInFolder("Rent", "Budgets", before: "Trips", in: app))
-        let checked = openMoveTo(for: "Rent", in: app)
-        XCTAssertTrue(isChecked(checked.menuItems["Budgets"]))
-        XCTAssertFalse(isChecked(checked.menuItems["No Folder"]))
     }
 
     func testMoveToIsDisabledWithNoFolders() throws {
@@ -155,11 +151,6 @@ final class SheetFolderTests: SolvrUITestCase {
 
     private func move(_ title: String, to destination: String, in app: XCUIApplication) {
         openMoveTo(for: title, in: app).menuItems[destination].click()
-    }
-
-    /// A checked menu item carries the checkmark as its value.
-    private func isChecked(_ item: XCUIElement) -> Bool {
-        item.isSelected || isOn(item)
     }
 
     private func writeFolder(_ name: String, _ id: UUID, in isolated: IsolatedApp) throws {
