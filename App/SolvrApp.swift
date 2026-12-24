@@ -234,7 +234,7 @@ private struct SheetEditorView: View {
             Color.clear.frame(height: 52)
             GeometryReader { viewport in
                 ScrollView {
-                    VStack(spacing: 4) {
+                    VStack(spacing: 0) {
                         LazyVStack(spacing: 4) {
                             folderRows
                         }
@@ -290,7 +290,7 @@ private struct SheetEditorView: View {
             Color(nsColor: palette.border)
                 .frame(height: 1)
                 .padding(.horizontal, 12)
-                .padding(.bottom, 8)
+                .padding(.bottom, 12)
         }
     }
 
