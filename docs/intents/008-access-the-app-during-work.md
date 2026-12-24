@@ -1,9 +1,9 @@
 ---
 id: "008"
 name: access-the-app-during-work
-status: accepted
+status: done
 created: 2026-10-29
-updated: 2026-11-28
+updated: 2026-12-02
 ---
 
 # Intent: Access the app during work
