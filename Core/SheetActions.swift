@@ -12,7 +12,7 @@ public struct SheetActions {
         guard let renamed, let index = sheets.firstIndex(where: { $0.id == id }) else { return sheets }
         var result = sheets
         let current = result.remove(at: index)
-        result.insert(StoredSheet(id: renamed.id, title: renamed.title, created: renamed.created, updated: renamed.updated, text: current.text), at: 0)
+        result.insert(renamed.changing(text: current.text), at: 0)
         return result
     }
 

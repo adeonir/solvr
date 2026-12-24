@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 private func edited(_ sheet: StoredSheet, text: String) -> StoredSheet {
-    StoredSheet(id: sheet.id, title: sheet.title, created: sheet.created, updated: sheet.updated, text: text)
+    sheet.changing(text: text)
 }
 
 @Test func renamingPreservesPendingText() throws {
