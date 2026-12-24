@@ -68,3 +68,23 @@ func rejectsBlankFolderNames(name: String) throws {
     _ = try FolderStore(folder: data.appending(path: "Folders")).create(name: "Budgets")
     #expect(try sheets.list().sheets == before)
 }
+
+@Test func renamesAFolderKeepingItsIdentityAndCreationTime() throws {
+    let folder = temporaryDataFolder()
+    let store = FolderStore(folder: folder)
+    let budgets = try store.create(name: "Budgets", now: Date(timeIntervalSince1970: 1.23456))
+    let renamed = try store.rename(budgets.id, name: "Home")
+    #expect(renamed == StoredFolder(id: budgets.id, name: "Home", created: budgets.created))
+    #expect(try FolderStore(folder: folder).list().folders == [renamed])
+}
+
+@Test(arguments: ["", "   ", "\n\t"])
+func keepsTheFolderFileWhenRenamedToABlankName(name: String) throws {
+    let folder = temporaryDataFolder()
+    let store = FolderStore(folder: folder)
+    let budgets = try store.create(name: "Budgets")
+    let file = folder.appending(path: "\(budgets.id.uuidString).json")
+    let before = try Data(contentsOf: file)
+    #expect(throws: (any Error).self) { try store.rename(budgets.id, name: name) }
+    #expect(try Data(contentsOf: file) == before)
+}

@@ -252,9 +252,19 @@ private struct SheetEditorView: View {
         ForEach(folders) { folder in
             let isOpen = !folderList.closedIDs.contains(folder.id)
             let contents = isOpen ? SheetActions.sheets(sheets, in: folder.id, of: folders) : []
-            FolderRow(folder: folder, color: Color(nsColor: palette.secondaryText), isOpen: isOpen) {
-                folderList.toggle(folder.id)
-            }
+            FolderRow(
+                folder: folder,
+                color: Color(nsColor: palette.secondaryText),
+                fieldColors: FolderNameField.Colors(
+                    text: Color(nsColor: palette.text),
+                    background: Color(nsColor: palette.sidebar),
+                    border: Color(nsColor: palette.border)
+                ),
+                isOpen: isOpen,
+                toggle: { folderList.toggle(folder.id) },
+                rename: { folderList.rename(folder.id, to: $0) },
+                newFolder: { isNamingFolder = true }
+            )
             .padding(.top, folder.id == folders.first?.id ? 8 : 0)
             .padding(.bottom, contents.isEmpty ? 8 : 0)
             ForEach(contents) { sheet in

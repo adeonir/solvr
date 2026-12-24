@@ -48,4 +48,13 @@ final class FolderList {
             logger.error("Could not create folder: \(error.localizedDescription)")
         }
     }
+
+    func rename(_ id: UUID, to name: String) {
+        do {
+            let renamed = try store.rename(id, name: name)
+            folders = FolderStore.alphabetical(folders.map { $0.id == id ? renamed : $0 })
+        } catch {
+            logger.error("Could not rename folder: \(error.localizedDescription)")
+        }
+    }
 }
