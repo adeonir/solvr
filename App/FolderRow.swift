@@ -9,6 +9,7 @@ struct FolderRow: View {
     let toggle: () -> Void
     let rename: (String) -> Void
     let newFolder: () -> Void
+    let newSheet: () -> Void
     @State private var isRenaming = false
 
     var body: some View {
@@ -30,14 +31,15 @@ struct FolderRow: View {
             label
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(folder.name)
-        .accessibilityValue(isOpen ? "open" : "closed")
-        .accessibilityIdentifier(AccessibilityIdentifiers.folderRow)
         .contextMenu {
             Button("Rename Folder") { isRenaming = true }
             Divider()
             Button("New Folder", action: newFolder)
+            Button("New Sheet in Folder", action: newSheet)
         }
+        .accessibilityLabel(folder.name)
+        .accessibilityValue(isOpen ? "open" : "closed")
+        .accessibilityIdentifier(AccessibilityIdentifiers.folderRow)
     }
 
     private var label: some View {

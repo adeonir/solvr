@@ -127,7 +127,7 @@ private struct SheetEditorView: View {
                         isNamingFolder = true
                     }
                     .accessibilityIdentifier(AccessibilityIdentifiers.newFolderButton)
-                    HeaderButton(title: "New Sheet", systemImage: "square.and.pencil", color: Color(nsColor: palette.secondaryText), action: createSheet)
+                    HeaderButton(title: "New Sheet", systemImage: "square.and.pencil", color: Color(nsColor: palette.secondaryText), action: createSheetBesideOpenSheet)
                 }
                 .padding(.leading, 8)
                 .padding(.trailing, 10)
@@ -263,7 +263,8 @@ private struct SheetEditorView: View {
                 isOpen: isOpen,
                 toggle: { folderList.toggle(folder.id) },
                 rename: { folderList.rename(folder.id, to: $0) },
-                newFolder: { isNamingFolder = true }
+                newFolder: { isNamingFolder = true },
+                newSheet: { createSheet(in: folder.id) }
             )
             .padding(.top, folder.id == folders.first?.id ? 8 : 0)
             .padding(.bottom, contents.isEmpty ? 8 : 0)
@@ -361,11 +362,17 @@ private struct SheetEditorView: View {
         }
     }
 
-    private func createSheet() {
+    private func createSheetBesideOpenSheet() {
+        let openSheet = sheets.first { $0.id == selectedID }
+        createSheet(in: openSheet.flatMap { SheetActions.folderID(of: $0, in: folderList.folders) })
+    }
+
+    private func createSheet(in folderID: UUID?) {
         autosave?.flush()
         do {
-            let sheet = try store.create(title: "Untitled")
+            let sheet = try store.create(title: "Untitled", folderID: folderID)
             sheets.insert(sheet, at: 0)
+            openFolder(of: sheet)
             selectedID = sheet.id
         } catch {
             logger.error("Could not create sheet: \(error.localizedDescription)")
@@ -386,9 +393,16 @@ private struct SheetEditorView: View {
         do {
             let result = try SheetActions(store: store).duplicate(source.id, sheets: sheets, selectedID: selectedID)
             sheets = result.sheets
+            openFolder(of: result.copy)
             selectedID = result.copy.id
         } catch {
             logger.error("Could not duplicate sheet: \(error.localizedDescription)")
+        }
+    }
+
+    private func openFolder(of sheet: StoredSheet) {
+        if let folderID = SheetActions.folderID(of: sheet, in: folderList.folders) {
+            folderList.open(folderID)
         }
     }
 
