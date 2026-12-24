@@ -151,7 +151,7 @@ private struct SheetEditorView: View {
                     coordinator.sheetTextEdited(updatedText)
                     guard let id = selectedID, let index = sheets.firstIndex(where: { $0.id == id }) else { return }
                     let old = sheets.remove(at: index)
-                    sheets.insert(StoredSheet(id: old.id, title: old.title, created: old.created, updated: Date(), text: updatedText), at: 0)
+                    sheets.insert(old.changing(updated: Date(), text: updatedText), at: 0)
                     autosave?.edit(id, text: updatedText)
                 }
                 if let total = coordinator.total {
