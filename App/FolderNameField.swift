@@ -51,7 +51,9 @@ struct FolderNameField: View {
                     end(with: name)
                 }
             }
-            .onAppear {
+            // In the update that adds the field, the focus request can be dropped and the
+            // title field then keeps the keyboard.
+            .task {
                 focused = true
                 selection = TextSelection(range: name.startIndex ..< name.endIndex)
             }

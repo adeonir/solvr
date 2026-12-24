@@ -14,7 +14,6 @@ final class FolderRenameTests: SolvrUITestCase {
 
         let field = startRenaming("Budgets", in: app)
         XCTAssertEqual(field.value as? String, "Budgets")
-        attachScreenshot(of: app)
         // Typing with no click replaces the name only when the whole name is selected.
         app.typeText("Home\r")
 
@@ -105,13 +104,6 @@ final class FolderRenameTests: SolvrUITestCase {
         let field = app.textFields[AccessibilityIdentifiers.folderNameField].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         return field
-    }
-
-    private func attachScreenshot(of app: XCUIApplication) {
-        let attachment = XCTAttachment(screenshot: mainWindows(of: app).firstMatch.screenshot())
-        attachment.name = "rename-folder"
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 
     private func folderRow(_ name: String, in app: XCUIApplication) -> XCUIElement {
