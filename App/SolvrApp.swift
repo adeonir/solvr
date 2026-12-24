@@ -235,7 +235,7 @@ private struct SheetEditorView: View {
             ScrollView {
                 LazyVStack(spacing: 4) {
                     folderRows
-                    ForEach(sheets) { sheet in
+                    ForEach(SheetActions.sheets(sheets, in: nil, of: folderList.folders)) { sheet in
                         sidebarRow(sheet)
                     }
                 }
@@ -252,9 +252,17 @@ private struct SheetEditorView: View {
     private var folderRows: some View {
         let folders = folderList.folders
         ForEach(folders) { folder in
-            FolderRow(folder: folder, color: Color(nsColor: palette.secondaryText))
-                .padding(.top, folder.id == folders.first?.id ? 8 : 0)
-                .padding(.bottom, 8)
+            let isOpen = !folderList.closedIDs.contains(folder.id)
+            let contents = isOpen ? SheetActions.sheets(sheets, in: folder.id, of: folders) : []
+            FolderRow(folder: folder, color: Color(nsColor: palette.secondaryText), isOpen: isOpen) {
+                folderList.toggle(folder.id)
+            }
+            .padding(.top, folder.id == folders.first?.id ? 8 : 0)
+            .padding(.bottom, contents.isEmpty ? 8 : 0)
+            ForEach(contents) { sheet in
+                sidebarRow(sheet)
+                    .padding(.bottom, sheet.id == contents.last?.id ? 8 : 0)
+            }
         }
         if !folders.isEmpty {
             Color(nsColor: palette.border)
@@ -298,6 +306,10 @@ private struct SheetEditorView: View {
         .accessibilityIdentifier(AccessibilityIdentifiers.sheetRow)
         .contextMenu {
             Button("Duplicate") { duplicateSheet(sheet) }
+            SheetMoveMenu(folders: folderList.folders, current: SheetActions.folderID(of: sheet, in: folderList.folders)) {
+                moveSheet(sheet.id, to: $0)
+            }
+            Divider()
             Button("Delete", role: .destructive) { requestDeletion(sheet) }
         }
     }
@@ -369,6 +381,15 @@ private struct SheetEditorView: View {
             selectedID = result.copy.id
         } catch {
             logger.error("Could not duplicate sheet: \(error.localizedDescription)")
+        }
+    }
+
+    private func moveSheet(_ id: UUID, to folderID: UUID?) {
+        autosave?.flush()
+        do {
+            sheets = try SheetActions(store: store).move(id, to: folderID, sheets: sheets)
+        } catch {
+            logger.error("Could not move sheet: \(error.localizedDescription)")
         }
     }
 

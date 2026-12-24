@@ -8,15 +8,22 @@ import OSLog
 @Observable
 final class FolderList {
     static let shared = FolderList(
-        store: FolderStore(folder: LaunchData.current.folder.appending(path: "Folders", directoryHint: .isDirectory))
+        store: FolderStore(folder: LaunchData.current.folder.appending(path: "Folders", directoryHint: .isDirectory)),
+        defaults: LaunchData.current.defaults
     )
 
     private(set) var folders: [StoredFolder] = []
+    /// Closed folders are stored, so a new folder starts open.
+    private(set) var closedIDs: Set<UUID>
+    private static let closedKey = "closedFolderIDs"
     private let store: FolderStore
+    private let defaults: UserDefaults
     private let logger = Logger(subsystem: "Solvr", category: "FolderStore")
 
-    private init(store: FolderStore) {
+    private init(store: FolderStore, defaults: UserDefaults) {
         self.store = store
+        self.defaults = defaults
+        closedIDs = Set((defaults.stringArray(forKey: Self.closedKey) ?? []).compactMap(UUID.init(uuidString:)))
         do {
             let result = try store.list()
             folders = result.folders
@@ -26,6 +33,11 @@ final class FolderList {
         } catch {
             logger.error("Could not list folders: \(error.localizedDescription)")
         }
+    }
+
+    func toggle(_ id: UUID) {
+        closedIDs.formSymmetricDifference([id])
+        defaults.set(closedIDs.map(\.uuidString), forKey: Self.closedKey)
     }
 
     func create(name: String) {

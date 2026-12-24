@@ -22,5 +22,20 @@ public struct SheetActions {
         return ([copy] + sheets, copy)
     }
 
+    public func move(_ id: UUID, to folderID: UUID?, sheets: [StoredSheet]) throws -> [StoredSheet] {
+        try store.move(id, to: folderID)
+        return sheets.map { $0.id == id ? $0.moving(to: folderID) : $0 }
+    }
+
+    /// The folder that holds the sheet. A folder ID with no matching folder counts as no folder.
+    public static func folderID(of sheet: StoredSheet, in folders: [StoredFolder]) -> UUID? {
+        folders.contains { $0.id == sheet.folderID } ? sheet.folderID : nil
+    }
+
+    /// The sheets of one folder, or of no folder, in the order they have in `sheets`.
+    public static func sheets(_ sheets: [StoredSheet], in folderID: UUID?, of folders: [StoredFolder]) -> [StoredSheet] {
+        sheets.filter { Self.folderID(of: $0, in: folders) == folderID }
+    }
+
     private enum SheetActionError: Error { case missingSheet }
 }

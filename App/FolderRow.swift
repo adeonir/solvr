@@ -4,13 +4,25 @@ import SwiftUI
 struct FolderRow: View {
     let folder: StoredFolder
     let color: Color
+    let isOpen: Bool
+    let toggle: () -> Void
 
     var body: some View {
+        Button(action: toggle) {
+            label
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(folder.name)
+        .accessibilityValue(isOpen ? "open" : "closed")
+        .accessibilityIdentifier(AccessibilityIdentifiers.folderRow)
+    }
+
+    private var label: some View {
         HStack(spacing: 4) {
             Text(folder.name)
                 .font(.system(size: 12, weight: .semibold))
                 .lineLimit(1)
-            Image(systemName: "chevron.down")
+            Image(systemName: isOpen ? "chevron.down" : "chevron.right")
                 .font(.system(size: 9, weight: .semibold))
                 .frame(width: 10, height: 10)
             Spacer(minLength: 0)
@@ -19,10 +31,6 @@ struct FolderRow: View {
         .padding(.leading, 12)
         .padding(.trailing, 8)
         .frame(height: 24)
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isStaticText)
-        .accessibilityLabel(folder.name)
-        .accessibilityValue("open")
-        .accessibilityIdentifier(AccessibilityIdentifiers.folderRow)
+        .contentShape(Rectangle())
     }
 }
