@@ -42,6 +42,14 @@ public struct FolderStore: Sendable {
         return try read(file)
     }
 
+    public func rename(_ id: UUID, name: String) throws -> StoredFolder {
+        guard Self.isValid(name: name) else { throw StoreError.invalidName }
+        let file = folder.appending(path: "\(id.uuidString).json")
+        let old = try JSONDecoder().decode(Record.self, from: Data(contentsOf: file))
+        try JSONEncoder().encode(Record(name: name, created: old.created)).write(to: file, options: .atomic)
+        return try read(file)
+    }
+
     /// The folders come in alphabetical order.
     public func list() throws -> FolderList {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

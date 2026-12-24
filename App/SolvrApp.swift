@@ -281,9 +281,16 @@ private struct SheetEditorView: View {
             FolderRow(
                 folder: folder,
                 color: Color(nsColor: palette.secondaryText),
+                fieldColors: FolderNameField.Colors(
+                    text: Color(nsColor: palette.text),
+                    background: Color(nsColor: palette.sidebar),
+                    border: Color(nsColor: palette.border)
+                ),
                 isOpen: isOpen,
                 isDraggable: folderList.sortOrder == .manual,
                 toggle: { folderList.toggle(folder.id) },
+                rename: { folderList.rename(folder.id, to: $0) },
+                newFolder: { isNamingFolder = true },
                 newSheet: { createSheet(in: folder.id) }
             )
             .padding(.top, folder.id == folders.first?.id ? 8 : 0)

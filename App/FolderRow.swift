@@ -4,18 +4,39 @@ import SwiftUI
 struct FolderRow: View {
     let folder: StoredFolder
     let color: Color
+    let fieldColors: FolderNameField.Colors
     let isOpen: Bool
     let isDraggable: Bool
     let toggle: () -> Void
+    let rename: (String) -> Void
+    let newFolder: () -> Void
     let newSheet: () -> Void
+    @State private var isRenaming = false
 
     var body: some View {
+        if isRenaming {
+            FolderNameField(name: folder.name, colors: fieldColors) { name in
+                isRenaming = false
+                // A blank name keeps the previous one.
+                if let name, name != folder.name, FolderStore.isValid(name: name) {
+                    rename(name)
+                }
+            }
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
         Button(action: toggle) {
             label
         }
         .buttonStyle(.plain)
         .modifier(FolderDragSource(id: folder.id, isEnabled: isDraggable))
         .contextMenu {
+            Button("Rename Folder") { isRenaming = true }
+            Divider()
+            Button("New Folder", action: newFolder)
             Button("New Sheet in Folder", action: newSheet)
         }
         .accessibilityLabel(folder.name)
