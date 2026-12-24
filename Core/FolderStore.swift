@@ -69,10 +69,7 @@ public struct FolderStore: Sendable {
             if names != .orderedSame {
                 return names == .orderedAscending
             }
-            if first.created != second.created {
-                return first.created < second.created
-            }
-            return first.id.uuidString < second.id.uuidString
+            return FolderSorting.isOlder(first, second)
         }
     }
 

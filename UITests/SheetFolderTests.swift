@@ -178,6 +178,78 @@ final class SheetFolderTests: SolvrUITestCase {
         XCTAssertGreaterThan(sheetRow("Untitled", in: app).frame.minY, folderRow("Trips", in: app).frame.maxY)
     }
 
+    func testDraggingASheetOntoAnOpenFolderPutsItThereAndKeepsItsDate() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        try writeFolder("Budgets", budgets, in: isolated)
+        try writeFolder("Trips", trips, in: isolated)
+        let file = try writeSheet("Rent", folder: trips, in: isolated)
+        isolated.launch()
+        let app = isolated.app
+
+        drag("Rent", to: folderRow("Budgets", in: app), in: app)
+
+        waitForContent(of: file) { [budgets] in $0.contains("folder: \(budgets.uuidString)") }
+        XCTAssertTrue(try String(contentsOf: file, encoding: .utf8).contains("updated: 2026-01-01T00:00:00.000Z"))
+        XCTAssertTrue(isInFolder("Rent", "Budgets", before: "Trips", in: app))
+        // The row stamps the date in the time zone of the machine.
+        let formatter = DateFormatter()
+        formatter.dateFormat = "dd/MM/yy"
+        let edited = try Date("2026-01-01T00:00:00Z", strategy: .iso8601)
+        XCTAssertTrue(sheetRow("Rent", in: app).label.contains(formatter.string(from: edited)))
+    }
+
+    func testDraggingASheetOntoAClosedFolderPutsItThereAndKeepsTheFolderClosed() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        try writeFolder("Budgets", budgets, in: isolated)
+        let file = try writeSheet("Rent", in: isolated)
+        isolated.launch()
+        let app = isolated.app
+        let folder = folderRow("Budgets", in: app)
+        XCTAssertTrue(folder.waitForExistence(timeout: 10))
+        folder.click()
+
+        drag("Rent", to: folder, in: app)
+
+        waitForContent(of: file) { [budgets] in $0.contains("folder: \(budgets.uuidString)") }
+        waitForDisappearance(of: sheetRow("Rent", in: app))
+        XCTAssertEqual(folder.value as? String, "closed")
+        folder.click()
+        XCTAssertTrue(sheetRow("Rent", in: app).waitForExistence(timeout: 10))
+    }
+
+    func testDraggingTheOnlySheetBelowTheFoldersTakesItOutOfItsFolder() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        try writeFolder("Budgets", budgets, in: isolated)
+        let file = try writeSheet("Rent", folder: budgets, in: isolated)
+        isolated.launch()
+        let app = isolated.app
+
+        drag("Rent", to: app.descendants(matching: .any)[AccessibilityIdentifiers.areaBelowFolders], in: app)
+
+        waitForContent(of: file) { !$0.contains("folder:") }
+        folderRow("Budgets", in: app).click()
+        XCTAssertTrue(sheetRow("Rent", in: app).exists)
+    }
+
+    func testClickingASheetStillOpensIt() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        try writeFolder("Budgets", budgets, in: isolated)
+        try writeSheet("Rent", folder: budgets, in: isolated)
+        try writeSheet("Lisbon", in: isolated)
+        isolated.launch()
+        let app = isolated.app
+
+        for title in ["Rent", "Lisbon", "Rent"] {
+            XCTAssertTrue(sheetRow(title, in: app).waitForExistence(timeout: 10))
+            sheetRow(title, in: app).click()
+            waitForValue(of: app.textFields["Title"], toBe: title)
+        }
+    }
+
     private func open(_ title: String, in app: XCUIApplication) {
         XCTAssertTrue(sheetRow(title, in: app).waitForExistence(timeout: 10))
         sheetRow(title, in: app).click()
@@ -216,6 +288,21 @@ final class SheetFolderTests: SolvrUITestCase {
 
     private func move(_ title: String, to destination: String, in app: XCUIApplication) {
         openMoveTo(for: title, in: app).menuItems[destination].click()
+    }
+
+    private func drag(_ title: String, to target: XCUIElement, in app: XCUIApplication) {
+        let row = sheetRow(title, in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(target.waitForExistence(timeout: 10))
+        row.click(forDuration: 0.5, thenDragTo: target)
+    }
+
+    private func waitForContent(of file: URL, _ matches: @escaping (String) -> Bool) {
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in (try? String(contentsOf: file, encoding: .utf8)).map(matches) ?? false },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 10), .completed)
     }
 
     private func writeFolder(_ name: String, _ id: UUID, in isolated: IsolatedApp) throws {

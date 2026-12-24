@@ -15,7 +15,12 @@ final class FolderList {
     private(set) var folders: [StoredFolder] = []
     /// Closed folders are stored, so a new folder starts open.
     private(set) var closedIDs: Set<UUID>
+    private(set) var sortOrder: FolderSortOrder
+    /// The manual order of the folders, or nil before the first choice of Manual.
+    private var manualPositions: [UUID]?
     private static let closedKey = "closedFolderIDs"
+    private static let sortOrderKey = "folderSortOrder"
+    private static let manualPositionsKey = "manualFolderPositions"
     private let store: FolderStore
     private let defaults: UserDefaults
     private let logger = Logger(subsystem: "Solvr", category: "FolderStore")
@@ -24,6 +29,8 @@ final class FolderList {
         self.store = store
         self.defaults = defaults
         closedIDs = Set((defaults.stringArray(forKey: Self.closedKey) ?? []).compactMap(UUID.init(uuidString:)))
+        sortOrder = defaults.string(forKey: Self.sortOrderKey).flatMap(FolderSortOrder.init(rawValue:)) ?? .alphabetical
+        manualPositions = defaults.stringArray(forKey: Self.manualPositionsKey)?.compactMap(UUID.init(uuidString:))
         do {
             let result = try store.list()
             folders = result.folders
@@ -33,6 +40,20 @@ final class FolderList {
         } catch {
             logger.error("Could not list folders: \(error.localizedDescription)")
         }
+    }
+
+    func ordered(with sheets: [StoredSheet]) -> [StoredFolder] {
+        FolderSorting.folders(folders, sheets: sheets, order: sortOrder, positions: manualPositions)
+    }
+
+    func choose(_ order: FolderSortOrder, sheets: [StoredSheet]) {
+        if order == .manual {
+            let positions = FolderSorting.manualPositions(leaving: sortOrder, folders, sheets: sheets, positions: manualPositions)
+            manualPositions = positions
+            defaults.set(positions.map(\.uuidString), forKey: Self.manualPositionsKey)
+        }
+        sortOrder = order
+        defaults.set(order.rawValue, forKey: Self.sortOrderKey)
     }
 
     func toggle(_ id: UUID) {
@@ -51,8 +72,7 @@ final class FolderList {
 
     func create(name: String) {
         do {
-            let folder = try store.create(name: name)
-            folders = FolderStore.alphabetical(folders + [folder])
+            try folders.append(store.create(name: name))
         } catch {
             logger.error("Could not create folder: \(error.localizedDescription)")
         }
