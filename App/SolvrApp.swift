@@ -54,6 +54,7 @@ private struct Palette: Equatable {
     let tertiaryText: NSColor
     let secondaryText: NSColor
     let activeLine: NSColor
+    let border: NSColor
     private let syntax: [SyntaxKind: NSColor]
 
     func color(for kind: SyntaxKind) -> NSColor {
@@ -76,6 +77,7 @@ private struct Palette: Equatable {
         tertiaryText = color(theme.tertiaryText)
         secondaryText = color(theme.secondaryText)
         activeLine = color(theme.activeLine)
+        border = color(theme.border)
         syntax = Dictionary(uniqueKeysWithValues: SyntaxKind.allCases.map { ($0, color(theme.color(for: $0))) })
     }
 }
@@ -101,6 +103,8 @@ private struct SheetEditorView: View {
     @State private var selectedID: UUID?
     @State private var autosave: SheetAutosave?
     @State private var sheetToDelete: StoredSheet?
+    @State private var isNamingFolder = false
+    private let folderList = FolderList.shared
     private let store = SheetStore(folder: LaunchData.current.folder.appending(path: "Sheets", directoryHint: .isDirectory))
     private let logger = Logger(subsystem: "Solvr", category: "SheetStore")
     private let lastOpenedSheet = LastOpenedSheet(defaults: LaunchData.current.defaults)
@@ -118,18 +122,13 @@ private struct SheetEditorView: View {
         HStack(spacing: 0) {
             sidebar
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
+                HStack(spacing: 0) {
                     Spacer()
-                    Button(action: createSheet) {
-                        Image(systemName: "square.and.pencil")
-                            .font(.system(size: 15))
-                            .frame(width: 32, height: 28)
-                            .contentShape(Rectangle())
+                    HeaderButton(title: "New Folder", systemImage: "folder.badge.plus", color: Color(nsColor: palette.secondaryText)) {
+                        isNamingFolder = true
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Color(nsColor: palette.secondaryText))
-                    .help("New Sheet")
-                    .accessibilityLabel("New Sheet")
+                    .accessibilityIdentifier(AccessibilityIdentifiers.newFolderButton)
+                    HeaderButton(title: "New Sheet", systemImage: "square.and.pencil", color: Color(nsColor: palette.secondaryText), action: createSheet)
                 }
                 .padding(.leading, 8)
                 .padding(.trailing, 10)
@@ -179,6 +178,9 @@ private struct SheetEditorView: View {
             Button("Cancel", role: .cancel) { sheetToDelete = nil }
         } message: { _ in
             Text("This sheet will be removed permanently and cannot be recovered.")
+        }
+        .sheet(isPresented: $isNamingFolder) {
+            NewFolderDialog(create: folderList.create)
         }
         .onAppear {
             if autosave == nil {
@@ -232,6 +234,7 @@ private struct SheetEditorView: View {
             Color.clear.frame(height: 52)
             ScrollView {
                 LazyVStack(spacing: 4) {
+                    folderRows
                     ForEach(sheets) { sheet in
                         sidebarRow(sheet)
                     }
@@ -243,6 +246,22 @@ private struct SheetEditorView: View {
         .frame(width: 212)
         .frame(maxHeight: .infinity)
         .background(Color(nsColor: palette.background))
+    }
+
+    @ViewBuilder
+    private var folderRows: some View {
+        let folders = folderList.folders
+        ForEach(folders) { folder in
+            FolderRow(folder: folder, color: Color(nsColor: palette.secondaryText))
+                .padding(.top, folder.id == folders.first?.id ? 8 : 0)
+                .padding(.bottom, 8)
+        }
+        if !folders.isEmpty {
+            Color(nsColor: palette.border)
+                .frame(height: 1)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+        }
     }
 
     private func sidebarRow(_ sheet: StoredSheet) -> some View {
@@ -276,6 +295,7 @@ private struct SheetEditorView: View {
             .contentShape(RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(AccessibilityIdentifiers.sheetRow)
         .contextMenu {
             Button("Duplicate") { duplicateSheet(sheet) }
             Button("Delete", role: .destructive) { requestDeletion(sheet) }
