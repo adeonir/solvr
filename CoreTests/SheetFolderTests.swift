@@ -96,3 +96,29 @@ private func contents(of sheet: StoredSheet, in folder: URL) throws -> String {
     #expect(SheetActions.folderID(of: sheets[0], in: []) == nil)
     #expect(try contents(of: sheet, in: folder).contains("folder: \(missing.uuidString)"))
 }
+
+@Test func aSheetIsCreatedInTheGivenFolder() throws {
+    let folder = temporaryFolder()
+    let store = SheetStore(folder: folder)
+    let budgets = UUID()
+
+    let sheet = try store.create(title: "Untitled", folderID: budgets)
+
+    #expect(sheet.folderID == budgets)
+    #expect(try store.list().sheets.first?.folderID == budgets)
+    #expect(try contents(of: sheet, in: folder).contains("\nfolder: \(budgets.uuidString)\n---\n"))
+}
+
+@Test func aDuplicateStaysInTheFolderOfTheOriginalWhileAnotherSheetIsOpen() throws {
+    let store = SheetStore(folder: temporaryFolder())
+    let budgets = UUID()
+    let filed = try store.create(title: "Budget", folderID: budgets)
+    let loose = try store.create(title: "Other")
+    let actions = SheetActions(store: store)
+
+    let filedCopy = try actions.duplicate(filed.id, sheets: [loose, filed], selectedID: loose.id).copy
+    let looseCopy = try actions.duplicate(loose.id, sheets: [loose, filed], selectedID: filed.id).copy
+
+    #expect(filedCopy.folderID == budgets)
+    #expect(looseCopy.folderID == nil)
+}

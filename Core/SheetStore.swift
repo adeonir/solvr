@@ -60,9 +60,9 @@ public struct SheetStore: Sendable {
         try FileManager.default.removeItem(at: file(for: id))
     }
 
-    public func create(title: String, now: Date = Date()) throws -> StoredSheet {
+    public func create(title: String, folderID: UUID? = nil, now: Date = Date()) throws -> StoredSheet {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let sheet = StoredSheet(id: UUID(), title: title, created: now, updated: now, text: "")
+        let sheet = StoredSheet(id: UUID(), title: title, created: now, updated: now, text: "", folderID: folderID)
         try save(sheet)
         return sheet
     }

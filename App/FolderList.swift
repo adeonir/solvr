@@ -37,6 +37,15 @@ final class FolderList {
 
     func toggle(_ id: UUID) {
         closedIDs.formSymmetricDifference([id])
+        storeClosedIDs()
+    }
+
+    func open(_ id: UUID) {
+        closedIDs.remove(id)
+        storeClosedIDs()
+    }
+
+    private func storeClosedIDs() {
         defaults.set(closedIDs.map(\.uuidString), forKey: Self.closedKey)
     }
 

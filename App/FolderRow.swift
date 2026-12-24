@@ -6,12 +6,16 @@ struct FolderRow: View {
     let color: Color
     let isOpen: Bool
     let toggle: () -> Void
+    let newSheet: () -> Void
 
     var body: some View {
         Button(action: toggle) {
             label
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button("New Sheet in Folder", action: newSheet)
+        }
         .accessibilityLabel(folder.name)
         .accessibilityValue(isOpen ? "open" : "closed")
         .accessibilityIdentifier(AccessibilityIdentifiers.folderRow)
