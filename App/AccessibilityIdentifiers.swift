@@ -12,6 +12,7 @@ enum AccessibilityIdentifiers {
     static let newFolderButton = "newFolderButton"
     static let newFolderDialog = "newFolderDialog"
     static let newFolderName = "newFolderName"
+    static let sortOrderMenu = "sortOrderMenu"
     static let folderRow = "folderRow"
     static let sheetRow = "sheetRow"
     static let areaBelowFolders = "areaBelowFolders"

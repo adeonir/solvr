@@ -231,7 +231,14 @@ private struct SheetEditorView: View {
 
     private var sidebar: some View {
         VStack(spacing: 0) {
-            Color.clear.frame(height: 52)
+            HStack(spacing: 0) {
+                Spacer()
+                SortOrderMenu(order: folderList.sortOrder, color: Color(nsColor: palette.secondaryText)) {
+                    folderList.choose($0, sheets: sheets)
+                }
+            }
+            .padding(.trailing, 10)
+            .frame(height: 52)
             GeometryReader { viewport in
                 ScrollView {
                     VStack(spacing: 0) {
@@ -267,7 +274,7 @@ private struct SheetEditorView: View {
 
     @ViewBuilder
     private var folderRows: some View {
-        let folders = folderList.folders
+        let folders = folderList.ordered(with: sheets)
         ForEach(folders) { folder in
             let isOpen = !folderList.closedIDs.contains(folder.id)
             let contents = isOpen ? SheetActions.sheets(sheets, in: folder.id, of: folders) : []
@@ -329,7 +336,7 @@ private struct SheetEditorView: View {
         .draggable(SidebarItem.sheet(sheet.id))
         .contextMenu {
             Button("Duplicate") { duplicateSheet(sheet) }
-            SheetMoveMenu(folders: folderList.folders, current: SheetActions.folderID(of: sheet, in: folderList.folders)) {
+            SheetMoveMenu(folders: folderList.ordered(with: sheets), current: SheetActions.folderID(of: sheet, in: folderList.folders)) {
                 moveSheet(sheet.id, to: $0)
             }
             Divider()
