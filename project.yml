@@ -58,6 +58,11 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: dev.adeonir.labs.Solvr.sidebar-item
+            UTTypeDescription: Solvr sidebar item
+            UTTypeConformsTo:
+              - public.data
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.adeonir.labs.Solvr

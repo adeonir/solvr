@@ -104,6 +104,7 @@ private struct SheetEditorView: View {
     @State private var autosave: SheetAutosave?
     @State private var sheetToDelete: StoredSheet?
     @State private var isNamingFolder = false
+    @State private var foldersHeight: CGFloat = 0
     private let folderList = FolderList.shared
     private let store = SheetStore(folder: LaunchData.current.folder.appending(path: "Sheets", directoryHint: .isDirectory))
     private let logger = Logger(subsystem: "Solvr", category: "SheetStore")
@@ -231,19 +232,37 @@ private struct SheetEditorView: View {
     private var sidebar: some View {
         VStack(spacing: 0) {
             Color.clear.frame(height: 52)
-            ScrollView {
-                LazyVStack(spacing: 4) {
-                    folderRows
-                    ForEach(SheetActions.sheets(sheets, in: nil, of: folderList.folders)) { sheet in
-                        sidebarRow(sheet)
+            GeometryReader { viewport in
+                ScrollView {
+                    VStack(spacing: 4) {
+                        LazyVStack(spacing: 4) {
+                            folderRows
+                        }
+                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { foldersHeight = $0 }
+                        areaBelowFolders(minHeight: viewport.size.height - foldersHeight)
                     }
+                    .padding(.horizontal, 8)
+                    .background(KnobOpacity())
                 }
-                .padding(.horizontal, 8)
-                .background(KnobOpacity())
             }
         }
         .frame(maxHeight: .infinity)
         .background(Color(nsColor: palette.background))
+    }
+
+    /// The sheets that belong to no folder and the empty space under them.
+    private func areaBelowFolders(minHeight: CGFloat) -> some View {
+        LazyVStack(spacing: 4) {
+            ForEach(SheetActions.sheets(sheets, in: nil, of: folderList.folders)) { sheet in
+                sidebarRow(sheet)
+            }
+        }
+        // Folders that fill the sidebar still leave a strip to drop on.
+        .frame(minHeight: max(minHeight, 40), alignment: .top)
+        .contentShape(Rectangle())
+        .dropDestination(for: SidebarItem.self) { items, _ in drop(items, into: nil) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityIdentifiers.areaBelowFolders)
     }
 
     @ViewBuilder
@@ -256,6 +275,7 @@ private struct SheetEditorView: View {
                 folderList.toggle(folder.id)
             }
             .padding(.top, folder.id == folders.first?.id ? 8 : 0)
+            .dropDestination(for: SidebarItem.self) { items, _ in drop(items, into: folder.id) }
             .padding(.bottom, contents.isEmpty ? 8 : 0)
             ForEach(contents) { sheet in
                 sidebarRow(sheet)
@@ -302,6 +322,7 @@ private struct SheetEditorView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(AccessibilityIdentifiers.sheetRow)
+        .draggable(SidebarItem.sheet(sheet.id))
         .contextMenu {
             Button("Duplicate") { duplicateSheet(sheet) }
             SheetMoveMenu(folders: folderList.folders, current: SheetActions.folderID(of: sheet, in: folderList.folders)) {
@@ -388,6 +409,16 @@ private struct SheetEditorView: View {
             sheets = try SheetActions(store: store).move(id, to: folderID, sheets: sheets)
         } catch {
             logger.error("Could not move sheet: \(error.localizedDescription)")
+        }
+    }
+
+    private func drop(_ items: [SidebarItem], into folderID: UUID?) {
+        for case let .sheet(id) in items {
+            // A drop where the sheet already is leaves its file as it was.
+            guard let sheet = sheets.first(where: { $0.id == id }),
+                  SheetActions.folderID(of: sheet, in: folderList.folders) != folderID
+            else { continue }
+            moveSheet(id, to: folderID)
         }
     }
 

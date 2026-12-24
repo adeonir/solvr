@@ -20,5 +20,18 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Solvr sidebar item</string>
+			<key>UTTypeIdentifier</key>
+			<string>dev.adeonir.labs.Solvr.sidebar-item</string>
+		</dict>
+	</array>
 </dict>
 </plist>

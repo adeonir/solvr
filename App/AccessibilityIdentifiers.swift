@@ -14,4 +14,5 @@ enum AccessibilityIdentifiers {
     static let newFolderName = "newFolderName"
     static let folderRow = "folderRow"
     static let sheetRow = "sheetRow"
+    static let areaBelowFolders = "areaBelowFolders"
 }
