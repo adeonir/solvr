@@ -25,8 +25,8 @@ final class FolderSortOrderTests: SolvrUITestCase {
         let start = edge.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.click(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: -300, dy: 0)))
         XCTAssertEqual(sidebar.frame.width, 200, accuracy: 1)
-        let zoom = app.windows.firstMatch.buttons[XCUIIdentifierZoomWindow]
-        XCTAssertGreaterThan(menu.frame.minX, zoom.frame.maxX)
+        let lastWindowButton = app.windows.firstMatch.buttons[XCUIIdentifierFullScreenWindow]
+        XCTAssertGreaterThan(menu.frame.minX, lastWindowButton.frame.maxX)
         XCTAssertLessThanOrEqual(menu.frame.maxX, sidebar.frame.maxX)
         attachScreenshot(named: "sidebar-at-minimum")
     }
