@@ -43,6 +43,15 @@ public enum FolderSorting {
         positions ?? self.folders(folders, sheets: sheets, order: order, positions: nil).map(\.id)
     }
 
+    /// The positions after a drag: the dragged folder takes the place of the folder it is
+    /// dropped on, so it lands before a folder above it and after a folder below it.
+    public static func positions(moving id: UUID, onto targetID: UUID, in positions: [UUID]) -> [UUID] {
+        guard let source = positions.firstIndex(of: id), let target = positions.firstIndex(of: targetID) else { return positions }
+        var moved = positions
+        moved.insert(moved.remove(at: source), at: target)
+        return moved
+    }
+
     static func isOlder(_ first: StoredFolder, _ second: StoredFolder) -> Bool {
         if first.created != second.created {
             return first.created < second.created

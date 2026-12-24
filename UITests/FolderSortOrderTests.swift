@@ -75,6 +75,86 @@ final class FolderSortOrderTests: SolvrUITestCase {
         waitForFolders(["Home", "Budgets", "Trips"], in: app)
     }
 
+    func testDraggingAFolderInManualReordersItAndMovesNoSheet() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        let home = UUID()
+        try writeFolder("Budgets", budgets, day: 1, in: isolated)
+        try writeFolder("Home", home, day: 2, in: isolated)
+        try writeFolder("Trips", trips, day: 3, in: isolated)
+        try writeSheet("Rent", folder: budgets, day: 4, in: isolated)
+        try writeSheet("Lisbon", folder: trips, day: 5, in: isolated)
+        isolated.launch()
+        let app = isolated.app
+        choose("Manual", in: app)
+        waitForFolders(["Budgets", "Home", "Trips"], in: app)
+        let sheets = try sheetContents(in: isolated)
+
+        drag(folderRow("Trips", in: app), to: folderRow("Budgets", in: app))
+
+        waitForFolders(["Trips", "Budgets", "Home"], in: app)
+        XCTAssertEqual(try sheetContents(in: isolated), sheets)
+        choose("Alphabetical", in: app)
+        waitForFolders(["Budgets", "Home", "Trips"], in: app)
+        choose("Manual", in: app)
+        waitForFolders(["Trips", "Budgets", "Home"], in: app)
+        quit(app)
+        isolated.launch()
+        waitForFolders(["Trips", "Budgets", "Home"], in: app)
+
+        folderRow("Home", in: app).click()
+        waitForValue(of: folderRow("Home", in: app), toBe: "closed")
+        drag(sheetRow("Rent", in: app), to: folderRow("Home", in: app))
+        waitForDisappearance(of: sheetRow("Rent", in: app))
+        XCTAssertTrue(try sheetContents(in: isolated).contains { $0.contains("folder: \(home.uuidString)") && $0.contains("\"Rent\"") })
+    }
+
+    func testDraggingAFolderChangesNothingOutsideManual() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        try writeFolder("Budgets", budgets, day: 1, in: isolated)
+        try writeFolder("Trips", trips, day: 2, in: isolated)
+        try writeSheet("Lisbon", folder: trips, day: 5, in: isolated)
+        isolated.launch()
+        let app = isolated.app
+        choose("Manual", in: app)
+        drag(folderRow("Trips", in: app), to: folderRow("Budgets", in: app))
+        waitForFolders(["Trips", "Budgets"], in: app)
+
+        choose("Alphabetical", in: app)
+        waitForFolders(["Budgets", "Trips"], in: app)
+        drag(folderRow("Trips", in: app), to: folderRow("Budgets", in: app))
+        waitForFolders(["Budgets", "Trips"], in: app)
+
+        choose("Last Edited", in: app)
+        waitForFolders(["Trips", "Budgets"], in: app)
+        drag(folderRow("Budgets", in: app), to: folderRow("Trips", in: app))
+        waitForFolders(["Trips", "Budgets"], in: app)
+
+        choose("Manual", in: app)
+        waitForFolders(["Trips", "Budgets"], in: app)
+    }
+
+    private func folderRow(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(identifier: AccessibilityIdentifiers.folderRow)
+            .matching(NSPredicate(format: "label == %@", name))
+            .firstMatch
+    }
+
+    private func drag(_ source: XCUIElement, to target: XCUIElement) {
+        XCTAssertTrue(source.waitForExistence(timeout: 10))
+        XCTAssertTrue(target.waitForExistence(timeout: 10))
+        // Released on arrival, the drop can reach the app seconds later.
+        source.click(forDuration: 0.5, thenDragTo: target, withVelocity: .default, thenHoldForDuration: 0.5)
+    }
+
+    private func sheetContents(in isolated: IsolatedApp) throws -> Set<String> {
+        let folder = isolated.folder.appending(path: "Sheets", directoryHint: .isDirectory)
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        return try Set(files.map { try String(contentsOf: $0, encoding: .utf8) })
+    }
+
     private func sortOrderMenu(of app: XCUIApplication) -> XCUIElement {
         let menu = app.descendants(matching: .any)[AccessibilityIdentifiers.sortOrderMenu].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 10))
