@@ -35,7 +35,7 @@ public struct FolderStore: Sendable {
         guard Self.isValid(name: name) else { throw StoreError.invalidName }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let id = UUID()
-        let file = folder.appending(path: "\(id.uuidString).json")
+        let file = file(for: id)
         let record = Record(name: name, created: Self.dateFormatter.string(from: now))
         try JSONEncoder().encode(record).write(to: file, options: .atomic)
         // Read back, so the creation time has the precision that a later list returns.
@@ -44,10 +44,14 @@ public struct FolderStore: Sendable {
 
     public func rename(_ id: UUID, name: String) throws -> StoredFolder {
         guard Self.isValid(name: name) else { throw StoreError.invalidName }
-        let file = folder.appending(path: "\(id.uuidString).json")
+        let file = file(for: id)
         let old = try JSONDecoder().decode(Record.self, from: Data(contentsOf: file))
         try JSONEncoder().encode(Record(name: name, created: old.created)).write(to: file, options: .atomic)
         return try read(file)
+    }
+
+    public func delete(_ id: UUID) throws {
+        try FileManager.default.removeItem(at: file(for: id))
     }
 
     /// The folders come in alphabetical order.
@@ -71,6 +75,10 @@ public struct FolderStore: Sendable {
             }
             return FolderSorting.isOlder(first, second)
         }
+    }
+
+    private func file(for id: UUID) -> URL {
+        folder.appending(path: "\(id.uuidString).json")
     }
 
     private func read(_ file: URL) throws -> StoredFolder {

@@ -1,5 +1,11 @@
 import Foundation
 
+public struct FolderDeletion {
+    public let deletedSheetIDs: Set<UUID>
+    public let failures: [any Error]
+    public let isFolderDeleted: Bool
+}
+
 public struct SheetActions {
     private let store: SheetStore
     public init(store: SheetStore) {
@@ -25,6 +31,29 @@ public struct SheetActions {
     public func move(_ id: UUID, to folderID: UUID?, sheets: [StoredSheet]) throws -> [StoredSheet] {
         try store.move(id, to: folderID)
         return sheets.map { $0.id == id ? $0.moving(to: folderID) : $0 }
+    }
+
+    /// The sheets come from disk, so a change made in another window counts.
+    /// The folder stays while one of its sheets stays.
+    public func deleteFolder(_ id: UUID, in folders: FolderStore) -> FolderDeletion {
+        var deletedSheetIDs: Set<UUID> = []
+        var failures: [any Error] = []
+        do {
+            for sheet in try store.list().sheets where sheet.folderID == id {
+                do {
+                    try store.delete(sheet.id)
+                    deletedSheetIDs.insert(sheet.id)
+                } catch {
+                    failures.append(error)
+                }
+            }
+            if failures.isEmpty {
+                try folders.delete(id)
+            }
+        } catch {
+            failures.append(error)
+        }
+        return FolderDeletion(deletedSheetIDs: deletedSheetIDs, failures: failures, isFolderDeleted: failures.isEmpty)
     }
 
     /// The folder that holds the sheet. A folder ID with no matching folder counts as no folder.

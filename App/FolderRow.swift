@@ -8,6 +8,7 @@ struct FolderRow: View {
     let isOpen: Bool
     let toggle: () -> Void
     let rename: (String) -> Void
+    let delete: () -> Void
     let newFolder: () -> Void
     let newSheet: () -> Void
     @State private var isRenaming = false
@@ -33,6 +34,7 @@ struct FolderRow: View {
         .buttonStyle(.plain)
         .contextMenu {
             Button("Rename Folder") { isRenaming = true }
+            Button("Delete Folder", role: .destructive, action: delete)
             Divider()
             Button("New Folder", action: newFolder)
             Button("New Sheet in Folder", action: newSheet)

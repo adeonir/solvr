@@ -103,6 +103,7 @@ private struct SheetEditorView: View {
     @State private var selectedID: UUID?
     @State private var autosave: SheetAutosave?
     @State private var sheetToDelete: StoredSheet?
+    @State private var folderToDelete: StoredFolder?
     @State private var isNamingFolder = false
     @State private var foldersHeight: CGFloat = 0
     private let folderList = FolderList.shared
@@ -178,6 +179,21 @@ private struct SheetEditorView: View {
             Button("Cancel", role: .cancel) { sheetToDelete = nil }
         } message: { _ in
             Text("This sheet will be removed permanently and cannot be recovered.")
+        }
+        .alert("Delete \"\(folderToDelete?.name ?? "")\"?", isPresented: Binding(
+            get: { folderToDelete != nil },
+            set: {
+                if !$0 {
+                    folderToDelete = nil
+                }
+            }
+        ), presenting: folderToDelete) { folder in
+            Button("Delete", role: .destructive) {
+                deleteFolder(folder)
+            }
+            Button("Cancel", role: .cancel) { folderToDelete = nil }
+        } message: { _ in
+            Text("This folder and its sheets will be removed permanently and cannot be recovered.")
         }
         .sheet(isPresented: $isNamingFolder) {
             NewFolderDialog(create: folderList.create)
@@ -289,6 +305,7 @@ private struct SheetEditorView: View {
                 isOpen: isOpen,
                 toggle: { folderList.toggle(folder.id) },
                 rename: { folderList.rename(folder.id, to: $0) },
+                delete: { requestDeletion(folder) },
                 newFolder: { isNamingFolder = true },
                 newSheet: { createSheet(in: folder.id) }
             )
@@ -479,6 +496,34 @@ private struct SheetEditorView: View {
         } catch {
             logger.error("Could not delete sheet: \(error.localizedDescription)")
             sheetToDelete = nil
+        }
+    }
+
+    private func requestDeletion(_ folder: StoredFolder) {
+        if LaunchData.current.defaults.bool(forKey: "confirmedFirstFolderDeletion") {
+            deleteFolder(folder)
+        } else {
+            folderToDelete = folder
+        }
+    }
+
+    private func deleteFolder(_ folder: StoredFolder) {
+        folderToDelete = nil
+        autosave?.flush()
+        let deletion = folderList.delete(folder.id, with: SheetActions(store: store))
+        if deletion.isFolderDeleted {
+            LaunchData.current.defaults.set(true, forKey: "confirmedFirstFolderDeletion")
+        }
+        sheets.removeAll { deletion.deletedSheetIDs.contains($0.id) }
+        do {
+            if sheets.isEmpty {
+                sheets = try [store.create(title: "Untitled")]
+            }
+            if !sheets.contains(where: { $0.id == selectedID }) {
+                selectedID = sheets.max { $0.updated < $1.updated }?.id
+            }
+        } catch {
+            logger.error("Could not create sheet: \(error.localizedDescription)")
         }
     }
 

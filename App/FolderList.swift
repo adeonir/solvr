@@ -78,6 +78,20 @@ final class FolderList {
         }
     }
 
+    /// The folder leaves the list only when the deletion took its file.
+    func delete(_ id: UUID, with actions: SheetActions) -> FolderDeletion {
+        let deletion = actions.deleteFolder(id, in: store)
+        for failure in deletion.failures {
+            logger.error("Could not delete folder: \(failure.localizedDescription)")
+        }
+        if deletion.isFolderDeleted {
+            folders.removeAll { $0.id == id }
+            closedIDs.remove(id)
+            storeClosedIDs()
+        }
+        return deletion
+    }
+
     func rename(_ id: UUID, to name: String) {
         do {
             let renamed = try store.rename(id, name: name)
