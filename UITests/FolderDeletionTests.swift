@@ -156,6 +156,7 @@ final class FolderDeletionTests: SolvrUITestCase {
     private func chooseDeleteFolder(_ name: String, in app: XCUIApplication) {
         let folder = folderRow(name, in: app)
         XCTAssertTrue(folder.waitForExistence(timeout: 10))
+        waitForHittability(of: folder, true)
         folder.rightClick()
         let item = app.windows.menuItems["Delete Folder"].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 10))
