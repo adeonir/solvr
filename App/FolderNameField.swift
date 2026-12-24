@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The text field that stands in for a folder row during a rename.
@@ -8,27 +9,13 @@ struct FolderNameField: View {
         let border: Color
     }
 
+    let name: String
     let colors: Colors
     /// Called once, with the typed name, or with nil when the rename is cancelled.
     let finish: (String?) -> Void
-    @State private var name: String
-    @State private var selection: TextSelection?
-    @State private var isFinished = false
-    @FocusState private var focused: Bool
-
-    init(name: String, colors: Colors, finish: @escaping (String?) -> Void) {
-        self.colors = colors
-        self.finish = finish
-        _name = State(initialValue: name)
-    }
 
     var body: some View {
-        TextField("Name", text: $name, selection: $selection)
-            .textFieldStyle(.plain)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(colors.text)
-            .focused($focused)
-            .accessibilityIdentifier(AccessibilityIdentifiers.folderNameField)
+        NameTextField(name: name, textColor: NSColor(colors.text), finish: finish)
             .padding(.horizontal, 8)
             .frame(height: 24)
             .background(colors.background, in: RoundedRectangle(cornerRadius: 6))
@@ -44,25 +31,81 @@ struct FolderNameField: View {
                     .padding(-0.5)
             }
             .padding(.horizontal, 4)
-            .onSubmit { end(with: name) }
-            .onExitCommand { end(with: nil) }
-            .onChange(of: focused) { _, isFocused in
-                if !isFocused {
-                    end(with: name)
-                }
-            }
-            // In the update that adds the field, the focus request can be dropped and the
-            // title field then keeps the keyboard.
-            .task {
-                focused = true
-                selection = TextSelection(range: name.startIndex ..< name.endIndex)
-            }
+    }
+}
+
+/// An AppKit field, because a focus request through FocusState can be dropped while
+/// the title field has the keyboard.
+private struct NameTextField: NSViewRepresentable {
+    let name: String
+    let textColor: NSColor
+    let finish: (String?) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(finish: finish)
     }
 
-    /// Ending the rename takes the focus away, which would end it a second time.
-    private func end(with result: String?) {
-        guard !isFinished else { return }
-        isFinished = true
-        finish(result)
+    func makeNSView(context: Context) -> FocusingTextField {
+        let field = FocusingTextField(string: name)
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.font = .systemFont(ofSize: 11, weight: .semibold)
+        field.cell?.isScrollable = true
+        field.cell?.wraps = false
+        field.delegate = context.coordinator
+        field.setAccessibilityIdentifier(AccessibilityIdentifiers.folderNameField)
+        return field
+    }
+
+    func updateNSView(_ field: FocusingTextField, context: Context) {
+        field.textColor = textColor
+        context.coordinator.finish = finish
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var finish: (String?) -> Void
+        private var isFinished = false
+
+        init(finish: @escaping (String?) -> Void) {
+            self.finish = finish
+        }
+
+        func control(_ control: NSControl, textView _: NSTextView, doCommandBy command: Selector) -> Bool {
+            switch command {
+            case #selector(NSResponder.insertNewline(_:)):
+                end(with: control.stringValue)
+            case #selector(NSResponder.cancelOperation(_:)):
+                end(with: nil)
+            default:
+                return false
+            }
+            return true
+        }
+
+        func controlTextDidEndEditing(_ notification: Notification) {
+            guard let field = notification.object as? NSTextField else { return }
+            end(with: field.stringValue)
+        }
+
+        /// Ending the rename takes the focus away, which would end it a second time.
+        private func end(with result: String?) {
+            guard !isFinished else { return }
+            isFinished = true
+            finish(result)
+        }
+    }
+}
+
+/// Takes the keyboard, with its whole text selected, when it enters a window.
+private final class FocusingTextField: NSTextField {
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil else { return }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            window?.makeFirstResponder(self)
+        }
     }
 }
