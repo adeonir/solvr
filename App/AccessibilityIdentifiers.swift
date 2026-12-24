@@ -9,4 +9,9 @@ enum AccessibilityIdentifiers {
     static let launchAtLoginExplanation = "launchAtLoginExplanation"
     static let sidebar = "sidebar"
     static let sidebarResizeHandle = "sidebarResizeHandle"
+    static let newFolderButton = "newFolderButton"
+    static let newFolderDialog = "newFolderDialog"
+    static let newFolderName = "newFolderName"
+    static let folderRow = "folderRow"
+    static let sheetRow = "sheetRow"
 }

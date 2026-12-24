@@ -99,3 +99,22 @@ import Testing
     #expect(!FileManager.default.fileExists(atPath: file.path))
     #expect(try store.list().sheets.map(\.id) == [retained.id])
 }
+
+@Test func writesTitleCreatedAndUpdatedFrontmatterInOrder() throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    let store = SheetStore(folder: folder)
+    func contents(_ id: UUID) throws -> String {
+        try String(contentsOf: folder.appending(path: "\(id.uuidString).md"), encoding: .utf8)
+    }
+    func frontmatter(_ title: String, created: Int, updated: Int) -> String {
+        "---\ntitle: \(title)\ncreated: 1970-01-01T00:00:0\(created).000Z\nupdated: 1970-01-01T00:00:0\(updated).000Z\n---\n"
+    }
+    let sheet = try store.create(title: "Rent: \"June\"", now: Date(timeIntervalSince1970: 1))
+    #expect(try contents(sheet.id) == frontmatter(#""Rent: \"June\"""#, created: 1, updated: 1))
+    try store.write(sheet.id, text: "rent = 500", now: Date(timeIntervalSince1970: 2))
+    #expect(try contents(sheet.id) == frontmatter(#""Rent: \"June\"""#, created: 1, updated: 2) + "rent = 500")
+    try store.rename(sheet.id, title: "Home", now: Date(timeIntervalSince1970: 3))
+    #expect(try contents(sheet.id) == frontmatter(#""Home""#, created: 1, updated: 3) + "rent = 500")
+    let copy = try store.duplicate(id: sheet.id, now: Date(timeIntervalSince1970: 4))
+    #expect(try contents(copy.id) == frontmatter(#""Home""#, created: 4, updated: 4) + "rent = 500")
+}
