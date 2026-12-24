@@ -119,6 +119,71 @@ final class SheetFolderTests: SolvrUITestCase {
         XCTAssertEqual(app.textFields["Title"].value as? String, "Lisbon")
     }
 
+    func testNewSheetGoesToTheFolderOfTheOpenSheetAndOpensThatFolder() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        try writeFolder("Budgets", budgets, in: isolated)
+        try writeFolder("Trips", trips, in: isolated)
+        try writeSheet("Rent", folder: budgets, in: isolated)
+        isolated.launch()
+        let app = isolated.app
+
+        open("Rent", in: app)
+        folderRow("Budgets", in: app).click()
+        waitForDisappearance(of: sheetRow("Rent", in: app))
+        app.buttons["New Sheet"].click()
+
+        XCTAssertTrue(sheetRow("Untitled", in: app).waitForExistence(timeout: 10))
+        waitForValue(of: app.textFields["Title"], toBe: "Untitled")
+        XCTAssertEqual(folderRow("Budgets", in: app).value as? String, "open")
+        XCTAssertTrue(isInFolder("Untitled", "Budgets", before: "Trips", in: app))
+    }
+
+    func testNewSheetBesideASheetInNoFolderBelongsToNoFolder() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        try writeFolder("Budgets", budgets, in: isolated)
+        try writeSheet("Rent", folder: budgets, in: isolated)
+        try writeSheet("Notes", in: isolated)
+        isolated.launch()
+        let app = isolated.app
+
+        open("Notes", in: app)
+        app.buttons["New Sheet"].click()
+
+        XCTAssertTrue(sheetRow("Untitled", in: app).waitForExistence(timeout: 10))
+        waitForValue(of: app.textFields["Title"], toBe: "Untitled")
+        // The sheets of no folder start below the last sheet of the last folder.
+        XCTAssertGreaterThan(sheetRow("Untitled", in: app).frame.minY, sheetRow("Rent", in: app).frame.maxY)
+    }
+
+    func testNewSheetInFolderCreatesTheSheetInTheClickedFolderAndOpensIt() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        try writeFolder("Budgets", budgets, in: isolated)
+        try writeFolder("Trips", trips, in: isolated)
+        try writeSheet("Rent", folder: budgets, in: isolated)
+        isolated.launch()
+        let app = isolated.app
+
+        open("Rent", in: app)
+        folderRow("Trips", in: app).click()
+        waitForValue(of: folderRow("Trips", in: app), toBe: "closed")
+        folderRow("Trips", in: app).rightClick()
+        app.menuItems["New Sheet in Folder"].click()
+
+        XCTAssertTrue(sheetRow("Untitled", in: app).waitForExistence(timeout: 10))
+        waitForValue(of: app.textFields["Title"], toBe: "Untitled")
+        XCTAssertEqual(folderRow("Trips", in: app).value as? String, "open")
+        XCTAssertGreaterThan(sheetRow("Untitled", in: app).frame.minY, folderRow("Trips", in: app).frame.maxY)
+    }
+
+    private func open(_ title: String, in app: XCUIApplication) {
+        XCTAssertTrue(sheetRow(title, in: app).waitForExistence(timeout: 10))
+        sheetRow(title, in: app).click()
+        waitForValue(of: app.textFields["Title"], toBe: title)
+    }
+
     private func folderRow(_ name: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any)
             .matching(identifier: AccessibilityIdentifiers.folderRow)
