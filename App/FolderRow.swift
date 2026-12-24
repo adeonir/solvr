@@ -5,6 +5,7 @@ struct FolderRow: View {
     let folder: StoredFolder
     let color: Color
     let isOpen: Bool
+    let isDraggable: Bool
     let toggle: () -> Void
     let newSheet: () -> Void
 
@@ -13,6 +14,7 @@ struct FolderRow: View {
             label
         }
         .buttonStyle(.plain)
+        .modifier(FolderDragSource(id: folder.id, isEnabled: isDraggable))
         .contextMenu {
             Button("New Sheet in Folder", action: newSheet)
         }
@@ -36,5 +38,19 @@ struct FolderRow: View {
         .padding(.trailing, 8)
         .frame(height: 24)
         .contentShape(Rectangle())
+    }
+}
+
+/// `draggable` has no way to be turned off, so a row that cannot be dragged goes without it.
+private struct FolderDragSource: ViewModifier {
+    let id: UUID
+    let isEnabled: Bool
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.draggable(SidebarItem.folder(id))
+        } else {
+            content
+        }
     }
 }

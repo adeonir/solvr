@@ -48,12 +48,22 @@ final class FolderList {
 
     func choose(_ order: FolderSortOrder, sheets: [StoredSheet]) {
         if order == .manual {
-            let positions = FolderSorting.manualPositions(leaving: sortOrder, folders, sheets: sheets, positions: manualPositions)
-            manualPositions = positions
-            defaults.set(positions.map(\.uuidString), forKey: Self.manualPositionsKey)
+            storeManualPositions(FolderSorting.manualPositions(leaving: sortOrder, folders, sheets: sheets, positions: manualPositions))
         }
         sortOrder = order
         defaults.set(order.rawValue, forKey: Self.sortOrderKey)
+    }
+
+    /// A drag reorders the folders only in the manual sort order.
+    func move(_ id: UUID, onto targetID: UUID, sheets: [StoredSheet]) {
+        guard sortOrder == .manual else { return }
+        // The order on the screen also holds the folders that have no saved position yet.
+        storeManualPositions(FolderSorting.positions(moving: id, onto: targetID, in: ordered(with: sheets).map(\.id)))
+    }
+
+    private func storeManualPositions(_ positions: [UUID]) {
+        manualPositions = positions
+        defaults.set(positions.map(\.uuidString), forKey: Self.manualPositionsKey)
     }
 
     func toggle(_ id: UUID) {

@@ -70,3 +70,18 @@ private func names(
     #expect(positions == saved)
     #expect(names([budgets, home, trips], order: .manual, positions: positions) == ["Home", "Trips", "Budgets"])
 }
+
+@Test func draggedFolderTakesThePlaceOfTheFolderItIsDroppedOn() {
+    let ids = (0 ..< 4).map { _ in UUID() }
+    let (first, second, third, fourth) = (ids[0], ids[1], ids[2], ids[3])
+    #expect(FolderSorting.positions(moving: third, onto: first, in: ids) == [third, first, second, fourth])
+    #expect(FolderSorting.positions(moving: first, onto: third, in: ids) == [second, third, first, fourth])
+    #expect(FolderSorting.positions(moving: first, onto: fourth, in: ids) == [second, third, fourth, first])
+}
+
+@Test func droppingAFolderOnItselfOrAnUnknownOneKeepsThePositions() {
+    let ids = [UUID(), UUID()]
+    #expect(FolderSorting.positions(moving: ids[0], onto: ids[0], in: ids) == ids)
+    #expect(FolderSorting.positions(moving: UUID(), onto: ids[0], in: ids) == ids)
+    #expect(FolderSorting.positions(moving: ids[0], onto: UUID(), in: ids) == ids)
+}

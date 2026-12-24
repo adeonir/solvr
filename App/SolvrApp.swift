@@ -282,11 +282,15 @@ private struct SheetEditorView: View {
                 folder: folder,
                 color: Color(nsColor: palette.secondaryText),
                 isOpen: isOpen,
+                isDraggable: folderList.sortOrder == .manual,
                 toggle: { folderList.toggle(folder.id) },
                 newSheet: { createSheet(in: folder.id) }
             )
             .padding(.top, folder.id == folders.first?.id ? 8 : 0)
-            .dropDestination(for: SidebarItem.self) { items, _ in drop(items, into: folder.id) }
+            .dropDestination(for: SidebarItem.self) { items, _ in
+                drop(items, into: folder.id)
+                reorderFolders(items, onto: folder.id)
+            }
             .padding(.bottom, contents.isEmpty ? 8 : 0)
             ForEach(contents) { sheet in
                 sidebarRow(sheet)
@@ -443,6 +447,12 @@ private struct SheetEditorView: View {
                   SheetActions.folderID(of: sheet, in: folderList.folders) != folderID
             else { continue }
             moveSheet(id, to: folderID)
+        }
+    }
+
+    private func reorderFolders(_ items: [SidebarItem], onto targetID: UUID) {
+        for case let .folder(id) in items {
+            folderList.move(id, onto: targetID, sheets: sheets)
         }
     }
 
