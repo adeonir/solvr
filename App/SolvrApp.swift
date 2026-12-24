@@ -115,8 +115,7 @@ private struct SheetEditorView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
+        SidebarSplitView(sidebar: sidebar) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Spacer()
@@ -159,7 +158,7 @@ private struct SheetEditorView: View {
                 }
             }
         }
-        .frame(minWidth: 420, minHeight: 300)
+        .frame(minWidth: 500, minHeight: 300)
         .background(Color(nsColor: palette.sidebar).ignoresSafeArea())
         .background(WindowChrome(background: palette.sidebar))
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
@@ -240,7 +239,6 @@ private struct SheetEditorView: View {
                 .background(KnobOpacity())
             }
         }
-        .frame(width: 212)
         .frame(maxHeight: .infinity)
         .background(Color(nsColor: palette.background))
     }
@@ -832,6 +830,23 @@ private final class ShortcutTextView: NSTextView {
     ) {
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelectingFlag)
         needsDisplay = true
+    }
+
+    /// The text view sets the I-beam on its own, over the pointer of the sidebar handle.
+    override func mouseMoved(with event: NSEvent) {
+        if !isUnderSidebarHandle(event) {
+            super.mouseMoved(with: event)
+        }
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        if !isUnderSidebarHandle(event) {
+            super.cursorUpdate(with: event)
+        }
+    }
+
+    private func isUnderSidebarHandle(_ event: NSEvent) -> Bool {
+        convert(event.locationInWindow, from: nil).x < SidebarHandle.pageOverlap
     }
 
     override func drawInsertionPoint(in rect: NSRect, color: NSColor, turnedOn flag: Bool) {
