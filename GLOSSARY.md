@@ -144,6 +144,10 @@ _Avoid_: refresh request, invalidation
 A named group of sheets. A sheet belongs to at most one folder, and a sheet can also belong to no folder.
 _Avoid_: group, collection
 
+**Sort order**:
+The order of the folders in the sidebar, chosen by the user: alphabetical, by most recent edit, or manual. It does not change the order of the sheets inside a folder.
+_Avoid_: folder order, folder sorting
+
 **Recently Deleted**:
 The place that holds deleted sheets until they are recovered or removed permanently.
 _Avoid_: trash, bin, deleted items
