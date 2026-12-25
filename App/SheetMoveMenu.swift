@@ -1,7 +1,6 @@
 import Core
 import SwiftUI
 
-/// The Move to submenu of a sheet.
 struct SheetMoveMenu: View {
     let folders: [StoredFolder]
     let current: UUID?
@@ -23,7 +22,6 @@ struct SheetMoveMenu: View {
         }
     }
 
-    /// Choosing the checked location moves nothing.
     private func item(_ title: String, _ folderID: UUID?) -> some View {
         Toggle(title, isOn: Binding(
             get: { current == folderID },

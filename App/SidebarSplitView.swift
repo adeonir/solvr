@@ -1,15 +1,12 @@
 import SwiftUI
 
-/// The drag handle centred on the edge between the sidebar and the page.
 enum SidebarHandle {
     static let width: CGFloat = 8
-    /// How far the handle reaches over the page.
     static var pageOverlap: CGFloat { width / 2 }
     /// A drag in the title bar strip moves the window, so the handle starts below it.
     static let titleBarHeight: CGFloat = 52
 }
 
-/// The width of the sidebar, chosen by dragging its edge.
 private enum SidebarWidth {
     static let key = "sidebarWidth"
     static let initial: Double = 256
@@ -22,7 +19,6 @@ private enum SidebarWidth {
     }
 }
 
-/// The sidebar and the page side by side, with an invisible drag handle over the edge between them.
 struct SidebarSplitView<Sidebar: View, Page: View>: View {
     let sidebar: Sidebar
     @ViewBuilder let page: Page

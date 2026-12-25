@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// A button in the strip above the page.
 struct HeaderButton: View {
     let title: String
     let systemImage: String
@@ -18,7 +17,6 @@ struct HeaderButton: View {
     }
 }
 
-/// The icon of a button in the strip at the top of the window.
 struct HeaderIcon: View {
     let systemImage: String
 

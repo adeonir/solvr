@@ -12,10 +12,8 @@ final class FolderList {
     )
 
     private(set) var folders: [StoredFolder] = []
-    /// Closed folders are stored, so a new folder starts open.
     private(set) var closedIDs: Set<UUID>
     private(set) var sortOrder: FolderSortOrder
-    /// The manual order of the folders, or nil before the first choice of Manual.
     private var manualPositions: [UUID]?
     private static let closedKey = "closedFolderIDs"
     private static let sortOrderKey = "folderSortOrder"
@@ -53,7 +51,6 @@ final class FolderList {
         defaults.set(order.rawValue, forKey: Self.sortOrderKey)
     }
 
-    /// A drag reorders the folders only in the manual sort order.
     func move(_ id: UUID, onto targetID: UUID, sheets: [StoredSheet]) {
         guard sortOrder == .manual else { return }
         storeManualPositions(FolderSortOrder.positions(moving: id, onto: targetID, in: ordered(with: sheets).map(\.id)))
@@ -86,7 +83,6 @@ final class FolderList {
         }
     }
 
-    /// The folder leaves the list only when the deletion took its file.
     func delete(_ id: UUID, with actions: SheetActions) -> FolderDeletion {
         let deletion = actions.deleteFolder(id, in: store)
         for failure in deletion.failures {

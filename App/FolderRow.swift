@@ -18,7 +18,6 @@ struct FolderRow: View {
         if isRenaming {
             FolderNameField(name: folder.name, colors: fieldColors) { name in
                 isRenaming = false
-                // A blank name keeps the previous one.
                 if let name, name != folder.name, FolderStore.isValid(name: name) {
                     rename(name)
                 }

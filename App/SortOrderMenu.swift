@@ -1,7 +1,6 @@
 import Core
 import SwiftUI
 
-/// The menu that sets the sort order of the folders.
 struct SortOrderMenu: View {
     let order: FolderSortOrder
     let color: Color

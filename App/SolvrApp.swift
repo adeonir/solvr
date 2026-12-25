@@ -262,15 +262,15 @@ private struct SheetEditorView: View {
         .background(Color(nsColor: palette.background))
     }
 
-    /// The sheets that belong to no folder and the empty space under them.
+    private static let minimumDropStripHeight: CGFloat = 40
+
     private func areaBelowFolders(minHeight: CGFloat) -> some View {
         LazyVStack(spacing: 4) {
             ForEach(SheetActions.sheets(sheets, in: nil, of: folderList.folders)) { sheet in
                 sidebarRow(sheet)
             }
         }
-        // Folders that fill the sidebar still leave a strip to drop on.
-        .frame(minHeight: max(minHeight, 40), alignment: .top)
+        .frame(minHeight: max(minHeight, Self.minimumDropStripHeight), alignment: .top)
         .contentShape(Rectangle())
         .dropDestination(for: SidebarItem.self) { items, _ in drop(items, into: nil) }
         .accessibilityElement(children: .contain)
@@ -455,7 +455,6 @@ private struct SheetEditorView: View {
 
     private func drop(_ items: [SidebarItem], into folderID: UUID?) {
         for case let .sheet(id) in items {
-            // A drop where the sheet already is leaves its file as it was.
             guard let sheet = sheets.first(where: { $0.id == id }),
                   SheetActions.folderID(of: sheet, in: folderList.folders) != folderID
             else { continue }

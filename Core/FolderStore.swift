@@ -38,7 +38,6 @@ public struct FolderStore: Sendable {
         let file = file(for: id)
         let record = Record(name: name, created: ISO8601DateFormatter.withFractionalSeconds.string(from: now))
         try JSONEncoder().encode(record).write(to: file, options: .atomic)
-        // Read back, so the creation time has the precision that a later list returns.
         return try read(file)
     }
 

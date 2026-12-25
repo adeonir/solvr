@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// The text field that stands in for a folder row during a rename.
 struct FolderNameField: View {
     struct Colors {
         let text: Color
@@ -11,7 +10,6 @@ struct FolderNameField: View {
 
     let name: String
     let colors: Colors
-    /// Called once, with the typed name, or with nil when the rename is cancelled.
     let finish: (String?) -> Void
 
     var body: some View {
@@ -99,7 +97,6 @@ private struct NameTextField: NSViewRepresentable {
     }
 }
 
-/// Takes the keyboard, with its whole text selected, when it enters a window.
 private final class FocusingTextField: NSTextField {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
