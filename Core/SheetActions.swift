@@ -33,7 +33,6 @@ public struct SheetActions {
         return sheets.map { $0.id == id ? $0.moving(to: folderID) : $0 }
     }
 
-    /// The sheets come from disk, so a change made in another window counts.
     /// The folder stays while one of its sheets stays.
     public func deleteFolder(_ id: UUID, in folders: FolderStore) -> FolderDeletion {
         var deletedSheetIDs: Set<UUID> = []
