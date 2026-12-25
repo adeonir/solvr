@@ -2,9 +2,7 @@ import Foundation
 
 public enum FolderSortOrder: String, CaseIterable, Sendable {
     case alphabetical, lastEdited, manual
-}
 
-public enum FolderSorting {
     public static func folders(
         _ folders: [StoredFolder],
         sheets: [StoredSheet],

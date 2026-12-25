@@ -73,7 +73,7 @@ public struct FolderStore: Sendable {
             if names != .orderedSame {
                 return names == .orderedAscending
             }
-            return FolderSorting.isOlder(first, second)
+            return FolderSortOrder.isOlder(first, second)
         }
     }
 

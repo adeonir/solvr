@@ -20,7 +20,7 @@ private func names(
     order: FolderSortOrder,
     positions: [UUID]? = nil
 ) -> [String] {
-    FolderSorting.folders(folders, sheets: sheets, order: order, positions: positions).map(\.name)
+    FolderSortOrder.folders(folders, sheets: sheets, order: order, positions: positions).map(\.name)
 }
 
 @Test func alphabeticalSortOrderComparesNamesAsFinderDoes() {
@@ -57,7 +57,7 @@ private func names(
     let budgets = folder("Budgets", created: 1)
     let trips = folder("Trips", created: 2)
     let sheets = [sheet(in: trips, updated: 50)]
-    let positions = FolderSorting.manualPositions(leaving: .lastEdited, [budgets, trips], sheets: sheets, positions: nil)
+    let positions = FolderSortOrder.manualPositions(leaving: .lastEdited, [budgets, trips], sheets: sheets, positions: nil)
     #expect(positions == [trips.id, budgets.id])
 }
 
@@ -66,7 +66,7 @@ private func names(
     let trips = folder("Trips", created: 2)
     let home = folder("Home", created: 3)
     let saved = [trips.id, budgets.id]
-    let positions = FolderSorting.manualPositions(leaving: .alphabetical, [budgets, home, trips], sheets: [], positions: saved)
+    let positions = FolderSortOrder.manualPositions(leaving: .alphabetical, [budgets, home, trips], sheets: [], positions: saved)
     #expect(positions == saved)
     #expect(names([budgets, home, trips], order: .manual, positions: positions) == ["Home", "Trips", "Budgets"])
 }
@@ -74,14 +74,14 @@ private func names(
 @Test func draggedFolderTakesThePlaceOfTheFolderItIsDroppedOn() {
     let ids = (0 ..< 4).map { _ in UUID() }
     let (first, second, third, fourth) = (ids[0], ids[1], ids[2], ids[3])
-    #expect(FolderSorting.positions(moving: third, onto: first, in: ids) == [third, first, second, fourth])
-    #expect(FolderSorting.positions(moving: first, onto: third, in: ids) == [second, third, first, fourth])
-    #expect(FolderSorting.positions(moving: first, onto: fourth, in: ids) == [second, third, fourth, first])
+    #expect(FolderSortOrder.positions(moving: third, onto: first, in: ids) == [third, first, second, fourth])
+    #expect(FolderSortOrder.positions(moving: first, onto: third, in: ids) == [second, third, first, fourth])
+    #expect(FolderSortOrder.positions(moving: first, onto: fourth, in: ids) == [second, third, fourth, first])
 }
 
 @Test func droppingAFolderOnItselfOrAnUnknownOneKeepsThePositions() {
     let ids = [UUID(), UUID()]
-    #expect(FolderSorting.positions(moving: ids[0], onto: ids[0], in: ids) == ids)
-    #expect(FolderSorting.positions(moving: UUID(), onto: ids[0], in: ids) == ids)
-    #expect(FolderSorting.positions(moving: ids[0], onto: UUID(), in: ids) == ids)
+    #expect(FolderSortOrder.positions(moving: ids[0], onto: ids[0], in: ids) == ids)
+    #expect(FolderSortOrder.positions(moving: UUID(), onto: ids[0], in: ids) == ids)
+    #expect(FolderSortOrder.positions(moving: ids[0], onto: UUID(), in: ids) == ids)
 }
