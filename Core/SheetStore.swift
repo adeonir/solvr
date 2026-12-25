@@ -109,8 +109,7 @@ public struct SheetStore: Sendable {
 
     private func save(_ sheet: StoredSheet) throws {
         let title = try String(decoding: JSONEncoder().encode(sheet.title), as: UTF8.self)
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let formatter = ISO8601DateFormatter.withFractionalSeconds
         let folderLine = sheet.folderID.map { "\nfolder: \($0.uuidString)" } ?? ""
         let content = """
         ---
@@ -145,9 +144,7 @@ public struct SheetStore: Sendable {
     }
 
     private func parseDate(_ value: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.date(from: value) ?? ISO8601DateFormatter().date(from: value)
+        ISO8601DateFormatter.withFractionalSeconds.date(from: value) ?? ISO8601DateFormatter().date(from: value)
     }
 
     private enum StoreError: Error { case invalidFilename, invalidFrontmatter, invalidTitle }

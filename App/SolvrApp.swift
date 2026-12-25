@@ -167,14 +167,7 @@ private struct SheetEditorView: View {
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .toolbar(removing: .title)
         .ignoresSafeArea(.container, edges: .top)
-        .alert("Delete \"\(sheetToDelete?.title ?? "")\"?", isPresented: Binding(
-            get: { sheetToDelete != nil },
-            set: {
-                if !$0 {
-                    sheetToDelete = nil
-                }
-            }
-        ), presenting: sheetToDelete) { sheet in
+        .alert("Delete \"\(sheetToDelete?.title ?? "")\"?", isPresented: isPresented($sheetToDelete), presenting: sheetToDelete) { sheet in
             Button("Delete", role: .destructive) {
                 deleteSheet(sheet)
             }
@@ -182,14 +175,7 @@ private struct SheetEditorView: View {
         } message: { _ in
             Text("This sheet will be removed permanently and cannot be recovered.")
         }
-        .alert("Delete \"\(folderToDelete?.name ?? "")\"?", isPresented: Binding(
-            get: { folderToDelete != nil },
-            set: {
-                if !$0 {
-                    folderToDelete = nil
-                }
-            }
-        ), presenting: folderToDelete) { folder in
+        .alert("Delete \"\(folderToDelete?.name ?? "")\"?", isPresented: isPresented($folderToDelete), presenting: folderToDelete) { folder in
             Button("Delete", role: .destructive) {
                 deleteFolder(folder)
             }
@@ -481,6 +467,17 @@ private struct SheetEditorView: View {
         for case let .folder(id) in items {
             folderList.move(id, onto: targetID, sheets: sheets)
         }
+    }
+
+    private func isPresented(_ item: Binding<(some Any)?>) -> Binding<Bool> {
+        Binding(
+            get: { item.wrappedValue != nil },
+            set: {
+                if !$0 {
+                    item.wrappedValue = nil
+                }
+            }
+        )
     }
 
     private func requestDeletion(_ sheet: StoredSheet) {

@@ -36,7 +36,7 @@ public struct FolderStore: Sendable {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let id = UUID()
         let file = file(for: id)
-        let record = Record(name: name, created: Self.dateFormatter.string(from: now))
+        let record = Record(name: name, created: ISO8601DateFormatter.withFractionalSeconds.string(from: now))
         try JSONEncoder().encode(record).write(to: file, options: .atomic)
         // Read back, so the creation time has the precision that a later list returns.
         return try read(file)
@@ -84,14 +84,8 @@ public struct FolderStore: Sendable {
     private func read(_ file: URL) throws -> StoredFolder {
         guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent) else { throw StoreError.invalidFilename }
         let record = try JSONDecoder().decode(Record.self, from: Data(contentsOf: file))
-        guard let created = Self.dateFormatter.date(from: record.created) else { throw StoreError.invalidCreationTime }
+        guard let created = ISO8601DateFormatter.withFractionalSeconds.date(from: record.created) else { throw StoreError.invalidCreationTime }
         return StoredFolder(id: id, name: record.name, created: created)
-    }
-
-    private static var dateFormatter: ISO8601DateFormatter {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
     }
 
     private struct Record: Codable {
