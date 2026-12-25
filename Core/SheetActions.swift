@@ -65,5 +65,16 @@ public struct SheetActions {
         sheets.filter { Self.folderID(of: $0, in: folders) == folderID }
     }
 
+    /// The sheet to open after the open sheet `id` is deleted: the one that takes its place in its folder,
+    /// or the most recently edited one when the folder has no other sheet.
+    public static func sheetToOpen(afterDeleting id: UUID, from sheets: [StoredSheet], of folders: [StoredFolder]) -> UUID? {
+        guard let deleted = sheets.first(where: { $0.id == id }) else { return nil }
+        let siblings = Self.sheets(sheets, in: folderID(of: deleted, in: folders), of: folders)
+        let index = siblings.firstIndex { $0.id == id } ?? 0
+        let remaining = siblings.filter { $0.id != id }
+        guard remaining.isEmpty else { return remaining[min(index, remaining.count - 1)].id }
+        return sheets.filter { $0.id != id }.max { $0.updated < $1.updated }?.id
+    }
+
     private enum SheetActionError: Error { case missingSheet }
 }

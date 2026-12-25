@@ -497,13 +497,14 @@ private struct SheetEditorView: View {
         do {
             try store.delete(sheet.id)
             LaunchData.current.defaults.set(true, forKey: "confirmedFirstSheetDeletion")
+            let next = SheetActions.sheetToOpen(afterDeleting: sheet.id, from: sheets, of: folderList.folders)
             sheets.remove(at: index)
             if sheets.isEmpty {
                 let replacement = try store.create(title: "Untitled")
                 sheets = [replacement]
                 selectedID = replacement.id
             } else if selectedID == sheet.id {
-                selectedID = sheets[min(index, sheets.count - 1)].id
+                selectedID = next
             }
             sheetToDelete = nil
         } catch {
