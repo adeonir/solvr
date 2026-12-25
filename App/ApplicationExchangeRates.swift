@@ -77,6 +77,10 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
         return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
     }
 
+    func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool {
+        false
+    }
+
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
         DispatchQueue.main.async {
             self.access.openMainWindow()

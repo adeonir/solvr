@@ -92,25 +92,6 @@ final class FolderTests: SolvrUITestCase {
         XCTAssertGreaterThan(sheet.frame.minY, lastFolder.frame.maxY)
     }
 
-    func testAFolderCreatedInOneMainWindowAppearsInTheOther() throws {
-        let isolated = try isolatedApp()
-        defer { isolated.remove() }
-        isolated.launch()
-        let app = isolated.app
-        XCTAssertTrue(mainWindows(of: app).firstMatch.waitForExistence(timeout: 10))
-        app.typeKey("n", modifierFlags: .command)
-        XCTAssertTrue(mainWindows(of: app).element(boundBy: 1).waitForExistence(timeout: 10))
-
-        createFolder("Budgets", in: app)
-
-        for index in 0 ..< 2 {
-            let row = mainWindows(of: app).element(boundBy: index)
-                .descendants(matching: .any)[AccessibilityIdentifiers.folderRow]
-            XCTAssertTrue(row.waitForExistence(timeout: 10))
-            XCTAssertEqual(row.label, "Budgets")
-        }
-    }
-
     private func openNewFolderDialog(in app: XCUIApplication) -> XCUIElement {
         let button = app.buttons[AccessibilityIdentifiers.newFolderButton].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10))

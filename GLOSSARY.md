@@ -9,11 +9,11 @@ A saved, named page of text that holds expressions, variables, headings, comment
 _Avoid_: note, calculation, document, file
 
 **Main window**:
-A window of the app that shows the list of sheets and one open sheet. The Settings window is not a main window.
+The one window of the app that shows the list of sheets and one open sheet. The Settings window is not the main window.
 _Avoid_: sheet window, editor window, document window
 
 **Last opened sheet**:
-The sheet most recently selected in any main window, which a new main window selects.
+The sheet most recently selected in the main window, which the main window selects when it opens.
 _Avoid_: recent sheet, last sheet
 
 **Show in Menu Bar**:

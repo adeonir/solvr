@@ -3,7 +3,6 @@ import Foundation
 import Observation
 import OSLog
 
-/// The folders that every main window shows.
 @MainActor
 @Observable
 final class FolderList {

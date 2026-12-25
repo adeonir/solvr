@@ -18,12 +18,7 @@ extension NSWindow: MainWindow {}
 @MainActor
 protocol MainWindowPresentation: AnyObject {
     func createMainWindow()
-    func mainWindowDidAttach()
     func activateApp()
-}
-
-extension MainWindowPresentation {
-    func mainWindowDidAttach() {}
 }
 
 @MainActor
@@ -85,7 +80,7 @@ final class AccessCoordinator {
     @ObservationIgnored private let loginItem: LoginItem
     @ObservationIgnored private let menuBarIcon: MenuBarIcon
     @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private var mainWindows: [any MainWindow] = []
+    @ObservationIgnored private var mainWindow: (any MainWindow)?
     @ObservationIgnored var openSettings: (@MainActor () -> Void)?
 
     init(
@@ -144,17 +139,13 @@ final class AccessCoordinator {
     }
 
     func mainWindowOpened(_ window: any MainWindow) {
-        mainWindows.append(window)
-        presentation.mainWindowDidAttach()
-    }
-
-    func mainWindowActivated(_ window: any MainWindow) {
-        remove(window)
-        mainWindows.insert(window, at: 0)
+        mainWindow = window
     }
 
     func mainWindowClosed(_ window: any MainWindow) {
-        remove(window)
+        if mainWindow === window {
+            mainWindow = nil
+        }
     }
 
     func openSettingsWindow() {
@@ -174,7 +165,7 @@ final class AccessCoordinator {
     }
 
     func openMainWindow() {
-        if let window = mainWindows.first {
+        if let window = mainWindow {
             if window.isMiniaturized {
                 window.deminiaturize(nil)
             }
@@ -254,10 +245,6 @@ final class AccessCoordinator {
         hotkeys.unregister()
         hotkey = nil
         defaults.removeObject(forKey: PrecisionSettingsView.globalHotkeyKey)
-    }
-
-    private func remove(_ window: any MainWindow) {
-        mainWindows.removeAll { $0 === window }
     }
 
     private func menuBarIconWasRemoved() {

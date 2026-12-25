@@ -22,12 +22,13 @@ struct SolvrApp: App {
         let _ = appDelegate.mainWindows.openWindow = openWindow
         let _ = appDelegate.access.openSettings = { openSettings() }
 
-        WindowGroup("Solvr", id: SceneMainWindowPresentation.sceneID) {
+        Window("Solvr", id: SceneMainWindowPresentation.sceneID) {
             SheetEditorView()
                 .background(MainWindowTracker(coordinator: appDelegate.access))
                 .onChange(of: modeName, initial: true) { applyAppearance() }
         }
         .defaultSize(width: 648, height: 498)
+        .commands { MainWindowCommands() }
 
         Settings {
             TabView {
@@ -160,6 +161,7 @@ private struct SheetEditorView: View {
             }
         }
         .frame(minWidth: 500, minHeight: 300)
+        .focusedSceneValue(\.createSheet, createSheetBesideOpenSheet)
         .background(Color(nsColor: palette.sidebar).ignoresSafeArea())
         .background(WindowChrome(background: palette.sidebar))
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
@@ -212,6 +214,7 @@ private struct SheetEditorView: View {
                 fontFamily = family
             }
             loadSheets()
+            openSheet()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in autosave?.flush() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in autosave?.flush() }

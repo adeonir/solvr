@@ -133,26 +133,6 @@ final class FolderDeletionTests: SolvrUITestCase {
         XCTAssertFalse(try String(contentsOf: XCTUnwrap(files.first), encoding: .utf8).contains("folder:"))
     }
 
-    func testAFolderDeletedInOneMainWindowDisappearsFromTheOther() throws {
-        let isolated = try isolatedApp()
-        defer { isolated.remove() }
-        try writeFolder("Budgets", budgets, in: isolated)
-        isolated.launch()
-        let app = isolated.app
-        XCTAssertTrue(mainWindows(of: app).firstMatch.waitForExistence(timeout: 10))
-        app.typeKey("n", modifierFlags: .command)
-        XCTAssertTrue(mainWindows(of: app).element(boundBy: 1).waitForExistence(timeout: 10))
-
-        chooseDeleteFolder("Budgets", in: app)
-        confirmDeletion(in: app)
-
-        for index in 0 ..< 2 {
-            let row = mainWindows(of: app).element(boundBy: index)
-                .descendants(matching: .any)[AccessibilityIdentifiers.folderRow]
-            waitForDisappearance(of: row)
-        }
-    }
-
     private func chooseDeleteFolder(_ name: String, in app: XCUIApplication) {
         let folder = folderRow(name, in: app)
         XCTAssertTrue(folder.waitForExistence(timeout: 10))

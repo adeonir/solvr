@@ -155,51 +155,16 @@ struct AccessCoordinatorTests {
         #expect(presentation.isAppActive)
     }
 
-    @Test func openingBringsOnlyTheMostRecentlyActiveMainWindowForward() {
-        let coordinator = makeCoordinator()
-        let first = presentation.addWindow(named: "first")
-        let second = presentation.addWindow(named: "second")
-        let third = presentation.addWindow(named: "third")
-        for window in [first, second, third] {
-            coordinator.mainWindowOpened(window)
-        }
-        for window in [first, third, second] {
-            coordinator.mainWindowActivated(window)
-        }
-
-        coordinator.openMainWindow()
-
-        #expect(presentation.frontToBack.map(\.name) == ["second", "third", "first"])
-        #expect(presentation.isAppActive)
-    }
-
     @Test func openingAfterTheLastMainWindowClosesCreatesOne() {
         let coordinator = makeCoordinator()
         let window = presentation.addWindow(named: "closed")
         coordinator.mainWindowOpened(window)
-        coordinator.mainWindowActivated(window)
         presentation.closeWindow(window)
         coordinator.mainWindowClosed(window)
 
         coordinator.openMainWindow()
 
         #expect(presentation.frontToBack.map(\.name) == ["created"])
-    }
-
-    @Test func openingSkipsAClosedMainWindowForTheOneStillOpen() {
-        let coordinator = makeCoordinator()
-        let remaining = presentation.addWindow(named: "remaining")
-        let closed = presentation.addWindow(named: "closed")
-        for window in [remaining, closed] {
-            coordinator.mainWindowOpened(window)
-            coordinator.mainWindowActivated(window)
-        }
-        presentation.closeWindow(closed)
-        coordinator.mainWindowClosed(closed)
-
-        coordinator.openMainWindow()
-
-        #expect(presentation.frontToBack.map(\.name) == ["remaining"])
     }
 
     @Test func aLoginLaunchRegistersTheStoredShortcutAndOpensNoWindow() {

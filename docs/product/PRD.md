@@ -71,6 +71,8 @@ Must Have, Should Have, and Could Have state how much a requirement matters to t
 - FR-14 Folders group sheets.
 - FR-30 A folder can be deleted. Deleting a folder deletes its sheets. Only the first deletion of a folder asks for confirmation.
 - FR-40 The user chooses the sort order of folders: alphabetical, by most recent edit, or manual. The default is alphabetical, and the app keeps the chosen sort order and the manual order between launches.
+- FR-41 Solvr has one main window. No command or shortcut opens a second one, closing the window keeps the app running, and every way of opening Solvr returns to that one main window.
+- FR-42 The shortcut Cmd + N creates a sheet and opens it, in the same folder as the New Sheet button.
 - FR-34 More themes join the default theme (FR-33):
   - The themes are catppuccin with all its variants, rose-pine with all its variants, tokyo-night with all its variants, Dracula and Alucard, one-dark and One Light, and Monokai dark and Monokai light. Each theme is light or dark and has an error color.
   - The theme list shows only the themes that match the current mode. The default theme is first in each list.

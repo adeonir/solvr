@@ -53,27 +53,6 @@ final class FolderRenameTests: SolvrUITestCase {
         XCTAssertTrue(folderRow("Budgets", in: app).waitForExistence(timeout: 10))
     }
 
-    func testAFolderRenamedInOneMainWindowShowsTheNewNameInTheOther() throws {
-        let isolated = try isolatedApp()
-        defer { isolated.remove() }
-        try writeFolder("Budgets", budgets, in: isolated)
-        isolated.launch()
-        let app = isolated.app
-        XCTAssertTrue(mainWindows(of: app).firstMatch.waitForExistence(timeout: 10))
-        app.typeKey("n", modifierFlags: .command)
-        XCTAssertTrue(mainWindows(of: app).element(boundBy: 1).waitForExistence(timeout: 10))
-
-        _ = startRenaming("Budgets", in: app)
-        app.typeText("Home\r")
-
-        for index in 0 ..< 2 {
-            let row = mainWindows(of: app).element(boundBy: index)
-                .descendants(matching: .any)[AccessibilityIdentifiers.folderRow]
-            XCTAssertTrue(row.waitForExistence(timeout: 10))
-            XCTAssertEqual(row.label, "Home")
-        }
-    }
-
     func testNewFolderInTheFolderMenuOpensTheDialog() throws {
         let isolated = try isolatedApp()
         defer { isolated.remove() }
