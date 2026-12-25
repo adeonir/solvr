@@ -54,6 +54,7 @@ private struct NameTextField: NSViewRepresentable {
         field.cell?.isScrollable = true
         field.cell?.wraps = false
         field.delegate = context.coordinator
+        field.setAccessibilityLabel("Name")
         field.setAccessibilityIdentifier(AccessibilityIdentifiers.folderNameField)
         return field
     }
