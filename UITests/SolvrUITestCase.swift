@@ -3,9 +3,25 @@ import XCTest
 
 @MainActor
 class SolvrUITestCase: XCTestCase {
-    func isolatedApp() throws -> IsolatedApp {
-        try IsolatedApp()
+    private(set) var isolated: IsolatedApp!
+
+    var app: XCUIApplication {
+        isolated.app
     }
+
+    override func setUp() async throws {
+        isolated = try IsolatedApp()
+        try prepareInitialState()
+        isolated.launch()
+        XCTAssertTrue(mainWindows(of: app).firstMatch.waitForExistence(timeout: 10))
+    }
+
+    override func tearDown() async throws {
+        isolated?.remove()
+    }
+
+    /// Writes the files and the preferences that every test of the suite finds at launch.
+    func prepareInitialState() throws {}
 
     func openSettings(of app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         app.activate()
@@ -38,6 +54,10 @@ class SolvrUITestCase: XCTestCase {
     func globalHotkeyField(in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any)[AccessibilityIdentifiers.globalHotkeyField]
     }
+
+    let controlOption: XCUIElement.KeyModifierFlags = [.control, .option]
+    /// Control (1) and Option (2) held with the S key, whose key code is 1.
+    let controlOptionSPreference = "3:1"
 
     static let solvrBundleIdentifier = "dev.adeonir.labs.Solvr"
     static let finderBundleIdentifier = "com.apple.finder"
@@ -97,47 +117,36 @@ class SolvrUITestCase: XCTestCase {
     }
 
     func assertSolvrStaysInTheBackground(file: StaticString = #filePath, line: UInt = #line) {
-        let deadline = Date().addingTimeInterval(3)
-        while Date() < deadline {
-            if frontmostBundleIdentifier() == Self.solvrBundleIdentifier {
-                XCTFail("Solvr came to the front", file: file, line: line)
-                return
-            }
-            Thread.sleep(forTimeInterval: 0.2)
-        }
-    }
-
-    func frontmostBundleIdentifier() -> String? {
-        NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        XCTAssertFalse(waitForFrontmost(Self.solvrBundleIdentifier, timeout: 3), "Solvr came to the front", file: file, line: line)
     }
 
     func waitForFrontmost(_ bundleIdentifier: String, timeout: TimeInterval = 10) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if frontmostBundleIdentifier() == bundleIdentifier {
-                return true
-            }
-            Thread.sleep(forTimeInterval: 0.2)
+        waitUntil(timeout: timeout) {
+            NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleIdentifier
         }
-        return frontmostBundleIdentifier() == bundleIdentifier
+    }
+
+    /// Checks the condition every 0.1 seconds, because `XCTNSPredicateExpectation` checks it once a second.
+    func waitUntil(timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            guard Date() < deadline else { return false }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        return true
     }
 
     func waitForValue(of element: XCUIElement, toBe value: String, file: StaticString = #filePath, line: UInt = #line) {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 10), .completed, file: file, line: line)
+        let isReached = waitUntil { element.exists && element.value as? String == value }
+        XCTAssertTrue(isReached, "The value is not \(value)", file: file, line: line)
     }
 
     func waitForHittability(of element: XCUIElement, _ expected: Bool, file: StaticString = #filePath, line: UInt = #line) {
-        let expectation = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "isHittable == %@", NSNumber(value: expected)),
-            object: element
-        )
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 10), .completed, file: file, line: line)
+        XCTAssertTrue(waitUntil { element.isHittable == expected }, file: file, line: line)
     }
 
     func waitForDisappearance(of element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 10), .completed, file: file, line: line)
+        XCTAssertTrue(waitUntil { !element.exists }, file: file, line: line)
     }
 
     func closeFrontWindow(of app: XCUIApplication) {
@@ -162,7 +171,16 @@ struct IsolatedApp {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         app = XCUIApplication()
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+        // macOS saves the window frame outside the defaults suite of the run, so a test would open at the size
+        // the test before it left. The value holds the frame of the window and then the frame of its screen.
+        setPreference("NSWindow Frame mainWindow", to: "\"200 300 648 498 0 0 1800 1130 \"")
         app.launchEnvironment[LaunchData.folderVariable] = folder.path
+    }
+
+    /// The runner is sandboxed and cannot write to the defaults of the app, so a preference travels as a
+    /// launch argument, which `UserDefaults` reads in place of a stored value.
+    func setPreference(_ key: String, to value: String) {
+        app.launchArguments += ["-\(key)", value]
     }
 
     func launch() {

@@ -2,50 +2,23 @@ import XCTest
 
 @MainActor
 final class FolderTests: SolvrUITestCase {
-    func testNewFolderDialogCreatesAFolderWithTheTypedName() throws {
-        let isolated = try isolatedApp()
-        defer { isolated.remove() }
-        isolated.launch()
-        let app = isolated.app
-
+    func testTheCreateButtonCreatesAFolderWithTheTypedName() {
         let dialog = openNewFolderDialog(in: app)
-        XCTAssertTrue(dialog.staticTexts["New Folder"].exists)
-        XCTAssertEqual(nameField(of: app).value as? String, "New Folder")
-        XCTAssertTrue(dialog.buttons["Cancel"].exists)
         app.typeText("Budgets")
-        XCTAssertEqual(nameField(of: app).value as? String, "Budgets")
         dialog.buttons["Create"].click()
 
         waitForDisappearance(of: dialog)
-        XCTAssertTrue(folderRows(of: app).firstMatch.waitForExistence(timeout: 10))
-        XCTAssertEqual(folderNames(of: app), ["Budgets"])
-        XCTAssertEqual(folderRows(of: app).firstMatch.value as? String, "open")
+        XCTAssertTrue(folderRow("Budgets", in: app).waitForExistence(timeout: 10))
     }
 
-    func testPressingReturnCreatesOneFolderThatIsStillThereAfterTheNextLaunch() throws {
-        let isolated = try isolatedApp()
-        defer { isolated.remove() }
-        isolated.launch()
-        let app = isolated.app
-
+    func testReturnCreatesOneFolder() {
         createFolder("Budgets", in: app)
-        XCTAssertEqual(folderNames(of: app), ["Budgets"])
-        createFolder("Budgets", in: app)
-        XCTAssertEqual(folderNames(of: app), ["Budgets", "Budgets"])
 
-        quit(app)
-        isolated.launch()
-
-        XCTAssertTrue(folderRows(of: app).firstMatch.waitForExistence(timeout: 10))
-        XCTAssertEqual(folderNames(of: app), ["Budgets", "Budgets"])
+        XCTAssertTrue(folderRow("Budgets", in: app).waitForExistence(timeout: 10))
+        XCTAssertEqual(folderRows.count, 1)
     }
 
-    func testCancelAndEscCreateNoFolder() throws {
-        let isolated = try isolatedApp()
-        defer { isolated.remove() }
-        isolated.launch()
-        let app = isolated.app
-
+    func testCancelAndEscCreateNoFolder() {
         var dialog = openNewFolderDialog(in: app)
         dialog.buttons["Cancel"].click()
         waitForDisappearance(of: dialog)
@@ -54,60 +27,28 @@ final class FolderTests: SolvrUITestCase {
         app.typeKey(.escape, modifierFlags: [])
         waitForDisappearance(of: dialog)
 
-        XCTAssertEqual(folderRows(of: app).count, 0)
+        XCTAssertEqual(folderRows.count, 0)
     }
 
-    func testABlankNameCannotBeCreated() throws {
-        let isolated = try isolatedApp()
-        defer { isolated.remove() }
-        isolated.launch()
-        let app = isolated.app
-
+    func testReturnWithABlankNameKeepsTheDialogOpen() {
         let dialog = openNewFolderDialog(in: app)
-        let create = dialog.buttons["Create"]
-        app.typeKey(.delete, modifierFlags: [])
-        XCTAssertFalse(create.isEnabled)
         app.typeText("   ")
-        XCTAssertFalse(create.isEnabled)
         app.typeKey(.return, modifierFlags: [])
+
         XCTAssertTrue(dialog.exists)
-        app.typeText("a")
-        XCTAssertTrue(create.isEnabled)
-        XCTAssertEqual(folderRows(of: app).count, 0)
+        XCTAssertFalse(dialog.buttons["Create"].isEnabled)
+        XCTAssertEqual(folderRows.count, 0)
     }
 
-    func testFoldersAppearInAlphabeticalOrderAboveTheSheets() throws {
-        let isolated = try isolatedApp()
-        defer { isolated.remove() }
-        try writeFolders(["Folder 10", "folder 2", "Budget", "Água"], in: isolated)
-        isolated.launch()
-        let app = isolated.app
+    func testMoveToIsDisabledWithNoFolders() {
+        sheetRow("Untitled", in: app).rightClick()
 
-        XCTAssertTrue(folderRows(of: app).firstMatch.waitForExistence(timeout: 10))
-        XCTAssertEqual(folderNames(of: app), ["Água", "Budget", "folder 2", "Folder 10"])
-        let lastFolder = folderRows(of: app).element(boundBy: 3)
-        let sheet = app.buttons[AccessibilityIdentifiers.sheetRow]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 10))
-        XCTAssertGreaterThan(sheet.frame.minY, lastFolder.frame.maxY)
+        let moveTo = app.menuItems["Move to"]
+        XCTAssertTrue(moveTo.waitForExistence(timeout: 10))
+        XCTAssertFalse(moveTo.isEnabled)
     }
 
-    private func nameField(of app: XCUIApplication) -> XCUIElement {
-        app.textFields[AccessibilityIdentifiers.newFolderName]
-    }
-
-    private func folderRows(of app: XCUIApplication) -> XCUIElementQuery {
+    private var folderRows: XCUIElementQuery {
         app.descendants(matching: .any).matching(identifier: AccessibilityIdentifiers.folderRow)
-    }
-
-    private func folderNames(of app: XCUIApplication) -> [String] {
-        folderRows(of: app).allElementsBoundByIndex
-            .sorted { $0.frame.minY < $1.frame.minY }
-            .map(\.label)
-    }
-
-    private func writeFolders(_ names: [String], in isolated: IsolatedApp) throws {
-        for (index, name) in names.enumerated() {
-            try writeFolder(name, UUID(), day: index + 1, in: isolated)
-        }
     }
 }

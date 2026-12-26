@@ -11,16 +11,10 @@ extension SolvrUITestCase {
         app.windows["com_apple_SwiftUI_Settings_window"]
     }
 
-    /// Turns Show in Menu Bar on and leaves the menu bar icon in the menu bar.
-    func showInMenuBarOn(_ app: XCUIApplication) {
-        openSettings(of: app)
+    func showInMenuBarToggle(of app: XCUIApplication) -> XCUIElement {
         let toggle = app.descendants(matching: .any)[AccessibilityIdentifiers.showInMenuBarToggle]
         XCTAssertTrue(toggle.waitForExistence(timeout: 10))
-        if !isOn(toggle) {
-            toggle.click()
-        }
-        XCTAssertTrue(isOn(toggle))
-        XCTAssertTrue(app.statusItems.firstMatch.waitForExistence(timeout: 10))
+        return toggle
     }
 
     func chooseFromMenuBarIconMenu(_ title: String, of app: XCUIApplication) {
@@ -30,12 +24,6 @@ extension SolvrUITestCase {
         let item = icon.menuItems[title]
         XCTAssertTrue(item.waitForExistence(timeout: 10))
         item.click()
-    }
-
-    func createSheet(in app: XCUIApplication) {
-        let newSheet = app.buttons["New Sheet"]
-        XCTAssertTrue(newSheet.waitForExistence(timeout: 10))
-        newSheet.click()
     }
 
     func typeInSheet(_ text: String, of app: XCUIApplication) {

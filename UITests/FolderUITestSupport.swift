@@ -32,6 +32,10 @@ extension SolvrUITestCase {
         return dialog
     }
 
+    func content(of file: URL) -> String {
+        (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+    }
+
     func createFolder(_ name: String, in app: XCUIApplication) {
         let dialog = openNewFolderDialog(in: app)
         app.typeText(name)
@@ -54,7 +58,7 @@ extension SolvrUITestCase {
     }
 
     @discardableResult
-    func writeSheet(_ title: String, folder: UUID? = nil, day: Int = 1, in isolated: IsolatedApp) throws -> URL {
+    func writeSheet(_ title: String, text: String = "", folder: UUID? = nil, day: Int = 1, in isolated: IsolatedApp) throws -> URL {
         let sheets = isolated.folder.appending(path: "Sheets", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: sheets, withIntermediateDirectories: true)
         let file = sheets.appending(path: "\(UUID().uuidString).md")
@@ -65,7 +69,7 @@ extension SolvrUITestCase {
         created: 2026-01-0\(day)T00:00:00.000Z
         updated: 2026-01-0\(day)T00:00:00.000Z\(folderLine)
         ---
-
+        \(text)
         """
         try content.write(to: file, atomically: true, encoding: .utf8)
         return file
