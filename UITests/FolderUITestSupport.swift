@@ -32,8 +32,10 @@ extension SolvrUITestCase {
         return dialog
     }
 
-    func content(of file: URL) -> String {
-        (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+    func isSheet(_ title: String, between upper: XCUIElement, and lower: XCUIElement) -> Bool {
+        let row = sheetRow(title, in: app)
+        guard row.exists, upper.exists, lower.exists else { return false }
+        return row.frame.minY >= upper.frame.maxY && row.frame.maxY <= lower.frame.minY
     }
 
     func createFolder(_ name: String, in app: XCUIApplication) {

@@ -2,16 +2,13 @@ import XCTest
 
 @MainActor
 final class FolderSortOrderTests: SolvrUITestCase {
-    private let home = UUID()
-    private var rent: URL!
-
     /// Folders with no saved position come from the newest to the oldest in the manual sort order.
     override func prepareInitialState() throws {
         let budgets = UUID()
         try writeFolder("Budgets", budgets, day: 4, in: isolated)
-        try writeFolder("Home", home, day: 3, in: isolated)
+        try writeFolder("Home", UUID(), day: 3, in: isolated)
         try writeFolder("Trips", UUID(), day: 2, in: isolated)
-        rent = try writeSheet("Rent", folder: budgets, in: isolated)
+        try writeSheet("Rent", folder: budgets, in: isolated)
         isolated.setPreference("folderSortOrder", to: "manual")
     }
 
@@ -53,7 +50,7 @@ final class FolderSortOrderTests: SolvrUITestCase {
     func testDraggingASheetInManualMovesTheSheetAndNoFolder() {
         drag(sheetRow("Rent", in: app), to: folderRow("Home", in: app))
 
-        XCTAssertTrue(waitUntil { content(of: rent).contains("folder: \(home.uuidString)") })
+        XCTAssertTrue(waitUntil { isSheet("Rent", between: folderRow("Home", in: app), and: folderRow("Trips", in: app)) })
         waitForFolders(["Budgets", "Home", "Trips"])
     }
 
