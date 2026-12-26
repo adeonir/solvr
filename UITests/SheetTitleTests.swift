@@ -7,9 +7,15 @@ final class SheetTitleTests: SolvrUITestCase {
         try writeSheet("Notes", day: 1, in: isolated)
     }
 
-    func testClickingAnotherSheetKeepsTheTypedTitle() {
-        typeTitle("June")
+    override func prepareInterface() {
+        let field = app.textFields["Title"]
+        field.click()
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText("June")
+        waitForValue(of: field, toBe: "June")
+    }
 
+    func testClickingAnotherSheetKeepsTheTypedTitle() {
         sheetRow("Notes", in: app).click()
 
         waitForValue(of: app.textFields["Title"], toBe: "Notes")
@@ -17,18 +23,8 @@ final class SheetTitleTests: SolvrUITestCase {
     }
 
     func testEscKeepsThePreviousTitle() {
-        typeTitle("June")
-
         app.typeKey(.escape, modifierFlags: [])
 
         waitForValue(of: app.textFields["Title"], toBe: "Rent")
-    }
-
-    private func typeTitle(_ title: String) {
-        let field = app.textFields["Title"]
-        field.click()
-        app.typeKey("a", modifierFlags: .command)
-        app.typeText(title)
-        waitForValue(of: field, toBe: title)
     }
 }

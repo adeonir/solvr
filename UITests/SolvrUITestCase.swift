@@ -14,6 +14,7 @@ class SolvrUITestCase: XCTestCase {
         try prepareInitialState()
         isolated.launch()
         XCTAssertTrue(mainWindows(of: app).firstMatch.waitForExistence(timeout: 10))
+        prepareInterface()
     }
 
     override func tearDown() async throws {
@@ -22,6 +23,9 @@ class SolvrUITestCase: XCTestCase {
 
     /// Writes the files and the preferences that every test of the suite finds at launch.
     func prepareInitialState() throws {}
+
+    /// Brings the launched app to the state that every test of the suite starts from, when only the interface can create it.
+    func prepareInterface() {}
 
     func openSettings(of app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         app.activate()

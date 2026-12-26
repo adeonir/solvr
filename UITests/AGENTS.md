@@ -37,7 +37,7 @@ Rules, order, stored data, state after a relaunch, and the text a view shows are
 
 - Each suite prepares the initial state its tests need in one place, `prepareInitialState`, which `setUp` runs before it launches the app. A test performs only the steps it checks.
 - A sheet or a folder of the initial state is a file in the data folder, and a preference is a launch argument set with `setPreference`. The argument hides what the app stores under the same key, so a test that relaunches the app cannot use it for a value the app changes.
-- State that only the interface can create is set up once for the whole suite.
+- State that only the interface can create, such as a closed window, an open menu, or a name being typed, is prepared in `prepareInterface`, which `setUp` runs after the launch.
 - A test that needs a different initial state goes in a suite of its own.
 - A wait checks its condition with `waitUntil`, every 0.1 seconds. `XCTNSPredicateExpectation` checks once a second, which makes a suite with many waits take almost twice as long.
 

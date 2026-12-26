@@ -6,8 +6,11 @@ final class GlobalHotkeyTests: SolvrUITestCase {
         isolated.setPreference("globalHotkey", to: controlOptionSPreference)
     }
 
-    func testRecordingAnotherShortcutReplacesTheOneThatOpensSolvr() {
+    override func prepareInterface() {
         openSettings(of: app)
+    }
+
+    func testRecordingAnotherShortcutReplacesTheOneThatOpensSolvr() {
         recordGlobalHotkey(XCUIKeyboardKey("d"), controlOption, showing: "⌃⌥D", in: app)
         closeFrontWindow(of: app)
 
@@ -18,7 +21,6 @@ final class GlobalHotkeyTests: SolvrUITestCase {
     }
 
     func testDeleteInTheFieldClearsTheShortcutThatOpensSolvr() {
-        openSettings(of: app)
         let field = globalHotkeyField(in: app)
         field.click()
         waitForValue(of: field, toBe: "Type Shortcut")

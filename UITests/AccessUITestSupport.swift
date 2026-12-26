@@ -27,17 +27,13 @@ extension SolvrUITestCase {
     }
 
     func sheetText(of app: XCUIApplication) -> String? {
-        sheetEditor(of: app).value as? String
+        app.windows[AccessibilityIdentifiers.mainWindow].textViews.firstMatch.value as? String
     }
 
-    private func sheetEditor(of app: XCUIApplication) -> XCUIElement {
-        app.windows[AccessibilityIdentifiers.mainWindow].textViews.firstMatch
-    }
-
-    func closeMainWindow(of app: XCUIApplication) {
-        let window = app.windows[AccessibilityIdentifiers.mainWindow]
-        window.buttons[XCUIIdentifierCloseWindow].click()
-        XCTAssertTrue(window.waitForNonExistence(timeout: 10))
+    func assertTheMainWindowIsInFront(line: UInt = #line) {
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), line: line)
+        XCTAssertEqual(mainWindows(of: app).count, 1, line: line)
+        waitForHittability(of: mainWindows(of: app).firstMatch, true, line: line)
     }
 
     /// Puts Finder in front and checks that the app under test moved to the background behind it.

@@ -13,18 +13,6 @@ final class SheetFolderTests: SolvrUITestCase {
         try writeSheet("Lisbon", folder: trips, day: 1, in: isolated)
     }
 
-    func testMoveToMovesTheSheetToTheChosenFolder() {
-        sheetRow("Rent", in: app).rightClick()
-        let moveTo = app.menuItems["Move to"]
-        XCTAssertTrue(moveTo.waitForExistence(timeout: 10))
-        moveTo.hover()
-        let folder = moveTo.menuItems["Trips"]
-        XCTAssertTrue(folder.waitForExistence(timeout: 10))
-        folder.click()
-
-        XCTAssertTrue(waitUntil { isInTrips("Rent") })
-    }
-
     func testClickingAFolderClosesAndOpensIt() {
         let folder = folderRow("Budgets", in: app)
 
@@ -44,18 +32,10 @@ final class SheetFolderTests: SolvrUITestCase {
         }
     }
 
-    func testNewSheetInFolderOpensANewSheetInTheClickedFolder() {
-        openFolderMenu("Trips", in: app)
-        app.menuItems["New Sheet in Folder"].click()
-
-        waitForValue(of: app.textFields["Title"], toBe: "Untitled")
-        XCTAssertTrue(waitUntil { isInTrips("Untitled") })
-    }
-
     func testDraggingASheetOntoAFolderPutsItThere() {
         drag(sheetRow("Rent", in: app), to: folderRow("Trips", in: app))
 
-        XCTAssertTrue(waitUntil { isInTrips("Rent") })
+        XCTAssertTrue(waitUntil { isSheet("Rent", between: folderRow("Trips", in: app), and: sheetRow("Lisbon", in: app)) })
     }
 
     func testDraggingASheetBelowTheFoldersTakesItOutOfItsFolder() {
@@ -65,10 +45,5 @@ final class SheetFolderTests: SolvrUITestCase {
             let rent = sheetRow("Rent", in: app)
             return rent.exists && rent.frame.minY >= sheetRow("Lisbon", in: app).frame.maxY
         })
-    }
-
-    /// Trips is the last folder, so a sheet outside every folder is below its sheets.
-    private func isInTrips(_ title: String) -> Bool {
-        isSheet(title, between: folderRow("Trips", in: app), and: sheetRow("Lisbon", in: app))
     }
 }

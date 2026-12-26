@@ -2,15 +2,24 @@ import XCTest
 
 @MainActor
 final class FolderRenameTests: SolvrUITestCase {
+    private var field: XCUIElement {
+        app.textFields[AccessibilityIdentifiers.folderNameField].firstMatch
+    }
+
     override func prepareInitialState() throws {
         try writeFolder("Budgets", UUID(), in: isolated)
     }
 
-    func testReturnRenamesTheFolder() {
-        let field = startRenaming()
-        XCTAssertEqual(field.value as? String, "Budgets")
+    override func prepareInterface() {
+        openFolderMenu("Budgets", in: app)
+        chooseFromOpenMenu("Rename Folder")
+        waitForValue(of: field, toBe: "Budgets")
+        app.typeText("Home")
+        waitForValue(of: field, toBe: "Home")
+    }
 
-        app.typeText("Home\r")
+    func testReturnRenamesTheFolder() {
+        app.typeKey(.return, modifierFlags: [])
 
         waitForDisappearance(of: field)
         XCTAssertTrue(folderRow("Home", in: app).waitForExistence(timeout: 10))
@@ -18,22 +27,9 @@ final class FolderRenameTests: SolvrUITestCase {
     }
 
     func testEscKeepsThePreviousName() {
-        let field = startRenaming()
-        app.typeText("Home")
-
         app.typeKey(.escape, modifierFlags: [])
 
         waitForDisappearance(of: field)
         XCTAssertTrue(folderRow("Budgets", in: app).waitForExistence(timeout: 10))
-    }
-
-    private func startRenaming() -> XCUIElement {
-        openFolderMenu("Budgets", in: app)
-        let item = app.menuItems["Rename Folder"].firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 10))
-        item.click()
-        let field = app.textFields[AccessibilityIdentifiers.folderNameField].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
-        return field
     }
 }

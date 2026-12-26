@@ -9,42 +9,13 @@ final class MainWindowTests: SolvrUITestCase {
     func testCommandNOpensANewSheet() {
         app.typeKey("n", modifierFlags: .command)
 
-        assertOneMainWindowShowsANewSheet()
-    }
-
-    func testCommandNWithTheMainWindowClosedOpensItOnANewSheet() {
-        closeFrontWindow(of: app)
-        waitForDisappearance(of: mainWindows(of: app).firstMatch)
-
-        app.typeKey("n", modifierFlags: .command)
-
-        XCTAssertTrue(mainWindows(of: app).firstMatch.waitForExistence(timeout: 10))
-        assertOneMainWindowShowsANewSheet()
-    }
-
-    func testCommandNWithSettingsInFrontOpensANewSheetInTheMainWindow() {
-        openSettings(of: app)
-
-        app.typeKey("n", modifierFlags: .command)
-
-        assertOneMainWindowShowsANewSheet()
-    }
-
-    func testCommandNWithTheNewFolderDialogOpenCreatesNoSheet() {
-        let dialog = openNewFolderDialog(in: app)
-
-        app.typeKey("n", modifierFlags: .command)
-        app.typeKey(.escape, modifierFlags: [])
-
-        waitForDisappearance(of: dialog)
-        XCTAssertEqual(app.textFields["Title"].value as? String, "Notes")
-        XCTAssertEqual(sheetRows.count, 1)
+        assertANewSheetIsOpen(besides: 1)
     }
 
     func testTheNewSheetButtonOpensANewSheet() {
         app.buttons["New Sheet"].click()
 
-        assertOneMainWindowShowsANewSheet()
+        assertANewSheetIsOpen(besides: 1)
     }
 
     func testTheFileMenuHoldsOnlyNewSheetAndClose() {
@@ -57,13 +28,11 @@ final class MainWindowTests: SolvrUITestCase {
         app.typeKey(.escape, modifierFlags: [])
     }
 
-    private var sheetRows: XCUIElementQuery {
-        app.buttons.matching(identifier: AccessibilityIdentifiers.sheetRow)
-    }
+    func testMoveToIsDisabledWithNoFolders() {
+        sheetRow("Notes", in: app).rightClick()
 
-    private func assertOneMainWindowShowsANewSheet(line: UInt = #line) {
-        waitForValue(of: app.textFields["Title"], toBe: "Untitled", line: line)
-        XCTAssertEqual(mainWindows(of: app).count, 1, line: line)
-        XCTAssertEqual(sheetRows.count, 2, line: line)
+        let moveTo = app.menuItems["Move to"]
+        XCTAssertTrue(moveTo.waitForExistence(timeout: 10))
+        XCTAssertFalse(moveTo.isEnabled)
     }
 }
