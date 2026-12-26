@@ -135,13 +135,6 @@ final class FolderSortOrderTests: SolvrUITestCase {
         waitForFolders(["Trips", "Budgets", "Home"], in: app)
     }
 
-    private func drag(_ source: XCUIElement, to target: XCUIElement) {
-        XCTAssertTrue(source.waitForExistence(timeout: 10))
-        XCTAssertTrue(target.waitForExistence(timeout: 10))
-        // Released on arrival, the drop can reach the app seconds later.
-        source.click(forDuration: 0.5, thenDragTo: target, withVelocity: .default, thenHoldForDuration: 0.5)
-    }
-
     private func sheetContents(in isolated: IsolatedApp) throws -> Set<String> {
         let folder = isolated.folder.appending(path: "Sheets", directoryHint: .isDirectory)
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
@@ -160,15 +153,6 @@ final class FolderSortOrderTests: SolvrUITestCase {
         XCTAssertTrue(item.waitForExistence(timeout: 10))
         item.click()
         waitForValue(of: sortOrderMenu(of: app), toBe: order)
-    }
-
-    private func createFolder(_ name: String, in app: XCUIApplication) {
-        app.buttons[AccessibilityIdentifiers.newFolderButton].firstMatch.click()
-        let dialog = app.descendants(matching: .any)[AccessibilityIdentifiers.newFolderDialog].firstMatch
-        XCTAssertTrue(dialog.waitForExistence(timeout: 10))
-        app.typeText(name)
-        app.typeKey(.return, modifierFlags: [])
-        waitForDisappearance(of: dialog)
     }
 
     private func waitForFolders(_ names: [String], in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {

@@ -91,22 +91,6 @@ final class FolderTests: SolvrUITestCase {
         XCTAssertGreaterThan(sheet.frame.minY, lastFolder.frame.maxY)
     }
 
-    private func openNewFolderDialog(in app: XCUIApplication) -> XCUIElement {
-        let button = app.buttons[AccessibilityIdentifiers.newFolderButton].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 10))
-        button.click()
-        let dialog = app.descendants(matching: .any)[AccessibilityIdentifiers.newFolderDialog].firstMatch
-        XCTAssertTrue(dialog.waitForExistence(timeout: 10))
-        return dialog
-    }
-
-    private func createFolder(_ name: String, in app: XCUIApplication) {
-        let dialog = openNewFolderDialog(in: app)
-        app.typeText(name)
-        app.typeKey(.return, modifierFlags: [])
-        waitForDisappearance(of: dialog)
-    }
-
     private func nameField(of app: XCUIApplication) -> XCUIElement {
         app.textFields[AccessibilityIdentifiers.newFolderName]
     }

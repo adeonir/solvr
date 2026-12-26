@@ -186,7 +186,7 @@ final class SheetFolderTests: SolvrUITestCase {
         isolated.launch()
         let app = isolated.app
 
-        drag("Rent", to: folderRow("Budgets", in: app), in: app)
+        drag(sheetRow("Rent", in: app), to: folderRow("Budgets", in: app))
 
         waitForContent(of: file) { [budgets] in $0.contains("folder: \(budgets.uuidString)") }
         XCTAssertTrue(try String(contentsOf: file, encoding: .utf8).contains("updated: 2026-01-01T00:00:00.000Z"))
@@ -208,7 +208,7 @@ final class SheetFolderTests: SolvrUITestCase {
         XCTAssertTrue(folder.waitForExistence(timeout: 10))
         folder.click()
 
-        drag("Rent", to: folder, in: app)
+        drag(sheetRow("Rent", in: app), to: folder)
 
         waitForContent(of: file) { [budgets] in $0.contains("folder: \(budgets.uuidString)") }
         waitForDisappearance(of: sheetRow("Rent", in: app))
@@ -225,7 +225,7 @@ final class SheetFolderTests: SolvrUITestCase {
         isolated.launch()
         let app = isolated.app
 
-        drag("Rent", to: app.descendants(matching: .any)[AccessibilityIdentifiers.areaBelowFolders], in: app)
+        drag(sheetRow("Rent", in: app), to: app.descendants(matching: .any)[AccessibilityIdentifiers.areaBelowFolders])
 
         waitForContent(of: file) { !$0.contains("folder:") }
         folderRow("Budgets", in: app).click()
@@ -272,13 +272,6 @@ final class SheetFolderTests: SolvrUITestCase {
 
     private func move(_ title: String, to destination: String, in app: XCUIApplication) {
         openMoveTo(for: title, in: app).menuItems[destination].click()
-    }
-
-    private func drag(_ title: String, to target: XCUIElement, in app: XCUIApplication) {
-        let row = sheetRow(title, in: app)
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
-        XCTAssertTrue(target.waitForExistence(timeout: 10))
-        row.click(forDuration: 0.5, thenDragTo: target)
     }
 
     private func waitForContent(of file: URL, _ matches: @escaping (String) -> Bool) {

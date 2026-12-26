@@ -23,6 +23,29 @@ extension SolvrUITestCase {
         folder.rightClick()
     }
 
+    func openNewFolderDialog(in app: XCUIApplication) -> XCUIElement {
+        let button = app.buttons[AccessibilityIdentifiers.newFolderButton].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        button.click()
+        let dialog = app.descendants(matching: .any)[AccessibilityIdentifiers.newFolderDialog].firstMatch
+        XCTAssertTrue(dialog.waitForExistence(timeout: 10))
+        return dialog
+    }
+
+    func createFolder(_ name: String, in app: XCUIApplication) {
+        let dialog = openNewFolderDialog(in: app)
+        app.typeText(name)
+        app.typeKey(.return, modifierFlags: [])
+        waitForDisappearance(of: dialog)
+    }
+
+    func drag(_ source: XCUIElement, to target: XCUIElement) {
+        XCTAssertTrue(source.waitForExistence(timeout: 10))
+        XCTAssertTrue(target.waitForExistence(timeout: 10))
+        // Released on arrival, the drop can reach the app seconds later.
+        source.click(forDuration: 0.5, thenDragTo: target, withVelocity: .default, thenHoldForDuration: 0.5)
+    }
+
     func writeFolder(_ name: String, _ id: UUID, day: Int = 1, in isolated: IsolatedApp) throws {
         let folders = isolated.folder.appending(path: "Folders", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folders, withIntermediateDirectories: true)
