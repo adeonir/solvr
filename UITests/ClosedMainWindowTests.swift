@@ -2,8 +2,10 @@ import XCTest
 
 @MainActor
 final class ClosedMainWindowTests: SolvrUITestCase {
+    private var notes: URL!
+
     override func prepareInitialState() throws {
-        try writeSheet("Notes", text: "2 + 3", in: isolated)
+        notes = try writeSheet("Notes", text: "2 + 3", in: isolated)
         isolated.setPreference("showInMenuBar", to: "YES")
     }
 
@@ -26,11 +28,14 @@ final class ClosedMainWindowTests: SolvrUITestCase {
         assertOneMainWindowIsOpen()
     }
 
-    func testOpeningSolvrAgainOpensOneWindowOnTheSheet() {
+    func testOpeningSolvrAgainOpensOneWindowOnTheSheetAsItsFileIsNow() throws {
+        let saved = try String(contentsOf: notes, encoding: .utf8)
+        try saved.replacing("2 + 3", with: "4 + 5").write(to: notes, atomically: true, encoding: .utf8)
+
         openSolvrAgain()
 
         assertOneMainWindowIsOpen()
-        XCTAssertTrue(waitUntil { sheetText(of: app) == "2 + 3" })
+        XCTAssertTrue(waitUntil { sheetText(of: app) == "4 + 5" })
     }
 
     private func assertOneMainWindowIsOpen(line: UInt = #line) {
