@@ -78,7 +78,7 @@ private struct SidebarHandleArea: NSViewRepresentable {
 
 /// macOS moves the window on a drag in the title bar, whatever view is there, so the window
 /// cannot move while the pointer is over the handle.
-private final class SidebarHandleView: NSView {
+final class SidebarHandleView: NSView {
     var dragStarted: () -> Void = {}
     var dragged: (CGFloat) -> Void = { _ in }
     private var startX: CGFloat = 0
