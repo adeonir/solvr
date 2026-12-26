@@ -6,16 +6,9 @@ final class SceneMainWindowPresentation: MainWindowPresentation {
     static let sceneID = "mainWindow"
 
     var openWindow: OpenWindowAction?
-    private var isCreationPending = false
 
     func createMainWindow() {
-        guard !isCreationPending, let openWindow else { return }
-        isCreationPending = true
-        openWindow(id: Self.sceneID)
-    }
-
-    func mainWindowDidAttach() {
-        isCreationPending = false
+        openWindow?(id: Self.sceneID)
     }
 
     func activateApp() {
@@ -57,14 +50,11 @@ final class MainWindowTrackingView: NSView {
         guard let window else { return }
         window.setAccessibilityIdentifier(AccessibilityIdentifiers.mainWindow)
         coordinator.mainWindowOpened(window)
-        if window.isMainWindow {
-            coordinator.mainWindowActivated(window)
-        }
     }
 
     @objc private func windowDidBecomeMain(_ notification: Notification) {
         guard let window, notification.object as? NSWindow === window else { return }
-        coordinator.mainWindowActivated(window)
+        coordinator.mainWindowOpened(window)
     }
 
     @objc private func windowWillClose(_ notification: Notification) {

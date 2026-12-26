@@ -1,5 +1,11 @@
 import Foundation
 
+public struct FolderDeletion {
+    public let deletedSheetIDs: Set<UUID>
+    public let failures: [any Error]
+    public var isFolderDeleted: Bool { failures.isEmpty }
+}
+
 public struct SheetActions {
     private let store: SheetStore
     public init(store: SheetStore) {
@@ -12,7 +18,7 @@ public struct SheetActions {
         guard let renamed, let index = sheets.firstIndex(where: { $0.id == id }) else { return sheets }
         var result = sheets
         let current = result.remove(at: index)
-        result.insert(StoredSheet(id: renamed.id, title: renamed.title, created: renamed.created, updated: renamed.updated, text: current.text), at: 0)
+        result.insert(renamed.changing(text: current.text), at: 0)
         return result
     }
 
@@ -20,6 +26,54 @@ public struct SheetActions {
         guard let source = sheets.first(where: { $0.id == id }) else { throw SheetActionError.missingSheet }
         let copy = try store.duplicate(id: id, text: source.text)
         return ([copy] + sheets, copy)
+    }
+
+    public func move(_ id: UUID, to folderID: UUID?, sheets: [StoredSheet]) throws -> [StoredSheet] {
+        try store.move(id, to: folderID)
+        return sheets.map { $0.id == id ? $0.moving(to: folderID) : $0 }
+    }
+
+    /// The folder stays while one of its sheets stays.
+    public func deleteFolder(_ id: UUID, in folders: FolderStore) -> FolderDeletion {
+        var deletedSheetIDs: Set<UUID> = []
+        var failures: [any Error] = []
+        do {
+            for sheet in try store.list().sheets where sheet.folderID == id {
+                do {
+                    try store.delete(sheet.id)
+                    deletedSheetIDs.insert(sheet.id)
+                } catch {
+                    failures.append(error)
+                }
+            }
+            if failures.isEmpty {
+                try folders.delete(id)
+            }
+        } catch {
+            failures.append(error)
+        }
+        return FolderDeletion(deletedSheetIDs: deletedSheetIDs, failures: failures)
+    }
+
+    /// The folder that holds the sheet. A folder ID with no matching folder counts as no folder.
+    public static func folderID(of sheet: StoredSheet, in folders: [StoredFolder]) -> UUID? {
+        folders.contains { $0.id == sheet.folderID } ? sheet.folderID : nil
+    }
+
+    /// The sheets of one folder, or of no folder, in the order they have in `sheets`.
+    public static func sheets(_ sheets: [StoredSheet], in folderID: UUID?, of folders: [StoredFolder]) -> [StoredSheet] {
+        sheets.filter { Self.folderID(of: $0, in: folders) == folderID }
+    }
+
+    /// The sheet to open after the open sheet `id` is deleted: the one that takes its place in its folder,
+    /// or the most recently edited one when the folder has no other sheet.
+    public static func sheetToOpen(afterDeleting id: UUID, from sheets: [StoredSheet], of folders: [StoredFolder]) -> UUID? {
+        guard let deleted = sheets.first(where: { $0.id == id }) else { return nil }
+        let siblings = Self.sheets(sheets, in: folderID(of: deleted, in: folders), of: folders)
+        let index = siblings.firstIndex { $0.id == id } ?? 0
+        let remaining = siblings.filter { $0.id != id }
+        guard remaining.isEmpty else { return remaining[min(index, remaining.count - 1)].id }
+        return sheets.filter { $0.id != id }.max { $0.updated < $1.updated }?.id
     }
 
     private enum SheetActionError: Error { case missingSheet }

@@ -1,5 +1,6 @@
 # Intent: Separate the app and core in Xcode
 
+- Status: done
 - Created: 2026-11-22
 - Updated: 2026-11-22
 

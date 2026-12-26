@@ -1,17 +1,42 @@
 import Foundation
 
 public struct StoredSheet: Sendable, Identifiable, Equatable {
-    public let id: UUID
-    public let title: String
-    public let created: Date
-    public let updated: Date
-    public let text: String
-    public init(id: UUID, title: String, created: Date, updated: Date, text: String) {
+    public private(set) var id: UUID
+    public private(set) var title: String
+    public private(set) var created: Date
+    public private(set) var updated: Date
+    public private(set) var text: String
+    public private(set) var folderID: UUID?
+    public init(id: UUID, title: String, created: Date, updated: Date, text: String, folderID: UUID? = nil) {
         self.id = id
         self.title = title
         self.created = created
         self.updated = updated
         self.text = text
+        self.folderID = folderID
+    }
+
+    /// A nil folder ID takes the sheet out of its folder.
+    public func moving(to folderID: UUID?) -> StoredSheet {
+        var sheet = self
+        sheet.folderID = folderID
+        return sheet
+    }
+
+    public func changing(
+        id: UUID? = nil,
+        title: String? = nil,
+        created: Date? = nil,
+        updated: Date? = nil,
+        text: String? = nil
+    ) -> StoredSheet {
+        var sheet = self
+        sheet.id = id ?? sheet.id
+        sheet.title = title ?? sheet.title
+        sheet.created = created ?? sheet.created
+        sheet.updated = updated ?? sheet.updated
+        sheet.text = text ?? sheet.text
+        return sheet
     }
 }
 
@@ -32,53 +57,36 @@ public struct SheetStore: Sendable {
     }
 
     public func delete(_ id: UUID) throws {
-        try FileManager.default.removeItem(at: folder.appending(path: "\(id.uuidString).md"))
+        try FileManager.default.removeItem(at: file(for: id))
     }
 
-    public func create(title: String, now: Date = Date()) throws -> StoredSheet {
+    public func create(title: String, folderID: UUID? = nil, now: Date = Date()) throws -> StoredSheet {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let sheet = StoredSheet(id: UUID(), title: title, created: now, updated: now, text: "")
-        let titleData = try JSONEncoder().encode(title)
-        let encodedTitle = String(decoding: titleData, as: UTF8.self)
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let timestamp = formatter.string(from: now)
-        let content = "---\ntitle: \(encodedTitle)\ncreated: \(timestamp)\nupdated: \(timestamp)\n---\n"
-        try content.write(to: folder.appending(path: "\(sheet.id.uuidString).md"), atomically: true, encoding: .utf8)
+        let sheet = StoredSheet(id: UUID(), title: title, created: now, updated: now, text: "", folderID: folderID)
+        try save(sheet)
         return sheet
     }
 
     public func write(_ id: UUID, text: String, now: Date = Date()) throws {
-        let file = folder.appending(path: "\(id.uuidString).md")
-        let sheet = try read(file)
-        let titleData = try JSONEncoder().encode(sheet.title)
-        let title = String(decoding: titleData, as: UTF8.self)
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let content = "---\ntitle: \(title)\ncreated: \(formatter.string(from: sheet.created))\nupdated: \(formatter.string(from: now))\n---\n\(text)"
-        try content.write(to: file, atomically: true, encoding: .utf8)
+        let sheet = try read(file(for: id))
+        try save(sheet.changing(updated: now, text: text))
     }
 
     public func rename(_ id: UUID, title: String, now: Date = Date()) throws {
         guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw StoreError.invalidTitle }
-        let file = folder.appending(path: "\(id.uuidString).md")
-        let sheet = try read(file)
-        let encodedTitle = try String(decoding: JSONEncoder().encode(title), as: UTF8.self)
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let content = "---\ntitle: \(encodedTitle)\ncreated: \(formatter.string(from: sheet.created))\nupdated: \(formatter.string(from: now))\n---\n\(sheet.text)"
-        try content.write(to: file, atomically: true, encoding: .utf8)
+        let sheet = try read(file(for: id))
+        try save(sheet.changing(title: title, updated: now))
+    }
+
+    public func move(_ id: UUID, to folderID: UUID?) throws {
+        let sheet = try read(file(for: id))
+        try save(sheet.moving(to: folderID))
     }
 
     public func duplicate(id: UUID, text: String? = nil, now: Date = Date()) throws -> StoredSheet {
-        let source = try read(folder.appending(path: "\(id.uuidString).md"))
-        let copy = StoredSheet(id: UUID(), title: source.title, created: now, updated: now, text: text ?? source.text)
-        let encodedTitle = try String(decoding: JSONEncoder().encode(copy.title), as: UTF8.self)
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let timestamp = formatter.string(from: now)
-        let content = "---\ntitle: \(encodedTitle)\ncreated: \(timestamp)\nupdated: \(timestamp)\n---\n\(copy.text)"
-        try content.write(to: folder.appending(path: "\(copy.id.uuidString).md"), atomically: true, encoding: .utf8)
+        let source = try read(file(for: id))
+        let copy = source.changing(id: UUID(), created: now, updated: now, text: text)
+        try save(copy)
         return copy
     }
 
@@ -95,23 +103,48 @@ public struct SheetStore: Sendable {
         return SheetList(sheets: sheets, skipped: skipped)
     }
 
+    private func file(for id: UUID) -> URL {
+        folder.appending(path: "\(id.uuidString).md")
+    }
+
+    private func save(_ sheet: StoredSheet) throws {
+        let title = try String(decoding: JSONEncoder().encode(sheet.title), as: UTF8.self)
+        let formatter = ISO8601DateFormatter.withFractionalSeconds
+        let folderLine = sheet.folderID.map { "\nfolder: \($0.uuidString)" } ?? ""
+        let content = """
+        ---
+        title: \(title)
+        created: \(formatter.string(from: sheet.created))
+        updated: \(formatter.string(from: sheet.updated))\(folderLine)
+        ---
+        \(sheet.text)
+        """
+        try content.write(to: file(for: sheet.id), atomically: true, encoding: .utf8)
+    }
+
     private func read(_ file: URL) throws -> StoredSheet {
         guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent) else { throw StoreError.invalidFilename }
         let content = try String(contentsOf: file, encoding: .utf8)
         let parts = content.components(separatedBy: "\n---\n")
         guard parts.count >= 2, parts[0].hasPrefix("---\n") else { throw StoreError.invalidFrontmatter }
         let lines = parts[0].dropFirst(4).components(separatedBy: "\n")
-        guard lines.count == 3, lines[0].hasPrefix("title: "), lines[1].hasPrefix("created: "), lines[2].hasPrefix("updated: "),
+        guard lines.count == 3 || lines.count == 4, lines[0].hasPrefix("title: "), lines[1].hasPrefix("created: "), lines[2].hasPrefix("updated: "),
               let title = try? JSONDecoder().decode(String.self, from: Data(lines[0].dropFirst(7).utf8)),
               let created = parseDate(String(lines[1].dropFirst(9))),
               let updated = parseDate(String(lines[2].dropFirst(9))) else { throw StoreError.invalidFrontmatter }
-        return StoredSheet(id: id, title: title, created: created, updated: updated, text: parts.dropFirst().joined(separator: "\n---\n"))
+        var folderID: UUID?
+        if lines.count == 4 {
+            guard lines[3].hasPrefix("folder: "), let value = UUID(uuidString: String(lines[3].dropFirst(8))) else {
+                throw StoreError.invalidFrontmatter
+            }
+            folderID = value
+        }
+        let text = parts.dropFirst().joined(separator: "\n---\n")
+        return StoredSheet(id: id, title: title, created: created, updated: updated, text: text, folderID: folderID)
     }
 
     private func parseDate(_ value: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.date(from: value) ?? ISO8601DateFormatter().date(from: value)
+        ISO8601DateFormatter.withFractionalSeconds.date(from: value) ?? ISO8601DateFormatter().date(from: value)
     }
 
     private enum StoreError: Error { case invalidFilename, invalidFrontmatter, invalidTitle }

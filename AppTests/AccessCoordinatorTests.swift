@@ -155,29 +155,10 @@ struct AccessCoordinatorTests {
         #expect(presentation.isAppActive)
     }
 
-    @Test func openingBringsOnlyTheMostRecentlyActiveMainWindowForward() {
-        let coordinator = makeCoordinator()
-        let first = presentation.addWindow(named: "first")
-        let second = presentation.addWindow(named: "second")
-        let third = presentation.addWindow(named: "third")
-        for window in [first, second, third] {
-            coordinator.mainWindowOpened(window)
-        }
-        for window in [first, third, second] {
-            coordinator.mainWindowActivated(window)
-        }
-
-        coordinator.openMainWindow()
-
-        #expect(presentation.frontToBack.map(\.name) == ["second", "third", "first"])
-        #expect(presentation.isAppActive)
-    }
-
     @Test func openingAfterTheLastMainWindowClosesCreatesOne() {
         let coordinator = makeCoordinator()
         let window = presentation.addWindow(named: "closed")
         coordinator.mainWindowOpened(window)
-        coordinator.mainWindowActivated(window)
         presentation.closeWindow(window)
         coordinator.mainWindowClosed(window)
 
@@ -186,20 +167,37 @@ struct AccessCoordinatorTests {
         #expect(presentation.frontToBack.map(\.name) == ["created"])
     }
 
-    @Test func openingSkipsAClosedMainWindowForTheOneStillOpen() {
+    @Test func aNewSheetWithTheMainWindowOpenBringsItForwardAndCreatesOneSheet() {
         let coordinator = makeCoordinator()
-        let remaining = presentation.addWindow(named: "remaining")
-        let closed = presentation.addWindow(named: "closed")
-        for window in [remaining, closed] {
-            coordinator.mainWindowOpened(window)
-            coordinator.mainWindowActivated(window)
-        }
-        presentation.closeWindow(closed)
-        coordinator.mainWindowClosed(closed)
+        let window = presentation.addWindow(named: "main")
+        coordinator.mainWindowOpened(window)
+        var created = 0
+        coordinator.mainWindowContentAppeared { created += 1 }
+        presentation.addWindow(named: "settings")
 
-        coordinator.openMainWindow()
+        coordinator.openNewSheet()
 
-        #expect(presentation.frontToBack.map(\.name) == ["remaining"])
+        #expect(created == 1)
+        #expect(presentation.frontToBack.map(\.name) == ["main", "settings"])
+    }
+
+    @Test func aNewSheetWithTheMainWindowClosedOpensItAndCreatesOneSheet() {
+        let coordinator = makeCoordinator()
+        let window = presentation.addWindow(named: "closed")
+        coordinator.mainWindowOpened(window)
+        coordinator.mainWindowContentAppeared {}
+        presentation.closeWindow(window)
+        coordinator.mainWindowClosed(window)
+        coordinator.mainWindowContentDisappeared()
+        var created = 0
+
+        coordinator.openNewSheet()
+        #expect(presentation.frontToBack.map(\.name) == ["created"])
+        coordinator.mainWindowContentAppeared { created += 1 }
+        coordinator.mainWindowContentDisappeared()
+        coordinator.mainWindowContentAppeared { created += 1 }
+
+        #expect(created == 1)
     }
 
     @Test func aLoginLaunchRegistersTheStoredShortcutAndOpensNoWindow() {
