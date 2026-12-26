@@ -82,6 +82,8 @@ final class AccessCoordinator {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var mainWindow: (any MainWindow)?
     @ObservationIgnored var openSettings: (@MainActor () -> Void)?
+    @ObservationIgnored private var createSheet: (@MainActor () -> Void)?
+    @ObservationIgnored private var isNewSheetPending = false
 
     init(
         presentation: MainWindowPresentation,
@@ -174,6 +176,27 @@ final class AccessCoordinator {
             presentation.createMainWindow()
         }
         presentation.activateApp()
+    }
+
+    func openNewSheet() {
+        openMainWindow()
+        if let createSheet {
+            createSheet()
+        } else {
+            isNewSheetPending = true
+        }
+    }
+
+    func mainWindowContentAppeared(createSheet: @escaping @MainActor () -> Void) {
+        self.createSheet = createSheet
+        if isNewSheetPending {
+            isNewSheetPending = false
+            createSheet()
+        }
+    }
+
+    func mainWindowContentDisappeared() {
+        createSheet = nil
     }
 
     func launch(isLoginLaunch: Bool) {

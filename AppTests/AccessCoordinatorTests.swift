@@ -167,6 +167,39 @@ struct AccessCoordinatorTests {
         #expect(presentation.frontToBack.map(\.name) == ["created"])
     }
 
+    @Test func aNewSheetWithTheMainWindowOpenBringsItForwardAndCreatesOneSheet() {
+        let coordinator = makeCoordinator()
+        let window = presentation.addWindow(named: "main")
+        coordinator.mainWindowOpened(window)
+        var created = 0
+        coordinator.mainWindowContentAppeared { created += 1 }
+        presentation.addWindow(named: "settings")
+
+        coordinator.openNewSheet()
+
+        #expect(created == 1)
+        #expect(presentation.frontToBack.map(\.name) == ["main", "settings"])
+    }
+
+    @Test func aNewSheetWithTheMainWindowClosedOpensItAndCreatesOneSheet() {
+        let coordinator = makeCoordinator()
+        let window = presentation.addWindow(named: "closed")
+        coordinator.mainWindowOpened(window)
+        coordinator.mainWindowContentAppeared {}
+        presentation.closeWindow(window)
+        coordinator.mainWindowClosed(window)
+        coordinator.mainWindowContentDisappeared()
+        var created = 0
+
+        coordinator.openNewSheet()
+        #expect(presentation.frontToBack.map(\.name) == ["created"])
+        coordinator.mainWindowContentAppeared { created += 1 }
+        coordinator.mainWindowContentDisappeared()
+        coordinator.mainWindowContentAppeared { created += 1 }
+
+        #expect(created == 1)
+    }
+
     @Test func aLoginLaunchRegistersTheStoredShortcutAndOpensNoWindow() {
         defaults.set(Self.controlOptionS.rawValue, forKey: PrecisionSettingsView.globalHotkeyKey)
         let coordinator = makeCoordinator()

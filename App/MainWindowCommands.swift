@@ -1,18 +1,13 @@
 import AppKit
 import SwiftUI
 
-extension FocusedValues {
-    @Entry var createSheet: (() -> Void)?
-}
-
 struct MainWindowCommands: Commands {
-    @FocusedValue(\.createSheet) private var createSheet
+    let access: AccessCoordinator
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Sheet") { createSheet?() }
+            Button("New Sheet") { access.openNewSheet() }
                 .keyboardShortcut("n")
-                .disabled(createSheet == nil)
         }
         CommandGroup(replacing: .saveItem) {
             Button("Close") { NSApp.keyWindow?.performClose(nil) }

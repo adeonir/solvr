@@ -23,12 +23,12 @@ struct SolvrApp: App {
         let _ = appDelegate.access.openSettings = { openSettings() }
 
         Window("Solvr", id: SceneMainWindowPresentation.sceneID) {
-            SheetEditorView()
+            SheetEditorView(access: appDelegate.access)
                 .background(MainWindowTracker(coordinator: appDelegate.access))
                 .onChange(of: modeName, initial: true) { applyAppearance() }
         }
         .defaultSize(width: 648, height: 498)
-        .commands { MainWindowCommands() }
+        .commands { MainWindowCommands(access: appDelegate.access) }
 
         Settings {
             TabView {
@@ -85,6 +85,7 @@ private struct Palette: Equatable {
 
 @MainActor
 private struct SheetEditorView: View {
+    let access: AccessCoordinator
     private let exchangeRates = ApplicationExchangeRates.shared.service
     private let cityTimeZones = ApplicationCityTimeZones.shared.service
     @State private var coordinator = SheetRefreshCoordinator()
@@ -161,7 +162,6 @@ private struct SheetEditorView: View {
             }
         }
         .frame(minWidth: 500, minHeight: 300)
-        .focusedSceneValue(\.createSheet, createSheetBesideOpenSheet)
         .background(Color(nsColor: palette.sidebar).ignoresSafeArea())
         .background(WindowChrome(background: palette.sidebar))
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
@@ -202,6 +202,7 @@ private struct SheetEditorView: View {
             renameSheet()
             loadSheets()
             showSelectedSheet()
+            access.mainWindowContentAppeared(createSheet: createSheetUnlessADialogIsOpen)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in autosave?.flush() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in autosave?.flush() }
@@ -226,7 +227,7 @@ private struct SheetEditorView: View {
         .onChange(of: coordinator.cityNames) { _, names in
             ApplicationCityTimeZones.shared.resolve(names)
         }
-        .onDisappear { autosave?.flush(); coordinator.closeSheet() }
+        .onDisappear { autosave?.flush(); coordinator.closeSheet(); access.mainWindowContentDisappeared() }
     }
 
     private var sidebar: some View {
@@ -398,6 +399,11 @@ private struct SheetEditorView: View {
     private func createSheetBesideOpenSheet() {
         let openSheet = sheets.first { $0.id == selectedID }
         createSheet(in: openSheet.flatMap { SheetActions.folderID(of: $0, in: folderList.folders) })
+    }
+
+    private func createSheetUnlessADialogIsOpen() {
+        guard sheetToDelete == nil, folderToDelete == nil, !isNamingFolder else { return }
+        createSheetBesideOpenSheet()
     }
 
     private func createSheet(in folderID: UUID?) {

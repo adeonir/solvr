@@ -37,6 +37,58 @@ final class MainWindowTests: SolvrUITestCase {
         XCTAssertFalse(try contentOfTheAddedSheet(in: isolated).contains("folder:"))
     }
 
+    func testCommandNWithTheMainWindowClosedOpensItOnANewSheet() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        try writeFolder("Budgets", budgets, in: isolated)
+        try writeSheet("Rent", folder: budgets, in: isolated)
+        isolated.launch()
+        let app = isolated.app
+        waitForValue(of: app.textFields["Title"], toBe: "Rent")
+        closeFrontWindow(of: app)
+        waitForDisappearance(of: mainWindows(of: app).firstMatch)
+
+        app.typeKey("n", modifierFlags: .command)
+
+        XCTAssertTrue(mainWindows(of: app).firstMatch.waitForExistence(timeout: 10))
+        waitForValue(of: app.textFields["Title"], toBe: "Untitled")
+        XCTAssertEqual(mainWindows(of: app).count, 1)
+        XCTAssertTrue(try contentOfTheAddedSheet(in: isolated).contains("folder: \(budgets.uuidString)"))
+    }
+
+    func testCommandNWithSettingsInFrontCreatesASheetInTheMainWindow() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        try writeSheet("Notes", in: isolated)
+        isolated.launch()
+        let app = isolated.app
+        waitForValue(of: app.textFields["Title"], toBe: "Notes")
+        openSettings(of: app)
+
+        app.typeKey("n", modifierFlags: .command)
+
+        waitForValue(of: app.textFields["Title"], toBe: "Untitled")
+        XCTAssertEqual(mainWindows(of: app).count, 1)
+        _ = try contentOfTheAddedSheet(in: isolated)
+    }
+
+    func testCommandNWithTheNewFolderDialogOpenCreatesNoSheet() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        try writeSheet("Notes", in: isolated)
+        isolated.launch()
+        let app = isolated.app
+        waitForValue(of: app.textFields["Title"], toBe: "Notes")
+        let dialog = openNewFolderDialog(in: app)
+
+        app.typeKey("n", modifierFlags: .command)
+        app.typeKey(.escape, modifierFlags: [])
+
+        waitForDisappearance(of: dialog)
+        XCTAssertEqual(app.textFields["Title"].value as? String, "Notes")
+        XCTAssertEqual(app.buttons.matching(identifier: AccessibilityIdentifiers.sheetRow).count, 1)
+    }
+
     func testTheFileMenuHoldsOnlyNewSheetAndClose() throws {
         let isolated = try isolatedApp()
         defer { isolated.remove() }
