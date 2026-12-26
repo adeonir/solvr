@@ -112,7 +112,6 @@ components:
     height: 16px
   list-pane:
     backgroundColor: "{colors.surface-list}"
-    width: 212px
   list-row:
     backgroundColor: "{colors.surface-list}"
     textColor: "{colors.text}"
@@ -135,7 +134,6 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text-muted}"
     typography: "{typography.summary}"
-    height: 48px
   summary-bar-hover:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
@@ -143,8 +141,6 @@ components:
   icon-button:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text-muted}"
-    width: 32px
-    height: 28px
 ---
 
 # Solvr
@@ -233,9 +229,9 @@ The page values are defaults. The user can choose any installed monospaced famil
 
 ## Layout
 
-Spacing uses a base of 4 px, with steps of 4, 8, 12, 16, and 24 px. The window has two panes: a list with a fixed width of 212 px, and a page that takes the remaining width. The minimum window size is 420 by 300 px.
+Spacing uses a base of 4 px, with steps of 4, 8, 12, 16, and 24 px. The window has two panes: a list, and a page that takes the remaining width.
 
-- **Top band:** both panes reserve 52 px at the top. The window controls start 19 px from the left edge, at the middle of the band height, and the page has no visible title bar.
+- **Top band:** both panes reserve space at the top for the window controls, and the page has no visible title bar.
 - **Page margins:** 24 px on the left and on the right. The title aligns to the same left margin and has 16 px below it.
 - **Number column:** three digits wide, aligned right, with 16 px between the numbers and the text.
 - **Result column:** as wide as the widest result, with 16 px between the text and the results. The text wraps before this column.
@@ -273,9 +269,9 @@ The main window has no strokes. The brand mark is an S made of three separate ba
 - **`list-row-preview`:** one line below the row title. In light, the preview and the stamp have a contrast of 3.26 on the list pane.
 - **`list-row-stamp`:** aligned right, on the baseline of the row title. It shows `HH:mm` for the current day and `dd/MM/yy` for an earlier day.
 - **`summary-bar`:** centered text across the page, with 16 px of side padding. On hover, the text changes to `text` and to the 600 weight.
-- **`icon-button`:** a system symbol at 15 px in a target of 32 by 28 px, with no fill and no hover state. Icons come from SF Symbols.
+- **`icon-button`:** a system symbol at 15 px, with no fill and no hover state. Icons come from SF Symbols.
 
-The settings window is 500 px wide and uses grouped rows with a control height of 24 px. The default theme keeps the native fills, fields, and accent color. Another theme colors the window with `surface-list`, the rows with `surface`, and the controls with `primary`. Its fields have a corner of 6 px, a border of 1 px, and a height of 22 px. Help and error text use the system caption size (10 px). Error text uses the system red in every theme.
+The settings window uses grouped rows. The default theme keeps the native fills, fields, and accent color. Another theme colors the window with `surface-list`, the rows with `surface`, and the controls with `primary`. Its fields have a corner of 6 px and a border of 1 px. Help and error text use the system caption size (10 px). Error text uses the system red in every theme.
 
 ## Do's and Don'ts
 
