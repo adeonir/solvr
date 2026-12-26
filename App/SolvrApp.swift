@@ -99,19 +99,16 @@ private struct SheetEditorView: View {
     @AppStorage(AppearanceSettingsView.sizeKey, store: LaunchData.current.defaults) private var fontSize = TypographySetting.sizeDefault
     @AppStorage(AppearanceSettingsView.lineHeightKey, store: LaunchData.current.defaults) private var lineHeight = TypographySetting.lineHeightDefault
     @State private var sheetText = ""
-    @State private var sheetTitle = ""
     @FocusState private var titleFocused: Bool
-    @State private var sheets: [StoredSheet] = []
-    @State private var selectedID: UUID?
-    @State private var autosave: SheetAutosave?
-    @State private var sheetToDelete: StoredSheet?
-    @State private var folderToDelete: StoredFolder?
+    @State private var window = MainWindowSheets(
+        store: SheetStore(folder: LaunchData.current.folder.appending(path: "Sheets", directoryHint: .isDirectory)),
+        folderList: .shared,
+        defaults: LaunchData.current.defaults,
+        saveTimer: AppSaveTimer()
+    )
     @State private var isNamingFolder = false
     @State private var foldersHeight: CGFloat = 0
     private let folderList = FolderList.shared
-    private let store = SheetStore(folder: LaunchData.current.folder.appending(path: "Sheets", directoryHint: .isDirectory))
-    private let logger = Logger(subsystem: "Solvr", category: "SheetStore")
-    private let lastOpenedSheet = LastOpenedSheet(defaults: LaunchData.current.defaults)
 
     private var palette: Palette {
         Palette(Theme.active(
@@ -131,16 +128,16 @@ private struct SheetEditorView: View {
                         isNamingFolder = true
                     }
                     .accessibilityIdentifier(AccessibilityIdentifiers.newFolderButton)
-                    HeaderButton(title: "New Sheet", systemImage: "square.and.pencil", color: Color(nsColor: palette.secondaryText), action: createSheetBesideOpenSheet)
+                    HeaderButton(title: "New Sheet", systemImage: "square.and.pencil", color: Color(nsColor: palette.secondaryText), action: window.createSheetBesideOpenSheet)
                 }
                 .padding(.leading, 8)
                 .padding(.trailing, 10)
                 .frame(height: MainWindowLayout.titleBarHeight)
-                TextField("Title", text: $sheetTitle)
+                TextField("Title", text: $window.typedTitle)
                     .textFieldStyle(.plain)
                     .font(.system(size: 22, weight: .bold))
                     .focused($titleFocused)
-                    .onSubmit(renameSheet)
+                    .onSubmit(window.renameOpenSheet)
                     .onExitCommand(perform: discardTypedTitle)
                     .padding(.horizontal, 24)
                     .padding(.bottom, 16)
@@ -152,10 +149,7 @@ private struct SheetEditorView: View {
                 ) { updatedText in
                     sheetText = updatedText
                     coordinator.sheetTextEdited(updatedText)
-                    guard let id = selectedID, let index = sheets.firstIndex(where: { $0.id == id }) else { return }
-                    let old = sheets.remove(at: index)
-                    sheets.insert(old.changing(updated: Date(), text: updatedText), at: 0)
-                    autosave?.edit(id, text: updatedText)
+                    window.edit(updatedText)
                 }
                 if let total = coordinator.total {
                     SheetTotalView(total: total, palette: palette)
@@ -168,31 +162,26 @@ private struct SheetEditorView: View {
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .toolbar(removing: .title)
         .ignoresSafeArea(.container, edges: .top)
-        .alert("Delete \"\(sheetToDelete?.title ?? "")\"?", isPresented: isPresented($sheetToDelete), presenting: sheetToDelete) { sheet in
+        .alert("Delete \"\(window.sheetToDelete?.title ?? "")\"?", isPresented: isPresented($window.sheetToDelete), presenting: window.sheetToDelete) { sheet in
             Button("Delete", role: .destructive) {
-                deleteSheet(sheet)
+                window.delete(sheet)
             }
-            Button("Cancel", role: .cancel) { sheetToDelete = nil }
+            Button("Cancel", role: .cancel) { window.sheetToDelete = nil }
         } message: { _ in
-            Text("This sheet will be removed permanently and cannot be recovered.")
+            Text(MainWindowSheets.sheetDeletionMessage)
         }
-        .alert("Delete \"\(folderToDelete?.name ?? "")\"?", isPresented: isPresented($folderToDelete), presenting: folderToDelete) { folder in
+        .alert("Delete \"\(window.folderToDelete?.name ?? "")\"?", isPresented: isPresented($window.folderToDelete), presenting: window.folderToDelete) { folder in
             Button("Delete", role: .destructive) {
-                deleteFolder(folder)
+                window.delete(folder)
             }
-            Button("Cancel", role: .cancel) { folderToDelete = nil }
+            Button("Cancel", role: .cancel) { window.folderToDelete = nil }
         } message: { _ in
-            Text("This folder and its sheets will be removed permanently and cannot be recovered.")
+            Text(MainWindowSheets.folderDeletionMessage)
         }
         .sheet(isPresented: $isNamingFolder) {
             NewFolderDialog(create: folderList.create)
         }
         .onAppear {
-            if autosave == nil {
-                autosave = SheetAutosave(store: store, timer: AppSaveTimer()) { error in
-                    logger.error("Could not save sheet: \(error.localizedDescription)")
-                }
-            }
             coordinator.requestCityData = { names in
                 ApplicationCityTimeZones.shared.resolve(names)
             }
@@ -200,16 +189,16 @@ private struct SheetEditorView: View {
             if family != fontFamily {
                 fontFamily = family
             }
-            loadSheets()
+            window.load()
             showSelectedSheet()
             access.mainWindowContentAppeared(createSheet: createSheetUnlessADialogIsOpen)
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in saveOpenSheet() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in saveOpenSheet() }
-        .onChange(of: selectedID) { showSelectedSheet() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in window.saveOpenSheet() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in window.saveOpenSheet() }
+        .onChange(of: window.selectedID) { showSelectedSheet() }
         .onChange(of: titleFocused) { _, focused in
             if !focused {
-                renameSheet()
+                window.renameOpenSheet()
             }
         }
         .onChange(of: exchangeRates.snapshot) { _, snapshot in
@@ -227,7 +216,7 @@ private struct SheetEditorView: View {
         .onChange(of: coordinator.cityNames) { _, names in
             ApplicationCityTimeZones.shared.resolve(names)
         }
-        .onDisappear { autosave?.flush(); coordinator.closeSheet(); access.mainWindowContentDisappeared() }
+        .onDisappear { window.saveText(); coordinator.closeSheet(); access.mainWindowContentDisappeared() }
     }
 
     private var sidebar: some View {
@@ -235,7 +224,7 @@ private struct SheetEditorView: View {
             HStack(spacing: 0) {
                 Spacer()
                 SortOrderMenu(order: folderList.sortOrder, color: Color(nsColor: palette.secondaryText)) {
-                    folderList.choose($0, sheets: sheets)
+                    folderList.choose($0, sheets: window.sheets)
                 }
             }
             .padding(.trailing, 10)
@@ -262,23 +251,23 @@ private struct SheetEditorView: View {
 
     private func areaBelowFolders(minHeight: CGFloat) -> some View {
         LazyVStack(spacing: 4) {
-            ForEach(SheetActions.sheets(sheets, in: nil, of: folderList.folders)) { sheet in
+            ForEach(SheetActions.sheets(window.sheets, in: nil, of: folderList.folders)) { sheet in
                 sidebarRow(sheet)
             }
         }
         .frame(minHeight: max(minHeight, Self.minimumDropStripHeight), alignment: .top)
         .contentShape(Rectangle())
-        .dropDestination(for: SidebarItem.self) { items, _ in drop(items, into: nil) }
+        .dropDestination(for: SidebarItem.self) { items, _ in window.drop(items, into: nil) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityIdentifiers.areaBelowFolders)
     }
 
     @ViewBuilder
     private var folderRows: some View {
-        let folders = folderList.ordered(with: sheets)
+        let folders = folderList.ordered(with: window.sheets)
         ForEach(folders) { folder in
             let isOpen = !folderList.closedIDs.contains(folder.id)
-            let contents = isOpen ? SheetActions.sheets(sheets, in: folder.id, of: folders) : []
+            let contents = isOpen ? SheetActions.sheets(window.sheets, in: folder.id, of: folders) : []
             FolderRow(
                 folder: folder,
                 color: Color(nsColor: palette.secondaryText),
@@ -291,13 +280,13 @@ private struct SheetEditorView: View {
                 isDraggable: folderList.sortOrder == .manual,
                 toggle: { folderList.toggle(folder.id) },
                 rename: { folderList.rename(folder.id, to: $0) },
-                delete: { requestDeletion(folder) },
+                delete: { window.requestDeletion(folder) },
                 newFolder: { isNamingFolder = true },
-                newSheet: { createSheet(in: folder.id) }
+                newSheet: { window.createSheet(in: folder.id) }
             )
             .padding(.top, folder.id == folders.first?.id ? 8 : 0)
             .dropDestination(for: SidebarItem.self) { items, _ in
-                drop(items, into: folder.id)
+                window.drop(items, into: folder.id)
                 reorderFolders(items, onto: folder.id)
             }
             .padding(.bottom, contents.isEmpty ? 8 : 0)
@@ -316,8 +305,7 @@ private struct SheetEditorView: View {
 
     private func sidebarRow(_ sheet: StoredSheet) -> some View {
         Button {
-            renameSheet()
-            selectedID = sheet.id
+            window.open(sheet.id)
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -340,7 +328,7 @@ private struct SheetEditorView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(
-                selectedID == sheet.id ? Color(nsColor: palette.activeLine) : Color.clear,
+                window.selectedID == sheet.id ? Color(nsColor: palette.activeLine) : Color.clear,
                 in: RoundedRectangle(cornerRadius: 8)
             )
             .contentShape(RoundedRectangle(cornerRadius: 8))
@@ -349,12 +337,12 @@ private struct SheetEditorView: View {
         .accessibilityIdentifier(AccessibilityIdentifiers.sheetRow)
         .draggable(SidebarItem.sheet(sheet.id))
         .contextMenu {
-            Button("Duplicate") { duplicateSheet(sheet) }
-            SheetMoveMenu(folders: folderList.ordered(with: sheets), current: SheetActions.folderID(of: sheet, in: folderList.folders)) {
-                moveSheet(sheet.id, to: $0)
+            Button("Duplicate") { window.duplicate(sheet) }
+            SheetMoveMenu(folders: folderList.ordered(with: window.sheets), current: SheetActions.folderID(of: sheet, in: folderList.folders)) {
+                window.move(sheet.id, to: $0)
             }
             Divider()
-            Button("Delete", role: .destructive) { requestDeletion(sheet) }
+            Button("Delete", role: .destructive) { window.requestDeletion(sheet) }
         }
     }
 
@@ -380,106 +368,19 @@ private struct SheetEditorView: View {
         return line.map(String.init) ?? "No content"
     }
 
-    private func loadSheets() {
-        do {
-            let result = try store.list()
-            sheets = result.sheets
-            for skipped in result.skipped {
-                logger.error("Skipped \(skipped.url.path): \(skipped.reason)")
-            }
-            if sheets.isEmpty {
-                let sheet = try store.create(title: "Untitled")
-                sheets = [sheet]
-            }
-            selectedID = lastOpenedSheet.selection(in: sheets.map(\.id))
-        } catch {
-            logger.error("Could not list sheets: \(error.localizedDescription)")
-        }
-    }
-
-    private func createSheetBesideOpenSheet() {
-        let openSheet = sheets.first { $0.id == selectedID }
-        createSheet(in: openSheet.flatMap { SheetActions.folderID(of: $0, in: folderList.folders) })
-    }
-
     private func createSheetUnlessADialogIsOpen() {
-        guard sheetToDelete == nil, folderToDelete == nil, !isNamingFolder else { return }
-        createSheetBesideOpenSheet()
-    }
-
-    private func createSheet(in folderID: UUID?) {
-        saveOpenSheet()
-        do {
-            let sheet = try store.create(title: "Untitled", folderID: folderID)
-            sheets.insert(sheet, at: 0)
-            openFolder(of: sheet)
-            selectedID = sheet.id
-        } catch {
-            logger.error("Could not create sheet: \(error.localizedDescription)")
-        }
-    }
-
-    private func saveOpenSheet() {
-        renameSheet()
-        autosave?.flush()
+        guard window.sheetToDelete == nil, window.folderToDelete == nil, !isNamingFolder else { return }
+        window.createSheetBesideOpenSheet()
     }
 
     private func discardTypedTitle() {
-        if let sheet = sheets.first(where: { $0.id == selectedID }) {
-            sheetTitle = sheet.title
-        }
+        window.discardTypedTitle()
         titleFocused = false
-    }
-
-    private func renameSheet() {
-        guard let id = selectedID, let sheet = sheets.first(where: { $0.id == id }), sheetTitle != sheet.title else { return }
-        do {
-            sheets = try SheetActions(store: store).rename(id, title: sheetTitle, sheets: sheets)
-        } catch {
-            sheetTitle = sheet.title
-            logger.error("Could not rename sheet: \(error.localizedDescription)")
-        }
-    }
-
-    private func duplicateSheet(_ source: StoredSheet) {
-        renameSheet()
-        do {
-            let result = try SheetActions(store: store).duplicate(source.id, sheets: sheets, selectedID: selectedID)
-            sheets = result.sheets
-            openFolder(of: result.copy)
-            selectedID = result.copy.id
-        } catch {
-            logger.error("Could not duplicate sheet: \(error.localizedDescription)")
-        }
-    }
-
-    private func openFolder(of sheet: StoredSheet) {
-        if let folderID = SheetActions.folderID(of: sheet, in: folderList.folders) {
-            folderList.open(folderID)
-        }
-    }
-
-    private func moveSheet(_ id: UUID, to folderID: UUID?) {
-        autosave?.flush()
-        do {
-            sheets = try SheetActions(store: store).move(id, to: folderID, sheets: sheets)
-        } catch {
-            logger.error("Could not move sheet: \(error.localizedDescription)")
-        }
-    }
-
-    private func drop(_ items: [SidebarItem], into folderID: UUID?) {
-        for case let .sheet(id) in items {
-            guard let sheet = sheets.first(where: { $0.id == id }),
-                  SheetActions.folderID(of: sheet, in: folderList.folders) != folderID
-            else { continue }
-            moveSheet(id, to: folderID)
-        }
     }
 
     private func reorderFolders(_ items: [SidebarItem], onto targetID: UUID) {
         for case let .folder(id) in items {
-            folderList.move(id, onto: targetID, sheets: sheets)
+            folderList.move(id, onto: targetID, sheets: window.sheets)
         }
     }
 
@@ -494,69 +395,9 @@ private struct SheetEditorView: View {
         )
     }
 
-    private func requestDeletion(_ sheet: StoredSheet) {
-        if LaunchData.current.defaults.bool(forKey: "confirmedFirstSheetDeletion") {
-            deleteSheet(sheet)
-        } else {
-            sheetToDelete = sheet
-        }
-    }
-
-    private func deleteSheet(_ sheet: StoredSheet) {
-        guard let index = sheets.firstIndex(where: { $0.id == sheet.id }) else { return }
-        autosave?.flush()
-        do {
-            try store.delete(sheet.id)
-            LaunchData.current.defaults.set(true, forKey: "confirmedFirstSheetDeletion")
-            let next = SheetActions.sheetToOpen(afterDeleting: sheet.id, from: sheets, of: folderList.folders)
-            sheets.remove(at: index)
-            if sheets.isEmpty {
-                let replacement = try store.create(title: "Untitled")
-                sheets = [replacement]
-                selectedID = replacement.id
-            } else if selectedID == sheet.id {
-                selectedID = next
-            }
-            sheetToDelete = nil
-        } catch {
-            logger.error("Could not delete sheet: \(error.localizedDescription)")
-            sheetToDelete = nil
-        }
-    }
-
-    private func requestDeletion(_ folder: StoredFolder) {
-        if LaunchData.current.defaults.bool(forKey: "confirmedFirstFolderDeletion") {
-            deleteFolder(folder)
-        } else {
-            folderToDelete = folder
-        }
-    }
-
-    private func deleteFolder(_ folder: StoredFolder) {
-        folderToDelete = nil
-        autosave?.flush()
-        let deletion = folderList.delete(folder.id, with: SheetActions(store: store))
-        if deletion.isFolderDeleted {
-            LaunchData.current.defaults.set(true, forKey: "confirmedFirstFolderDeletion")
-        }
-        sheets.removeAll { deletion.deletedSheetIDs.contains($0.id) }
-        do {
-            if sheets.isEmpty {
-                sheets = try [store.create(title: "Untitled")]
-            }
-            if !sheets.contains(where: { $0.id == selectedID }) {
-                selectedID = sheets.max { $0.updated < $1.updated }?.id
-            }
-        } catch {
-            logger.error("Could not create sheet: \(error.localizedDescription)")
-        }
-    }
-
     private func showSelectedSheet() {
-        guard let sheet = sheets.first(where: { $0.id == selectedID }) else { return }
+        guard let sheet = window.showSelectedSheet() else { return }
         sheetText = sheet.text
-        sheetTitle = sheet.title
-        lastOpenedSheet.record(sheet.id)
         openSheet()
     }
 

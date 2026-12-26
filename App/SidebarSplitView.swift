@@ -6,7 +6,7 @@ enum SidebarHandle {
     static var pageOverlap: CGFloat { width / 2 }
 }
 
-private enum SidebarWidth {
+enum SidebarWidth {
     static let key = "sidebarWidth"
     static let initial: Double = 256
     private static let minimum: CGFloat = 200
@@ -20,9 +20,15 @@ private enum SidebarWidth {
 
 struct SidebarSplitView<Sidebar: View, Page: View>: View {
     let sidebar: Sidebar
-    @ViewBuilder let page: Page
-    @AppStorage(SidebarWidth.key, store: LaunchData.current.defaults) private var chosenWidth = SidebarWidth.initial
+    let page: Page
+    @AppStorage private var chosenWidth: Double
     @State private var widthAtDragStart: CGFloat?
+
+    init(sidebar: Sidebar, defaults: UserDefaults = LaunchData.current.defaults, @ViewBuilder page: () -> Page) {
+        self.sidebar = sidebar
+        self.page = page()
+        _chosenWidth = AppStorage(wrappedValue: SidebarWidth.initial, SidebarWidth.key, store: defaults)
+    }
 
     var body: some View {
         GeometryReader { window in

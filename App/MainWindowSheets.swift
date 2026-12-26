@@ -1,0 +1,209 @@
+import Core
+import Foundation
+import Observation
+import OSLog
+
+/// The sheets the main window lists, the open one, and what the actions of the window do to them.
+@MainActor
+@Observable
+final class MainWindowSheets {
+    static let sheetDeletionMessage = "This sheet will be removed permanently and cannot be recovered."
+    static let folderDeletionMessage = "This folder and its sheets will be removed permanently and cannot be recovered."
+    private static let confirmedSheetDeletionKey = "confirmedFirstSheetDeletion"
+    private static let confirmedFolderDeletionKey = "confirmedFirstFolderDeletion"
+
+    private(set) var sheets: [StoredSheet] = []
+    private(set) var selectedID: UUID?
+    var typedTitle = ""
+    var sheetToDelete: StoredSheet?
+    var folderToDelete: StoredFolder?
+    private let store: SheetStore
+    private let folderList: FolderList
+    private let defaults: UserDefaults
+    private let lastOpenedSheet: LastOpenedSheet
+    private let autosave: SheetAutosave
+    private let logger = Logger(subsystem: "Solvr", category: "SheetStore")
+
+    init(store: SheetStore, folderList: FolderList, defaults: UserDefaults, saveTimer: any SheetSaveTimer) {
+        self.store = store
+        self.folderList = folderList
+        self.defaults = defaults
+        lastOpenedSheet = LastOpenedSheet(defaults: defaults)
+        autosave = SheetAutosave(store: store, timer: saveTimer) { [logger] error in
+            logger.error("Could not save sheet: \(error.localizedDescription)")
+        }
+    }
+
+    func load() {
+        do {
+            let result = try store.list()
+            sheets = result.sheets
+            for skipped in result.skipped {
+                logger.error("Skipped \(skipped.url.path): \(skipped.reason)")
+            }
+            if sheets.isEmpty {
+                let sheet = try store.create(title: "Untitled")
+                sheets = [sheet]
+            }
+            selectedID = lastOpenedSheet.selection(in: sheets.map(\.id))
+        } catch {
+            logger.error("Could not list sheets: \(error.localizedDescription)")
+        }
+    }
+
+    /// Shows the title of the selected sheet and records it as the last opened sheet.
+    func showSelectedSheet() -> StoredSheet? {
+        guard let sheet = sheets.first(where: { $0.id == selectedID }) else { return nil }
+        typedTitle = sheet.title
+        lastOpenedSheet.record(sheet.id)
+        return sheet
+    }
+
+    func open(_ id: UUID) {
+        renameOpenSheet()
+        selectedID = id
+    }
+
+    func edit(_ text: String) {
+        guard let id = selectedID, let index = sheets.firstIndex(where: { $0.id == id }) else { return }
+        let old = sheets.remove(at: index)
+        sheets.insert(old.changing(updated: Date(), text: text), at: 0)
+        autosave.edit(id, text: text)
+    }
+
+    func saveOpenSheet() {
+        renameOpenSheet()
+        saveText()
+    }
+
+    func saveText() {
+        autosave.flush()
+    }
+
+    func createSheetBesideOpenSheet() {
+        let openSheet = sheets.first { $0.id == selectedID }
+        createSheet(in: openSheet.flatMap { SheetActions.folderID(of: $0, in: folderList.folders) })
+    }
+
+    func createSheet(in folderID: UUID?) {
+        saveOpenSheet()
+        do {
+            let sheet = try store.create(title: "Untitled", folderID: folderID)
+            sheets.insert(sheet, at: 0)
+            openFolder(of: sheet)
+            selectedID = sheet.id
+        } catch {
+            logger.error("Could not create sheet: \(error.localizedDescription)")
+        }
+    }
+
+    func discardTypedTitle() {
+        if let sheet = sheets.first(where: { $0.id == selectedID }) {
+            typedTitle = sheet.title
+        }
+    }
+
+    func renameOpenSheet() {
+        guard let id = selectedID, let sheet = sheets.first(where: { $0.id == id }), typedTitle != sheet.title else { return }
+        do {
+            sheets = try SheetActions(store: store).rename(id, title: typedTitle, sheets: sheets)
+        } catch {
+            typedTitle = sheet.title
+            logger.error("Could not rename sheet: \(error.localizedDescription)")
+        }
+    }
+
+    func duplicate(_ source: StoredSheet) {
+        renameOpenSheet()
+        do {
+            let result = try SheetActions(store: store).duplicate(source.id, sheets: sheets, selectedID: selectedID)
+            sheets = result.sheets
+            openFolder(of: result.copy)
+            selectedID = result.copy.id
+        } catch {
+            logger.error("Could not duplicate sheet: \(error.localizedDescription)")
+        }
+    }
+
+    private func openFolder(of sheet: StoredSheet) {
+        if let folderID = SheetActions.folderID(of: sheet, in: folderList.folders) {
+            folderList.open(folderID)
+        }
+    }
+
+    func move(_ id: UUID, to folderID: UUID?) {
+        autosave.flush()
+        do {
+            sheets = try SheetActions(store: store).move(id, to: folderID, sheets: sheets)
+        } catch {
+            logger.error("Could not move sheet: \(error.localizedDescription)")
+        }
+    }
+
+    func drop(_ items: [SidebarItem], into folderID: UUID?) {
+        for case let .sheet(id) in items {
+            guard let sheet = sheets.first(where: { $0.id == id }),
+                  SheetActions.folderID(of: sheet, in: folderList.folders) != folderID
+            else { continue }
+            move(id, to: folderID)
+        }
+    }
+
+    func requestDeletion(_ sheet: StoredSheet) {
+        if defaults.bool(forKey: Self.confirmedSheetDeletionKey) {
+            delete(sheet)
+        } else {
+            sheetToDelete = sheet
+        }
+    }
+
+    func delete(_ sheet: StoredSheet) {
+        guard let index = sheets.firstIndex(where: { $0.id == sheet.id }) else { return }
+        autosave.flush()
+        do {
+            try store.delete(sheet.id)
+            defaults.set(true, forKey: Self.confirmedSheetDeletionKey)
+            let next = SheetActions.sheetToOpen(afterDeleting: sheet.id, from: sheets, of: folderList.folders)
+            sheets.remove(at: index)
+            if sheets.isEmpty {
+                let replacement = try store.create(title: "Untitled")
+                sheets = [replacement]
+                selectedID = replacement.id
+            } else if selectedID == sheet.id {
+                selectedID = next
+            }
+            sheetToDelete = nil
+        } catch {
+            logger.error("Could not delete sheet: \(error.localizedDescription)")
+            sheetToDelete = nil
+        }
+    }
+
+    func requestDeletion(_ folder: StoredFolder) {
+        if defaults.bool(forKey: Self.confirmedFolderDeletionKey) {
+            delete(folder)
+        } else {
+            folderToDelete = folder
+        }
+    }
+
+    func delete(_ folder: StoredFolder) {
+        folderToDelete = nil
+        autosave.flush()
+        let deletion = folderList.delete(folder.id, with: SheetActions(store: store))
+        if deletion.isFolderDeleted {
+            defaults.set(true, forKey: Self.confirmedFolderDeletionKey)
+        }
+        sheets.removeAll { deletion.deletedSheetIDs.contains($0.id) }
+        do {
+            if sheets.isEmpty {
+                sheets = try [store.create(title: "Untitled")]
+            }
+            if !sheets.contains(where: { $0.id == selectedID }) {
+                selectedID = sheets.max { $0.updated < $1.updated }?.id
+            }
+        } catch {
+            logger.error("Could not create sheet: \(error.localizedDescription)")
+        }
+    }
+}

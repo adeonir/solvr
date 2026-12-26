@@ -38,7 +38,7 @@ struct PrecisionSettingsView: View {
                     .settingsField(pointer: .default)
             }
             .frame(height: AppearanceSettingsView.rowHeight)
-            Text("Another app or macOS may already hold the combination. Solvr does not check.")
+            Text(AccessCoordinator.hotkeyNote)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier(AccessibilityIdentifiers.globalHotkeyNote)
@@ -66,8 +66,8 @@ struct PrecisionSettingsView: View {
             ))
             .accessibilityIdentifier(AccessibilityIdentifiers.launchAtLoginToggle)
             .disabled(!access.isLaunchAtLoginAvailable)
-            if !access.isLaunchAtLoginAvailable {
-                Text("Solvr must run from /Applications to open at login.")
+            if let explanation = access.launchAtLoginExplanation {
+                Text(explanation)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier(AccessibilityIdentifiers.launchAtLoginExplanation)
