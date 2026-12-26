@@ -51,7 +51,6 @@ final class MainWindowSheets {
         }
     }
 
-    /// Shows the title of the selected sheet and records it as the last opened sheet.
     func showSelectedSheet() -> StoredSheet? {
         guard let sheet = sheets.first(where: { $0.id == selectedID }) else { return nil }
         typedTitle = sheet.title
