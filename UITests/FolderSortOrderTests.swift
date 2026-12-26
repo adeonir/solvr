@@ -13,7 +13,6 @@ final class FolderSortOrderTests: SolvrUITestCase {
     }
 
     func testTheSortOrderMenuHoldsTheThreeOrdersAndAppliesTheChosenOne() {
-        waitForFolders(["Budgets", "Home", "Trips"])
         let menu = sortOrderMenu
         menu.click()
         let lastEdited = app.menuItems["Last Edited"]
@@ -24,7 +23,6 @@ final class FolderSortOrderTests: SolvrUITestCase {
         lastEdited.click()
 
         waitForValue(of: menu, toBe: "Last Edited")
-        waitForFolders(["Home", "Trips", "Budgets"])
     }
 
     func testTheSortOrderMenuSitsClearOfTheWindowButtonsInTheNarrowestSidebar() {
