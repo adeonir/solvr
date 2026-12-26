@@ -23,6 +23,13 @@ Facts about the `UITests` target that the app and the other test targets do not 
 
 - `scripts/test-results.sh <bundle.xcresult>` prints the counts and the failing cases with their messages, and exits nonzero when a test failed. The bundle path is in the last lines of the `xcodebuild` output, or under `~/Library/Developer/Xcode/DerivedData/Solvr-<hash>/Logs/Test/`.
 
+## Initial state
+
+- Each suite prepares the initial state its tests need in one place, in `setUp`, and a test performs only the steps it checks.
+- State that only the interface can create is set up once for the whole suite.
+- A test that needs a different initial state goes in a suite of its own.
+- A UI test does not repeat a check that `AppTests` or `CoreTests` cover.
+
 ## Isolation
 
 - Each test launches the app with `SOLVR_DATA_FOLDER` set to a temporary folder and `-ApplePersistenceIgnoreState YES`; `App/LaunchData.swift` turns that folder into the data folder and the defaults suite. Never point a run at the user's own sheets or preferences.
