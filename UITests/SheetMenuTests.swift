@@ -27,4 +27,20 @@ final class SheetMenuTests: SolvrUITestCase {
 
         XCTAssertTrue(waitUntil { isSheet("Rent", between: folderRow("Trips", in: app), and: sheetRow("Lisbon", in: app)) })
     }
+
+    func testCancelKeepsTheSheet() {
+        chooseFromOpenMenu("Delete")
+
+        answerDeletion(of: "Rent", with: "Cancel")
+
+        XCTAssertTrue(sheetRow("Rent", in: app).exists)
+    }
+
+    func testDeleteRemovesTheSheet() {
+        chooseFromOpenMenu("Delete")
+
+        answerDeletion(of: "Rent", with: "Delete")
+
+        waitForDisappearance(of: sheetRow("Rent", in: app))
+    }
 }
