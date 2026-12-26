@@ -236,7 +236,7 @@ Depth above the window belongs to the system: menus and alerts use the platform 
 
 The corner hierarchy has two steps. The active line uses `sm`, and the list rows use `md`. The panes have square corners inside the rounded window that macOS draws. The page has no visible title bar.
 
-The main window has no strokes. The brand mark is an S made of three separate bands, with curved outer corners and cut ends.
+The brand mark is an S made of three separate bands, with curved outer corners and cut ends.
 
 ## Components
 
