@@ -26,14 +26,6 @@ extension SolvrUITestCase {
         item.click()
     }
 
-    func typeInSheet(_ text: String, of app: XCUIApplication) {
-        let editor = sheetEditor(of: app)
-        XCTAssertTrue(editor.waitForExistence(timeout: 10))
-        editor.click()
-        app.typeText(text)
-        XCTAssertEqual(editor.value as? String, text)
-    }
-
     func sheetText(of app: XCUIApplication) -> String? {
         sheetEditor(of: app).value as? String
     }

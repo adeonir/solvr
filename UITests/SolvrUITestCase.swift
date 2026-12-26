@@ -152,12 +152,6 @@ class SolvrUITestCase: XCTestCase {
     func closeFrontWindow(of app: XCUIApplication) {
         app.typeKey("w", modifierFlags: .command)
     }
-
-    func quit(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        app.activate()
-        app.typeKey("q", modifierFlags: .command)
-        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), file: file, line: line)
-    }
 }
 
 @MainActor

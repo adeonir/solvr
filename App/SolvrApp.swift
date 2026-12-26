@@ -193,8 +193,6 @@ private struct SheetEditorView: View {
             showSelectedSheet()
             access.mainWindowContentAppeared(createSheet: createSheetUnlessADialogIsOpen)
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in window.saveOpenSheet() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in window.saveOpenSheet() }
         .onChange(of: window.selectedID) { showSelectedSheet() }
         .onChange(of: titleFocused) { _, focused in
             if !focused {

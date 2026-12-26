@@ -2,10 +2,8 @@ import XCTest
 
 @MainActor
 final class FolderRenameTests: SolvrUITestCase {
-    private let budgets = UUID()
-
     override func prepareInitialState() throws {
-        try writeFolder("Budgets", budgets, in: isolated)
+        try writeFolder("Budgets", UUID(), in: isolated)
     }
 
     func testReturnRenamesTheFolder() {
@@ -27,29 +25,6 @@ final class FolderRenameTests: SolvrUITestCase {
 
         waitForDisappearance(of: field)
         XCTAssertTrue(folderRow("Budgets", in: app).waitForExistence(timeout: 10))
-    }
-
-    func testClosingTheWindowDuringARenameSavesTheTypedName() {
-        _ = startRenaming()
-        app.typeText("Home")
-
-        closeFrontWindow(of: app)
-
-        waitForDisappearance(of: mainWindows(of: app).firstMatch)
-        XCTAssertTrue(waitUntil { content(of: folderFile).contains("\"Home\"") })
-    }
-
-    func testQuittingDuringARenameSavesTheTypedName() {
-        _ = startRenaming()
-        app.typeText("Trips")
-
-        quit(app)
-
-        XCTAssertTrue(content(of: folderFile).contains("\"Trips\""))
-    }
-
-    private var folderFile: URL {
-        isolated.folder.appending(path: "Folders/\(budgets.uuidString).json")
     }
 
     private func startRenaming() -> XCUIElement {

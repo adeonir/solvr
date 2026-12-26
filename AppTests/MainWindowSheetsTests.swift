@@ -1,3 +1,4 @@
+import AppKit
 import Core
 import Foundation
 @testable import Solvr
@@ -28,9 +29,15 @@ final class TestData {
         defaults.removePersistentDomain(forName: root.lastPathComponent)
     }
 
-    func launch() -> (window: MainWindowSheets, folderList: Solvr.FolderList) {
+    func launch(notifications: NotificationCenter = NotificationCenter()) -> (window: MainWindowSheets, folderList: Solvr.FolderList) {
         let folderList = Solvr.FolderList(store: folders, defaults: defaults)
-        let window = MainWindowSheets(store: sheets, folderList: folderList, defaults: defaults, saveTimer: TestSaveTimer())
+        let window = MainWindowSheets(
+            store: sheets,
+            folderList: folderList,
+            defaults: defaults,
+            saveTimer: TestSaveTimer(),
+            notifications: notifications
+        )
         window.load()
         _ = window.showSelectedSheet()
         return (window, folderList)
@@ -155,6 +162,22 @@ struct MainWindowSheetsTests {
         let (nextLaunch, _) = data.launch()
         #expect(nextLaunch.typedTitle == "June")
         #expect(nextLaunch.sheets.map(\.text) == ["2 + 3"])
+    }
+
+    @Test(arguments: [NSWindow.willCloseNotification, NSApplication.willTerminateNotification])
+    func closingTheWindowOrQuittingSavesTheTypedTitleAndText(notification: Notification.Name) throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let rent = try data.sheet("Rent")
+        let notifications = NotificationCenter()
+        let (window, _) = data.launch(notifications: notifications)
+        window.typedTitle = "June"
+        window.edit("2 + 3")
+
+        notifications.post(name: notification, object: nil)
+
+        #expect(try data.saved(rent.id).title == "June")
+        #expect(try data.saved(rent.id).text == "2 + 3")
     }
 
     @Test func theLastOpenedSheetOpensAgainAfterTheNextLaunchAlsoInsideAClosedFolder() throws {

@@ -1,3 +1,4 @@
+import AppKit
 import Core
 import Foundation
 import Observation
@@ -24,13 +25,22 @@ final class MainWindowSheets {
     private let autosave: SheetAutosave
     private let logger = Logger(subsystem: "Solvr", category: "SheetStore")
 
-    init(store: SheetStore, folderList: FolderList, defaults: UserDefaults, saveTimer: any SheetSaveTimer) {
+    init(
+        store: SheetStore,
+        folderList: FolderList,
+        defaults: UserDefaults,
+        saveTimer: any SheetSaveTimer,
+        notifications: NotificationCenter = .default
+    ) {
         self.store = store
         self.folderList = folderList
         self.defaults = defaults
         lastOpenedSheet = LastOpenedSheet(defaults: defaults)
         autosave = SheetAutosave(store: store, timer: saveTimer) { [logger] error in
             logger.error("Could not save sheet: \(error.localizedDescription)")
+        }
+        for name in [NSWindow.willCloseNotification, NSApplication.willTerminateNotification] {
+            notifications.addObserver(self, selector: #selector(saveOpenSheet), name: name, object: nil)
         }
     }
 
@@ -70,7 +80,7 @@ final class MainWindowSheets {
         autosave.edit(id, text: text)
     }
 
-    func saveOpenSheet() {
+    @objc func saveOpenSheet() {
         renameOpenSheet()
         saveText()
     }
