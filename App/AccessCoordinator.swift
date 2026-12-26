@@ -56,8 +56,6 @@ enum LaunchAtLoginFailure: Equatable {
 @MainActor
 @Observable
 final class AccessCoordinator {
-    static let hotkeyNote = "Another app or macOS may already hold the combination. Solvr does not check."
-
     private(set) var isRecordingHotkey = false
     private(set) var isHotkeyInactive = false
     private(set) var hotkeyRejection: HotkeyRejection?

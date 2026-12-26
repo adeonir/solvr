@@ -365,9 +365,16 @@ struct AccessCoordinatorTests {
         #expect(!coordinator.isLaunchAtLoginOn)
     }
 
-    @Test func theHotkeyNoteSaysThatSolvrDoesNotCheckOtherApps() {
-        #expect(AccessCoordinator.hotkeyNote
-            == "Another app or macOS may already hold the combination. Solvr does not check.")
+    @Test func settingsShowsTheHotkeyNoteBeforeAndDuringARecording() {
+        let note = "Another app or macOS may already hold the combination. Solvr does not check."
+        let coordinator = makeCoordinator()
+        #expect(HostedView(HotkeySettingsRow(access: coordinator)).texts.contains(note))
+
+        coordinator.startRecordingHotkey()
+
+        let recording = HostedView(HotkeySettingsRow(access: coordinator))
+        #expect(recording.first(ShortcutRecorderButton.self)?.title == "Type Shortcut")
+        #expect(recording.texts.contains(note))
     }
 
     @Test func showInMenuBarStaysOnAfterARelaunch() {
