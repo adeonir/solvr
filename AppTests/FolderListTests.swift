@@ -60,6 +60,7 @@ struct FolderListTests {
         folderList.create(name: "   ")
 
         #expect(names(folderList) == ["Budgets", "Budgets"])
+        #expect(folderList.closedIDs.isEmpty)
         #expect(names(data.launch().folderList) == ["Budgets", "Budgets"])
     }
 

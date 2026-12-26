@@ -24,4 +24,19 @@ final class HostedView {
         }
         return window.contentView.flatMap(search)
     }
+
+    /// The texts that VoiceOver finds in the view. SwiftUI builds its accessibility elements only while an
+    /// assistive app is in use, and they answer to the accessibility properties without adopting the protocol.
+    var texts: [String] {
+        let setAttribute = Selector(("accessibilitySetValue:forAttribute:"))
+        NSApp.perform(setAttribute, with: true as NSNumber, with: "AXEnhancedUserInterface")
+        defer { NSApp.perform(setAttribute, with: false as NSNumber, with: "AXEnhancedUserInterface") }
+        window.contentView?.layoutSubtreeIfNeeded()
+        func collect(_ element: NSObject) -> [String] {
+            let own = ["accessibilityValue", "accessibilityLabel"].compactMap { element.value(forKey: $0) as? String }
+            let children = element.value(forKey: "accessibilityChildren") as? [NSObject] ?? []
+            return own + children.flatMap(collect)
+        }
+        return window.contentView.map(collect) ?? []
+    }
 }
