@@ -96,6 +96,9 @@ struct FolderListTests {
         folderList.move(trips.id, onto: budgets.id, sheets: window.sheets)
 
         #expect(names(folderList) == ["Trips", "Budgets", "Home"])
+        let manualLaunch = data.launch().folderList
+        #expect(manualLaunch.sortOrder == .manual)
+        #expect(names(manualLaunch) == ["Trips", "Budgets", "Home"])
         #expect(try data.sheets.list().sheets == [lisbon])
         folderList.choose(.alphabetical, sheets: window.sheets)
         #expect(names(folderList) == ["Budgets", "Home", "Trips"])

@@ -338,9 +338,7 @@ private struct SheetEditorView: View {
         .draggable(SidebarItem.sheet(sheet.id))
         .contextMenu {
             Button("Duplicate") { window.duplicate(sheet) }
-            SheetMoveMenu(folders: folderList.ordered(with: window.sheets), current: SheetActions.folderID(of: sheet, in: folderList.folders)) {
-                window.move(sheet.id, to: $0)
-            }
+            SheetMoveMenu(sheet: sheet, window: window, folderList: folderList)
             Divider()
             Button("Delete", role: .destructive) { window.requestDeletion(sheet) }
         }
