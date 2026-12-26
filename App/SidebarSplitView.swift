@@ -3,8 +3,6 @@ import SwiftUI
 enum SidebarHandle {
     static let width: CGFloat = 8
     static var pageOverlap: CGFloat { width / 2 }
-    /// A drag in the title bar strip moves the window, so the handle starts below it.
-    static let titleBarHeight: CGFloat = 52
 }
 
 private enum SidebarWidth {
@@ -59,6 +57,7 @@ struct SidebarSplitView<Sidebar: View, Page: View>: View {
             )
             .accessibilityElement()
             .accessibilityIdentifier(AccessibilityIdentifiers.sidebarResizeHandle)
-            .padding(.top, SidebarHandle.titleBarHeight)
+            // A drag in the title bar strip moves the window, so the handle starts below it.
+            .padding(.top, MainWindowLayout.titleBarHeight)
     }
 }

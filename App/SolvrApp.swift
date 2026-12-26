@@ -134,7 +134,7 @@ private struct SheetEditorView: View {
                 }
                 .padding(.leading, 8)
                 .padding(.trailing, 10)
-                .frame(height: 52)
+                .frame(height: MainWindowLayout.titleBarHeight)
                 TextField("Title", text: $sheetTitle)
                     .textFieldStyle(.plain)
                     .font(.system(size: 22, weight: .bold))
@@ -238,7 +238,7 @@ private struct SheetEditorView: View {
                 }
             }
             .padding(.trailing, 10)
-            .frame(height: 52)
+            .frame(height: MainWindowLayout.titleBarHeight)
             GeometryReader { viewport in
                 ScrollView {
                     VStack(spacing: 0) {
@@ -611,7 +611,6 @@ private final class ChromeView: NSView {
         didSet { window?.backgroundColor = background }
     }
 
-    private static let titleBarHeight: CGFloat = 52
     private static let buttonInset: CGFloat = 19
     private static let buttonSpacing: CGFloat = 23
 
@@ -647,7 +646,7 @@ private final class ChromeView: NSView {
               let bar = window.standardWindowButton(.closeButton)?.superview,
               let container = bar.superview
         else { return }
-        let height = Self.titleBarHeight
+        let height = MainWindowLayout.titleBarHeight
         let containerFrame = NSRect(x: 0, y: window.frame.height - height, width: container.frame.width, height: height)
         if container.frame != containerFrame {
             container.frame = containerFrame
