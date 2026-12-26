@@ -6,7 +6,7 @@ final class SidebarWidthTests: SolvrUITestCase {
         defer { isolated.remove() }
         let app = isolated.app
         isolated.launch()
-        resizeMainWindow(of: app, toAbout: 1000)
+        resizeMainWindow(of: app, toAbout: 800)
         assertSidebarWidth(256, of: app)
 
         dragSidebarEdge(of: app, by: 60)
@@ -15,7 +15,7 @@ final class SidebarWidthTests: SolvrUITestCase {
 
         quit(app)
         isolated.launch()
-        resizeMainWindow(of: app, toAbout: 1000)
+        resizeMainWindow(of: app, toAbout: 800)
         assertSidebarWidth(316, of: app)
     }
 
@@ -24,7 +24,7 @@ final class SidebarWidthTests: SolvrUITestCase {
         defer { isolated.remove() }
         let app = isolated.app
         isolated.launch()
-        resizeMainWindow(of: app, toAbout: 1000)
+        resizeMainWindow(of: app, toAbout: 800)
         let window = app.windows[AccessibilityIdentifiers.mainWindow]
         let top = window.coordinate(withNormalizedOffset: .zero)
         let start = window.frame
@@ -46,7 +46,7 @@ final class SidebarWidthTests: SolvrUITestCase {
         defer { isolated.remove() }
         let app = isolated.app
         isolated.launch()
-        resizeMainWindow(of: app, toAbout: 1000)
+        resizeMainWindow(of: app, toAbout: 800)
 
         dragSidebarEdge(of: app, by: -500)
         assertSidebarWidth(200, of: app)
@@ -57,7 +57,7 @@ final class SidebarWidthTests: SolvrUITestCase {
         let narrowed = resizeMainWindow(of: app, toAbout: 600)
         assertSidebarWidth(narrowed - 300, of: app)
 
-        resizeMainWindow(of: app, toAbout: 1000)
+        resizeMainWindow(of: app, toAbout: 800)
         assertSidebarWidth(400, of: app)
 
         dragMainWindowCorner(of: app, by: CGVector(dx: -900, dy: -900))
