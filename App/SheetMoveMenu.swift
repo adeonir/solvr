@@ -15,20 +15,24 @@ struct SheetMoveMenu: View {
     let window: MainWindowSheets
     let folderList: FolderList
 
-    var folders: [Destination] {
+    var destinations: [Destination] {
         folderList.ordered(with: window.sheets).map { Destination(title: $0.name, folderID: $0.id) }
+            + [Destination(title: "No Folder", folderID: nil)]
     }
 
     /// A disabled submenu stays enabled in a context menu, so a plain item stands in for it.
     var body: some View {
-        if folders.isEmpty {
+        if folderList.folders.isEmpty {
             Button("Move to") {}
                 .disabled(true)
         } else {
             Menu("Move to") {
-                ForEach(folders) { item($0) }
-                Divider()
-                item(Destination(title: "No Folder", folderID: nil))
+                ForEach(destinations) { destination in
+                    if destination.folderID == nil {
+                        Divider()
+                    }
+                    item(destination)
+                }
             }
         }
     }
