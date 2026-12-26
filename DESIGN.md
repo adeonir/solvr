@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Solvr
-description: Two flat tones, a monospaced page of text, and a blue result at the right margin of each line.
+description: Two flat tones, a monospaced page of text, and a blue result for each line.
 
 colors:
   primary: "#0091FF"
@@ -89,7 +89,6 @@ components:
     textColor: "{colors.text}"
     typography: "{typography.body}"
     rounded: "{rounded.sm}"
-    height: 26px
   line-number:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text-faint}"
@@ -147,13 +146,11 @@ components:
 
 ## Overview
 
-**"The Answer in the Margin."** The interface is a page of text with a margin for answers. Text starts at the left, and each result sits at the right edge of the line that produced it. The result takes a color of its own, but it keeps the size and the weight of the text.
+The interface is a page of text with a result for each line. The result takes a color of its own, but it keeps the size and the weight of the text.
 
 The register is product: the design serves a task that repeats many times a day. The look is discreet and precise, with standard macOS controls and no decoration. The text page has generous line spacing, and the list beside it is compact.
 
-The signature is the column of blue results at the right margin. The trade-off is personality: the interface uses platform colors and platform typefaces, and the brand color appears only in the app icon.
-
-**The Margin Rule.** A result shares the baseline of its line and aligns to the right margin.
+The signature is the blue results. The trade-off is personality: the interface uses platform colors and platform typefaces, and the brand color appears only in the app icon.
 
 ## Colors
 
@@ -227,19 +224,6 @@ The pairing has two jobs. SF Pro, the sans serif of the system, sets the interfa
 
 The page values are defaults. The user can choose any installed monospaced family, a size from 9 to 32 px, and a line height from 1.0 to 3.0. If the chosen family has no bold face, a stroke of 3% of the font size thickens the headings. If the named family is not available to the app, the monospaced system font replaces it.
 
-## Layout
-
-Spacing uses a base of 4 px, with steps of 4, 8, 12, 16, and 24 px. The window has two panes: a list, and a page that takes the remaining width.
-
-- **Top band:** both panes reserve space at the top for the window controls, and the page has no visible title bar.
-- **Page margins:** 24 px on the left and on the right. The title aligns to the same left margin and has 16 px below it.
-- **Number column:** three digits wide, aligned right, with 16 px between the numbers and the text.
-- **Result column:** as wide as the widest result, with 16 px between the text and the results. The text wraps before this column.
-- **List:** 8 px on each side of the rows and 4 px between them.
-- **Page end:** 24 px of space below the last line.
-
-The page has no maximum measure: a wider window moves the results farther from the text.
-
 ## Elevation & Depth
 
 The interface is flat. The two panes differ only by tone, with no divider and no shadow between them. The active line and the selected row add a translucent fill over their pane.
@@ -250,7 +234,7 @@ Depth above the window belongs to the system: menus and alerts use the platform 
 
 ## Shapes
 
-The corner hierarchy has two steps. The active line uses `sm`, and the list rows use `md`. The panes have square corners inside the rounded window that macOS draws.
+The corner hierarchy has two steps. The active line uses `sm`, and the list rows use `md`. The panes have square corners inside the rounded window that macOS draws. The page has no visible title bar.
 
 The main window has no strokes. The brand mark is an S made of three separate bands, with curved outer corners and cut ends.
 
@@ -258,22 +242,22 @@ The main window has no strokes. The brand mark is an S made of three separate ba
 
 - **`page`:** a flat surface with no border.
 - **`page-title`:** an editable field with no fill, no border, and no focus ring. It takes the system label color, which matches `text` in the default theme. It does not follow another theme.
-- **`active-line`:** a fill behind the line that holds the insertion point, inset 8 px from each edge of the page. The height is the page size multiplied by the line height. The fill disappears while text is selected.
-- **`line-number`:** centered on the height of the line. The number of the active line changes to `text-subtle`.
-- **`result`:** aligned right at the 24 px margin. It has no fill, no hover state, and no label.
+- **`active-line`:** a fill behind the line that holds the insertion point. The fill disappears while text is selected.
+- **`line-number`:** the number of the active line changes to `text-subtle`.
+- **`result`:** no fill, no hover state, and no label.
 - **`result-error`:** takes the place and the type of the result, and only the color changes.
-- **`caret`:** 2 by 16 px, centered on the line. It keeps this size when the page size changes.
-- **`list-pane`:** scrolls below the top band. The scroll knob has an opacity of 0.35 in a scroller 12 px wide, with no visible track. The page uses the same scroller.
-- **`list-row`:** padding of 12 px on the sides and 8 px above and below, with 4 px between its two lines. Each line truncates instead of wrapping. The row has no hover fill.
+- **`caret`:** 2 by 16 px. It keeps this size when the page size changes.
+- **`list-pane`:** the scroll knob has an opacity of 0.35, with no visible track. The page uses the same scroller.
+- **`list-row`:** each line truncates instead of wrapping. The row has no hover fill.
 - **`list-row-selected`:** adds the `highlight` fill. On this fill, `text-muted` has a contrast of 4.90 in dark and 2.92 in light, and `text-subtle` has 4.31 in dark and 2.92 in light.
-- **`list-row-preview`:** one line below the row title. In light, the preview and the stamp have a contrast of 3.26 on the list pane.
-- **`list-row-stamp`:** aligned right, on the baseline of the row title. It shows `HH:mm` for the current day and `dd/MM/yy` for an earlier day.
-- **`summary-bar`:** centered text across the page, with 16 px of side padding. On hover, the text changes to `text` and to the 600 weight.
+- **`list-row-preview`:** in light, the preview and the stamp have a contrast of 3.26 on the list pane.
+- **`list-row-stamp`:** shows `HH:mm` for the current day and `dd/MM/yy` for an earlier day.
+- **`summary-bar`:** on hover, the text changes to `text` and to the 600 weight.
 - **`icon-button`:** a system symbol at 15 px, with no fill and no hover state. Icons come from SF Symbols.
 
 The settings window uses grouped rows. The default theme keeps the native fills, fields, and accent color. Another theme colors the window with `surface-list`, the rows with `surface`, and the controls with `primary`. Its fields have a corner of 6 px and a border of 1 px. Help and error text use the system caption size (10 px). Error text uses the system red in every theme.
 
 ## Do's and Don'ts
 
-- **Do** set the result in the same family, size, and weight as its line, and let color and position separate it.
+- **Do** set the result in the same family, size, and weight as its line, and let color separate it.
 - **Don't** use `coral` as an interface accent. It belongs to the brand mark, and near `error` it reads as a second red.
