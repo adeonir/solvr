@@ -35,6 +35,21 @@ struct FolderListTests {
         #expect(names(data.launch().folderList) == ["Home"])
     }
 
+    @Test func aRenamedFolderKeepsItsSheets() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let budgets = try data.folders.create(name: "Budgets")
+        let rent = try data.sheet("Rent", in: budgets)
+        let (window, folderList) = data.launch()
+
+        folderList.rename(budgets.id, to: "Home")
+
+        for (window, folderList) in [(window, folderList), data.launch()] {
+            let home = try #require(folderList.folders.first { $0.name == "Home" })
+            #expect(SheetActions.sheets(window.sheets, in: home.id, of: folderList.folders) == [rent])
+        }
+    }
+
     @Test func createdFoldersAreThereAfterTheNextLaunch() throws {
         let data = try TestData()
         defer { data.remove() }
