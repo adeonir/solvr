@@ -57,6 +57,15 @@ struct MainWindowSheetsTests {
         window.sheets.first { $0.id == window.selectedID }?.title
     }
 
+    private func total(of sheet: StoredSheet) -> String? {
+        let coordinator = SheetRefreshCoordinator(applicationEvents: TestApplicationEventSource())
+        coordinator.openSheet(
+            sheet.text,
+            in: EvaluationContext(localeIdentifier: "en_US", timeZone: .current, now: Date(), displayPrecision: 2)
+        )
+        return coordinator.total
+    }
+
     @Test func aNewSheetGoesToTheFolderOfTheOpenSheetAndOpensThatFolder() throws {
         let data = try TestData()
         defer { data.remove() }
@@ -171,12 +180,15 @@ struct MainWindowSheetsTests {
         let (window, _) = data.launch()
         window.edit("2 + 3")
         window.saveOpenSheet()
+        #expect(try total(of: #require(window.showSelectedSheet())) == "5")
         try data.sheets.write(rent.id, text: "4 + 5")
         try data.sheets.rename(rent.id, title: "Home")
 
         window.load()
 
-        #expect(window.showSelectedSheet()?.text == "4 + 5")
+        let reloaded = try #require(window.showSelectedSheet())
+        #expect(reloaded.text == "4 + 5")
+        #expect(total(of: reloaded) == "9")
         #expect(window.typedTitle == "Home")
     }
 
