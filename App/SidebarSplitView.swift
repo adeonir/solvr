@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 enum SidebarHandle {
@@ -41,23 +42,79 @@ struct SidebarSplitView<Sidebar: View, Page: View>: View {
     }
 
     private func handle(sidebarWidth: CGFloat, windowWidth: CGFloat) -> some View {
-        Color.clear
-            .frame(width: SidebarHandle.width)
-            .contentShape(Rectangle())
-            .pointerStyle(.columnResize)
-            .gesture(
-                // The handle moves with the edge, so the drag is measured outside of it.
-                DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                    .onChanged { drag in
-                        let start = widthAtDragStart ?? sidebarWidth
-                        widthAtDragStart = start
-                        chosenWidth = SidebarWidth.shown(start + drag.translation.width, inWindowOfWidth: windowWidth)
-                    }
-                    .onEnded { _ in widthAtDragStart = nil }
-            )
-            .accessibilityElement()
-            .accessibilityIdentifier(AccessibilityIdentifiers.sidebarResizeHandle)
-            // A drag in the title bar strip moves the window, so the handle starts below it.
-            .padding(.top, MainWindowLayout.titleBarHeight)
+        SidebarHandleArea(
+            dragStarted: { widthAtDragStart = sidebarWidth },
+            dragged: { distance in
+                guard let widthAtDragStart else { return }
+                chosenWidth = SidebarWidth.shown(widthAtDragStart + distance, inWindowOfWidth: windowWidth)
+            }
+        )
+        .frame(width: SidebarHandle.width)
+        .pointerStyle(.columnResize)
+        .accessibilityElement()
+        .accessibilityIdentifier(AccessibilityIdentifiers.sidebarResizeHandle)
+    }
+}
+
+private struct SidebarHandleArea: NSViewRepresentable {
+    let dragStarted: () -> Void
+    let dragged: (CGFloat) -> Void
+
+    func makeNSView(context _: Context) -> SidebarHandleView {
+        SidebarHandleView()
+    }
+
+    func updateNSView(_ view: SidebarHandleView, context _: Context) {
+        view.dragStarted = dragStarted
+        view.dragged = dragged
+    }
+}
+
+/// macOS moves the window on a drag in the title bar, whatever view is there, so the window
+/// cannot move while the pointer is over the handle.
+private final class SidebarHandleView: NSView {
+    var dragStarted: () -> Void = {}
+    var dragged: (CGFloat) -> Void = { _ in }
+    private var startX: CGFloat = 0
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        let options: NSTrackingArea.Options = [.mouseEnteredAndExited, .mouseMoved, .cursorUpdate, .activeAlways]
+        addTrackingArea(NSTrackingArea(rect: bounds, options: options, owner: self))
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        window?.isMovable = true
+    }
+
+    override func mouseEntered(with _: NSEvent) {
+        window?.isMovable = false
+    }
+
+    override func mouseExited(with _: NSEvent) {
+        window?.isMovable = true
+    }
+
+    override func mouseMoved(with _: NSEvent) {
+        NSCursor.columnResize.set()
+    }
+
+    override func cursorUpdate(with _: NSEvent) {
+        NSCursor.columnResize.set()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        startX = event.locationInWindow.x
+        dragStarted()
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        dragged(event.locationInWindow.x - startX)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        window?.isMovable = !bounds.contains(convert(event.locationInWindow, from: nil))
     }
 }

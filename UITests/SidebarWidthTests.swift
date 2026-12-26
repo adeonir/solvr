@@ -19,6 +19,28 @@ final class SidebarWidthTests: SolvrUITestCase {
         assertSidebarWidth(316, of: app)
     }
 
+    func testAtTheTopOfTheWindowTheEdgeSetsTheSidebarWidthAndBothSidesOfItMoveTheWindow() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        let app = isolated.app
+        isolated.launch()
+        resizeMainWindow(of: app, toAbout: 1000)
+        let window = app.windows[AccessibilityIdentifiers.mainWindow]
+        let top = window.coordinate(withNormalizedOffset: .zero)
+        let start = window.frame
+
+        drag(top.withOffset(CGVector(dx: 256, dy: 26)), by: CGVector(dx: 60, dy: 0))
+        assertSidebarWidth(316, of: app)
+        XCTAssertEqual(window.frame, start)
+
+        for side: CGFloat in [-100, 40] {
+            let before = window.frame
+            drag(top.withOffset(CGVector(dx: 316 + side, dy: 26)), by: CGVector(dx: 0, dy: 40))
+            XCTAssertEqual(window.frame.minY, before.minY + 40, accuracy: 5)
+            assertSidebarWidth(316, of: app)
+        }
+    }
+
     func testSidebarStaysWithinItsLimitsAndLeavesRoomForThePage() throws {
         let isolated = try isolatedApp()
         defer { isolated.remove() }
