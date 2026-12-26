@@ -32,6 +32,7 @@ Solvr is a beautiful text calculator for Mac. It combines a calculation language
 ## CI
 
 - `.github/workflows/ci.yml` runs on each push to a pull request, and a new push cancels the run of the previous commit. A pull request that changes only Markdown files, `docs/`, or `pages/` starts no run, and neither does a push to `main`.
+- `.github/workflows/cancel-previous-ci.yml` cancels the run of the previous commit also when the new push leaves only those files in the pull request and starts no run.
 - The run uses 4 `xcode-27` machines at the same time. Each one installs XcodeGen and swiftformat, checks formatting with `swiftformat App Core CoreTests AppTests UITests --lint`, generates the project, builds, and runs its part of the tests.
 - `scripts/ci-test-selection.py` splits the `UITests` suites over the machines by their number of tests and finds a new suite by itself, as long as its class inherits directly from `SolvrUITestCase`. Machine 1 also runs `CoreTests`, `AppTests`, and any suite the script does not find.
 - A change to a build or test entry point updates the workflow in the same branch.
