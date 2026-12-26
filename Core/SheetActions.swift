@@ -3,7 +3,7 @@ import Foundation
 public struct FolderDeletion {
     public let deletedSheetIDs: Set<UUID>
     public let failures: [any Error]
-    public let isFolderDeleted: Bool
+    public var isFolderDeleted: Bool { failures.isEmpty }
 }
 
 public struct SheetActions {
@@ -52,7 +52,7 @@ public struct SheetActions {
         } catch {
             failures.append(error)
         }
-        return FolderDeletion(deletedSheetIDs: deletedSheetIDs, failures: failures, isFolderDeleted: failures.isEmpty)
+        return FolderDeletion(deletedSheetIDs: deletedSheetIDs, failures: failures)
     }
 
     /// The folder that holds the sheet. A folder ID with no matching folder counts as no folder.
