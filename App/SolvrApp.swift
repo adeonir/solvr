@@ -314,7 +314,7 @@ private struct SheetEditorView: View {
                         .foregroundStyle(Color(nsColor: palette.text))
                         .lineLimit(1)
                     Spacer(minLength: 0)
-                    Text(Self.stamp(of: sheet.updated))
+                    Text(SheetStamp.text(for: sheet.updated))
                         .font(.system(size: 11))
                         .monospacedDigit()
                         .foregroundStyle(Color(nsColor: palette.tertiaryText))
@@ -342,22 +342,6 @@ private struct SheetEditorView: View {
             Divider()
             Button("Delete", role: .destructive) { window.requestDeletion(sheet) }
         }
-    }
-
-    private static let timeFormat: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        return formatter
-    }()
-
-    private static let dateFormat: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "dd/MM/yy"
-        return formatter
-    }()
-
-    private static func stamp(of date: Date) -> String {
-        (Calendar.current.isDateInToday(date) ? timeFormat : dateFormat).string(from: date)
     }
 
     private static func preview(of text: String) -> String {
