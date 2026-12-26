@@ -63,7 +63,6 @@ struct FolderRow: View {
     }
 }
 
-/// `draggable` has no way to be turned off, so a row that cannot be dragged goes without it.
 private struct FolderDragSource: ViewModifier {
     let id: UUID
     let isEnabled: Bool

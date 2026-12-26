@@ -2,8 +2,6 @@ import CoreTransferable
 import Foundation
 import UniformTypeIdentifiers
 
-/// What is dragged in the sidebar. Sheets and folders share one type, because a folder row
-/// with a drop destination for each type never receives the folder drop.
 enum SidebarItem: Codable, Transferable {
     case sheet(UUID)
     case folder(UUID)

@@ -75,9 +75,9 @@ private struct NameTextField: NSViewRepresentable {
         func control(_ control: NSControl, textView _: NSTextView, doCommandBy command: Selector) -> Bool {
             switch command {
             case #selector(NSResponder.insertNewline(_:)):
-                end(with: control.stringValue)
+                endOnce(with: control.stringValue)
             case #selector(NSResponder.cancelOperation(_:)):
-                end(with: nil)
+                endOnce(with: nil)
             default:
                 return false
             }
@@ -86,7 +86,7 @@ private struct NameTextField: NSViewRepresentable {
 
         func controlTextDidEndEditing(_ notification: Notification) {
             guard let field = notification.object as? NSTextField else { return }
-            end(with: field.stringValue)
+            endOnce(with: field.stringValue)
         }
 
         func saveWhenTheWindowOrTheAppCloses(_ field: NSTextField) {
@@ -98,16 +98,15 @@ private struct NameTextField: NSViewRepresentable {
 
         @objc private func windowWillClose(_ notification: Notification) {
             guard let field, notification.object as? NSWindow === field.window else { return }
-            end(with: field.stringValue)
+            endOnce(with: field.stringValue)
         }
 
         @objc private func appWillTerminate(_: Notification) {
             guard let field else { return }
-            end(with: field.stringValue)
+            endOnce(with: field.stringValue)
         }
 
-        /// Ending the rename takes the focus away, which would end it a second time.
-        private func end(with result: String?) {
+        private func endOnce(with result: String?) {
             guard !isFinished else { return }
             isFinished = true
             finish(result)
