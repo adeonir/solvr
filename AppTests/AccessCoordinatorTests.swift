@@ -343,4 +343,61 @@ struct AccessCoordinatorTests {
 
         #expect(!coordinator.isLaunchAtLoginAvailable)
     }
+
+    @Test func launchAtLoginExplainsWhyItIsUnavailable() {
+        let coordinator = makeCoordinator()
+        #expect(coordinator.launchAtLoginExplanation == nil)
+
+        loginItem.isInApprovedLocation = false
+
+        #expect(coordinator.launchAtLoginExplanation == "Solvr must run from /Applications to open at login.")
+    }
+
+    @Test func aBuildOutsideApplicationsIsNotInTheApprovedLocation() {
+        #expect(!SystemLoginItem().isInApprovedLocation)
+    }
+
+    @Test func aFreshInstallHasTheAccessOptionsOff() {
+        let coordinator = makeCoordinator()
+
+        #expect(!coordinator.isShowInMenuBarOn)
+        #expect(coordinator.hotkeyDisplayText == "Record Shortcut")
+        #expect(!coordinator.isLaunchAtLoginOn)
+    }
+
+    @Test func settingsShowsTheHotkeyNoteBeforeAndDuringARecording() {
+        let note = "Another app or macOS may already hold the combination. Solvr does not check."
+        let coordinator = makeCoordinator()
+        #expect(HostedView(HotkeySettingsRow(access: coordinator)).texts.contains(note))
+
+        coordinator.startRecordingHotkey()
+
+        let recording = HostedView(HotkeySettingsRow(access: coordinator))
+        #expect(recording.first(ShortcutRecorderButton.self)?.title == "Type Shortcut")
+        #expect(recording.texts.contains(note))
+    }
+
+    @Test func showInMenuBarStaysOnAfterARelaunch() {
+        makeCoordinator().setShowInMenuBar(true)
+        #expect(menuBarIcon.insertCount == 1)
+
+        let relaunch = makeCoordinator()
+        relaunch.launch(isLoginLaunch: false)
+
+        #expect(relaunch.isShowInMenuBarOn)
+        #expect(menuBarIcon.insertCount == 2)
+    }
+
+    @Test func removingTheMenuBarIconKeepsShowInMenuBarOffAfterARelaunch() {
+        let coordinator = makeCoordinator()
+        coordinator.setShowInMenuBar(true)
+
+        menuBarIcon.onRemovalByUser?()
+
+        #expect(!coordinator.isShowInMenuBarOn)
+        let relaunch = makeCoordinator()
+        relaunch.launch(isLoginLaunch: false)
+        #expect(!relaunch.isShowInMenuBarOn)
+        #expect(menuBarIcon.insertCount == 1)
+    }
 }

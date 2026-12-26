@@ -11,16 +11,10 @@ extension SolvrUITestCase {
         app.windows["com_apple_SwiftUI_Settings_window"]
     }
 
-    /// Turns Show in Menu Bar on and leaves the menu bar icon in the menu bar.
-    func showInMenuBarOn(_ app: XCUIApplication) {
-        openSettings(of: app)
+    func showInMenuBarToggle(of app: XCUIApplication) -> XCUIElement {
         let toggle = app.descendants(matching: .any)[AccessibilityIdentifiers.showInMenuBarToggle]
         XCTAssertTrue(toggle.waitForExistence(timeout: 10))
-        if !isOn(toggle) {
-            toggle.click()
-        }
-        XCTAssertTrue(isOn(toggle))
-        XCTAssertTrue(app.statusItems.firstMatch.waitForExistence(timeout: 10))
+        return toggle
     }
 
     func chooseFromMenuBarIconMenu(_ title: String, of app: XCUIApplication) {
@@ -32,32 +26,14 @@ extension SolvrUITestCase {
         item.click()
     }
 
-    func createSheet(in app: XCUIApplication) {
-        let newSheet = app.buttons["New Sheet"]
-        XCTAssertTrue(newSheet.waitForExistence(timeout: 10))
-        newSheet.click()
-    }
-
-    func typeInSheet(_ text: String, of app: XCUIApplication) {
-        let editor = sheetEditor(of: app)
-        XCTAssertTrue(editor.waitForExistence(timeout: 10))
-        editor.click()
-        app.typeText(text)
-        XCTAssertEqual(editor.value as? String, text)
-    }
-
     func sheetText(of app: XCUIApplication) -> String? {
-        sheetEditor(of: app).value as? String
+        app.windows[AccessibilityIdentifiers.mainWindow].textViews.firstMatch.value as? String
     }
 
-    private func sheetEditor(of app: XCUIApplication) -> XCUIElement {
-        app.windows[AccessibilityIdentifiers.mainWindow].textViews.firstMatch
-    }
-
-    func closeMainWindow(of app: XCUIApplication) {
-        let window = app.windows[AccessibilityIdentifiers.mainWindow]
-        window.buttons[XCUIIdentifierCloseWindow].click()
-        XCTAssertTrue(window.waitForNonExistence(timeout: 10))
+    func assertTheMainWindowIsInFront(line: UInt = #line) {
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), line: line)
+        XCTAssertEqual(mainWindows(of: app).count, 1, line: line)
+        waitForHittability(of: mainWindows(of: app).firstMatch, true, line: line)
     }
 
     /// Puts Finder in front and checks that the app under test moved to the background behind it.

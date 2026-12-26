@@ -23,20 +23,32 @@ extension SolvrUITestCase {
         folder.rightClick()
     }
 
-    func openNewFolderDialog(in app: XCUIApplication) -> XCUIElement {
-        let button = app.buttons[AccessibilityIdentifiers.newFolderButton].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 10))
-        button.click()
-        let dialog = app.descendants(matching: .any)[AccessibilityIdentifiers.newFolderDialog].firstMatch
-        XCTAssertTrue(dialog.waitForExistence(timeout: 10))
-        return dialog
+    func chooseFromOpenMenu(_ command: String) {
+        let item = app.windows.menuItems[command].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 10))
+        item.click()
     }
 
-    func createFolder(_ name: String, in app: XCUIApplication) {
-        let dialog = openNewFolderDialog(in: app)
-        app.typeText(name)
-        app.typeKey(.return, modifierFlags: [])
-        waitForDisappearance(of: dialog)
+    func answerDeletion(of name: String, with button: String) {
+        let alert = app.sheets.firstMatch
+        XCTAssertTrue(alert.staticTexts["Delete \"\(name)\"?"].waitForExistence(timeout: 10))
+        alert.buttons[button].click()
+        waitForDisappearance(of: alert)
+    }
+
+    func isSheet(_ title: String, between upper: XCUIElement, and lower: XCUIElement) -> Bool {
+        let row = sheetRow(title, in: app)
+        guard row.exists, upper.exists, lower.exists else { return false }
+        return row.frame.minY >= upper.frame.maxY && row.frame.maxY <= lower.frame.minY
+    }
+
+    func sheetRows(in app: XCUIApplication) -> XCUIElementQuery {
+        app.buttons.matching(identifier: AccessibilityIdentifiers.sheetRow)
+    }
+
+    func assertANewSheetIsOpen(besides others: Int, line: UInt = #line) {
+        waitForValue(of: app.textFields["Title"], toBe: "Untitled", line: line)
+        XCTAssertEqual(sheetRows(in: app).count, others + 1, line: line)
     }
 
     func drag(_ source: XCUIElement, to target: XCUIElement) {
@@ -54,7 +66,7 @@ extension SolvrUITestCase {
     }
 
     @discardableResult
-    func writeSheet(_ title: String, folder: UUID? = nil, day: Int = 1, in isolated: IsolatedApp) throws -> URL {
+    func writeSheet(_ title: String, text: String = "", folder: UUID? = nil, day: Int = 1, in isolated: IsolatedApp) throws -> URL {
         let sheets = isolated.folder.appending(path: "Sheets", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: sheets, withIntermediateDirectories: true)
         let file = sheets.appending(path: "\(UUID().uuidString).md")
@@ -65,7 +77,7 @@ extension SolvrUITestCase {
         created: 2026-01-0\(day)T00:00:00.000Z
         updated: 2026-01-0\(day)T00:00:00.000Z\(folderLine)
         ---
-
+        \(text)
         """
         try content.write(to: file, atomically: true, encoding: .utf8)
         return file

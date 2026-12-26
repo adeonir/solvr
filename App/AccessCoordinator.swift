@@ -67,6 +67,10 @@ final class AccessCoordinator {
         loginItem.isInApprovedLocation
     }
 
+    var launchAtLoginExplanation: String? {
+        isLaunchAtLoginAvailable ? nil : "Solvr must run from /Applications to open at login."
+    }
+
     var isLaunchAtLoginOn: Bool {
         launchAtLoginStatus.isOn
     }

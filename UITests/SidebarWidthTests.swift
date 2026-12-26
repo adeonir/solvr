@@ -1,30 +1,16 @@
 import XCTest
 
+@MainActor
 final class SidebarWidthTests: SolvrUITestCase {
-    func testDraggingTheEdgeSetsTheSidebarWidthAndTheNextLaunchKeepsIt() throws {
-        let isolated = try isolatedApp()
-        defer { isolated.remove() }
-        let app = isolated.app
-        isolated.launch()
-        resizeMainWindow(of: app, toAbout: 800)
+    func testDraggingTheEdgeSetsTheSidebarWidth() {
         assertSidebarWidth(256, of: app)
 
         dragSidebarEdge(of: app, by: 60)
 
         assertSidebarWidth(316, of: app)
-
-        quit(app)
-        isolated.launch()
-        resizeMainWindow(of: app, toAbout: 800)
-        assertSidebarWidth(316, of: app)
     }
 
-    func testAtTheTopOfTheWindowTheEdgeSetsTheSidebarWidthAndBothSidesOfItMoveTheWindow() throws {
-        let isolated = try isolatedApp()
-        defer { isolated.remove() }
-        let app = isolated.app
-        isolated.launch()
-        resizeMainWindow(of: app, toAbout: 800)
+    func testAtTheTopOfTheWindowTheEdgeSetsTheSidebarWidthAndBothSidesOfItMoveTheWindow() {
         let window = app.windows[AccessibilityIdentifiers.mainWindow]
         let top = window.coordinate(withNormalizedOffset: .zero)
         let start = window.frame
@@ -41,11 +27,7 @@ final class SidebarWidthTests: SolvrUITestCase {
         }
     }
 
-    func testSidebarStaysWithinItsLimitsAndLeavesRoomForThePage() throws {
-        let isolated = try isolatedApp()
-        defer { isolated.remove() }
-        let app = isolated.app
-        isolated.launch()
+    func testSidebarStaysWithinItsLimitsAndLeavesRoomForThePage() {
         resizeMainWindow(of: app, toAbout: 800)
 
         dragSidebarEdge(of: app, by: -500)

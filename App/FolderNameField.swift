@@ -10,10 +10,11 @@ struct FolderNameField: View {
 
     let name: String
     let colors: Colors
+    var notifications = NotificationCenter.default
     let finish: (String?) -> Void
 
     var body: some View {
-        NameTextField(name: name, textColor: NSColor(colors.text), finish: finish)
+        NameTextField(name: name, textColor: NSColor(colors.text), notifications: notifications, finish: finish)
             .padding(.horizontal, 8)
             .frame(height: 24)
             .background(colors.background, in: RoundedRectangle(cornerRadius: 6))
@@ -36,6 +37,7 @@ struct FolderNameField: View {
 private struct NameTextField: NSViewRepresentable {
     let name: String
     let textColor: NSColor
+    let notifications: NotificationCenter
     let finish: (String?) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -53,7 +55,7 @@ private struct NameTextField: NSViewRepresentable {
         field.delegate = context.coordinator
         field.setAccessibilityLabel("Name")
         field.setAccessibilityIdentifier(AccessibilityIdentifiers.folderNameField)
-        context.coordinator.saveWhenTheWindowOrTheAppCloses(field)
+        context.coordinator.saveWhenTheWindowOrTheAppCloses(field, notifications)
         return field
     }
 
@@ -89,9 +91,8 @@ private struct NameTextField: NSViewRepresentable {
             endOnce(with: field.stringValue)
         }
 
-        func saveWhenTheWindowOrTheAppCloses(_ field: NSTextField) {
+        func saveWhenTheWindowOrTheAppCloses(_ field: NSTextField, _ center: NotificationCenter) {
             self.field = field
-            let center = NotificationCenter.default
             center.addObserver(self, selector: #selector(windowWillClose(_:)), name: NSWindow.willCloseNotification, object: nil)
             center.addObserver(self, selector: #selector(appWillTerminate(_:)), name: NSApplication.willTerminateNotification, object: nil)
         }

@@ -22,7 +22,7 @@ final class FolderList {
     private let defaults: UserDefaults
     private let logger = Logger(subsystem: "Solvr", category: "FolderStore")
 
-    private init(store: FolderStore, defaults: UserDefaults) {
+    init(store: FolderStore, defaults: UserDefaults) {
         self.store = store
         self.defaults = defaults
         closedIDs = Set((defaults.stringArray(forKey: Self.closedKey) ?? []).compactMap(UUID.init(uuidString:)))
