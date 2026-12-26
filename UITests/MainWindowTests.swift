@@ -7,7 +7,7 @@ final class MainWindowTests: SolvrUITestCase {
     func testCommandNCreatesASheetInTheFolderOfTheOpenSheet() throws {
         let isolated = try isolatedApp()
         defer { isolated.remove() }
-        try writeBudgetsFolder(in: isolated)
+        try writeFolder("Budgets", budgets, in: isolated)
         try writeSheet("Rent", folder: budgets, in: isolated)
         isolated.launch()
         let app = isolated.app
@@ -24,7 +24,7 @@ final class MainWindowTests: SolvrUITestCase {
     func testCommandNWithASheetInNoFolderCreatesASheetInNoFolder() throws {
         let isolated = try isolatedApp()
         defer { isolated.remove() }
-        try writeBudgetsFolder(in: isolated)
+        try writeFolder("Budgets", budgets, in: isolated)
         try writeSheet("Notes", in: isolated)
         isolated.launch()
         let app = isolated.app
@@ -83,27 +83,5 @@ final class MainWindowTests: SolvrUITestCase {
             .map { try String(contentsOf: $0, encoding: .utf8) }
         XCTAssertEqual(contents.count, 2)
         return try XCTUnwrap(contents.first { $0.contains("title: \"Untitled\"") })
-    }
-
-    private func writeBudgetsFolder(in isolated: IsolatedApp) throws {
-        let folders = isolated.folder.appending(path: "Folders", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folders, withIntermediateDirectories: true)
-        let record = ["name": "Budgets", "created": "2026-01-01T00:00:00.000Z"]
-        try JSONEncoder().encode(record).write(to: folders.appending(path: "\(budgets.uuidString).json"))
-    }
-
-    private func writeSheet(_ title: String, folder: UUID? = nil, in isolated: IsolatedApp) throws {
-        let sheets = isolated.folder.appending(path: "Sheets", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: sheets, withIntermediateDirectories: true)
-        let folderLine = folder.map { "\nfolder: \($0.uuidString)" } ?? ""
-        let content = """
-        ---
-        title: "\(title)"
-        created: 2026-01-01T00:00:00.000Z
-        updated: 2026-01-01T00:00:00.000Z\(folderLine)
-        ---
-
-        """
-        try content.write(to: sheets.appending(path: "\(UUID().uuidString).md"), atomically: true, encoding: .utf8)
     }
 }

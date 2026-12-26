@@ -153,7 +153,6 @@ final class SheetFolderTests: SolvrUITestCase {
 
         XCTAssertTrue(sheetRow("Untitled", in: app).waitForExistence(timeout: 10))
         waitForValue(of: app.textFields["Title"], toBe: "Untitled")
-        // The sheets of no folder start below the last sheet of the last folder.
         XCTAssertGreaterThan(sheetRow("Untitled", in: app).frame.minY, sheetRow("Rent", in: app).frame.maxY)
     }
 
@@ -192,7 +191,6 @@ final class SheetFolderTests: SolvrUITestCase {
         waitForContent(of: file) { [budgets] in $0.contains("folder: \(budgets.uuidString)") }
         XCTAssertTrue(try String(contentsOf: file, encoding: .utf8).contains("updated: 2026-01-01T00:00:00.000Z"))
         XCTAssertTrue(isInFolder("Rent", "Budgets", before: "Trips", in: app))
-        // The row stamps the date in the time zone of the machine.
         let formatter = DateFormatter()
         formatter.dateFormat = "dd/MM/yy"
         let edited = try Date("2026-01-01T00:00:00Z", strategy: .iso8601)
@@ -256,20 +254,6 @@ final class SheetFolderTests: SolvrUITestCase {
         waitForValue(of: app.textFields["Title"], toBe: title)
     }
 
-    private func folderRow(_ name: String, in app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any)
-            .matching(identifier: AccessibilityIdentifiers.folderRow)
-            .matching(NSPredicate(format: "label == %@", name))
-            .firstMatch
-    }
-
-    private func sheetRow(_ title: String, in app: XCUIApplication) -> XCUIElement {
-        app.buttons
-            .matching(identifier: AccessibilityIdentifiers.sheetRow)
-            .matching(NSPredicate(format: "label BEGINSWITH %@", title))
-            .firstMatch
-    }
-
     private func isInFolder(_ title: String, _ folder: String, before next: String, in app: XCUIApplication) -> Bool {
         let row = sheetRow(title, in: app).frame
         return row.minY >= folderRow(folder, in: app).frame.maxY && row.maxY <= folderRow(next, in: app).frame.minY
@@ -303,30 +287,5 @@ final class SheetFolderTests: SolvrUITestCase {
             object: nil
         )
         XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 10), .completed)
-    }
-
-    private func writeFolder(_ name: String, _ id: UUID, in isolated: IsolatedApp) throws {
-        let folders = isolated.folder.appending(path: "Folders", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folders, withIntermediateDirectories: true)
-        let record = ["name": name, "created": "2026-01-01T00:00:00.000Z"]
-        try JSONEncoder().encode(record).write(to: folders.appending(path: "\(id.uuidString).json"))
-    }
-
-    @discardableResult
-    private func writeSheet(_ title: String, folder: UUID? = nil, in isolated: IsolatedApp) throws -> URL {
-        let sheets = isolated.folder.appending(path: "Sheets", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: sheets, withIntermediateDirectories: true)
-        let file = sheets.appending(path: "\(UUID().uuidString).md")
-        let folderLine = folder.map { "\nfolder: \($0.uuidString)" } ?? ""
-        let content = """
-        ---
-        title: "\(title)"
-        created: 2026-01-01T00:00:00.000Z
-        updated: 2026-01-01T00:00:00.000Z\(folderLine)
-        ---
-
-        """
-        try content.write(to: file, atomically: true, encoding: .utf8)
-        return file
     }
 }

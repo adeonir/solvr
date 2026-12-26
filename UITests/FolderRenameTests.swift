@@ -14,17 +14,19 @@ final class FolderRenameTests: SolvrUITestCase {
 
         let field = startRenaming("Budgets", in: app)
         XCTAssertEqual(field.value as? String, "Budgets")
-        // Typing with no click replaces the name only when the whole name is selected.
         app.typeText("Home\r")
 
         waitForDisappearance(of: field)
         XCTAssertTrue(folderRow("Home", in: app).waitForExistence(timeout: 10))
-        XCTAssertGreaterThan(sheetRow(of: app).frame.minY, folderRow("Home", in: app).frame.minY)
+        folderRow("Home", in: app).click()
+        waitForDisappearance(of: sheetRow("Rent", in: app))
+        folderRow("Home", in: app).click()
+        XCTAssertTrue(sheetRow("Rent", in: app).waitForExistence(timeout: 10))
         quit(app)
         isolated.launch()
 
         XCTAssertTrue(folderRow("Home", in: app).waitForExistence(timeout: 10))
-        XCTAssertTrue(sheetRow(of: app).exists)
+        XCTAssertTrue(sheetRow("Rent", in: app).exists)
         XCTAssertFalse(folderRow("Budgets", in: app).exists)
     }
 
@@ -60,10 +62,7 @@ final class FolderRenameTests: SolvrUITestCase {
         isolated.launch()
         let app = isolated.app
 
-        let folder = folderRow("Budgets", in: app)
-        XCTAssertTrue(folder.waitForExistence(timeout: 10))
-        folder.rightClick()
-        // The File menu can hold items of its own, so the item is looked up outside the menu bar.
+        openFolderMenu("Budgets", in: app)
         let item = app.windows.menuItems["New Folder"].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 10))
         item.click()
@@ -74,47 +73,12 @@ final class FolderRenameTests: SolvrUITestCase {
     }
 
     private func startRenaming(_ name: String, in app: XCUIApplication) -> XCUIElement {
-        let folder = folderRow(name, in: app)
-        XCTAssertTrue(folder.waitForExistence(timeout: 10))
-        folder.rightClick()
+        openFolderMenu(name, in: app)
         let item = app.menuItems["Rename Folder"].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 10))
         item.click()
         let field = app.textFields[AccessibilityIdentifiers.folderNameField].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         return field
-    }
-
-    private func folderRow(_ name: String, in app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any)
-            .matching(identifier: AccessibilityIdentifiers.folderRow)
-            .matching(NSPredicate(format: "label == %@", name))
-            .firstMatch
-    }
-
-    private func sheetRow(of app: XCUIApplication) -> XCUIElement {
-        app.buttons[AccessibilityIdentifiers.sheetRow].firstMatch
-    }
-
-    private func writeFolder(_ name: String, _ id: UUID, in isolated: IsolatedApp) throws {
-        let folders = isolated.folder.appending(path: "Folders", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folders, withIntermediateDirectories: true)
-        let record = ["name": name, "created": "2026-01-01T00:00:00.000Z"]
-        try JSONEncoder().encode(record).write(to: folders.appending(path: "\(id.uuidString).json"))
-    }
-
-    private func writeSheet(_ title: String, folder: UUID, in isolated: IsolatedApp) throws {
-        let sheets = isolated.folder.appending(path: "Sheets", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: sheets, withIntermediateDirectories: true)
-        let content = """
-        ---
-        title: "\(title)"
-        created: 2026-01-01T00:00:00.000Z
-        updated: 2026-01-01T00:00:00.000Z
-        folder: \(folder.uuidString)
-        ---
-
-        """
-        try content.write(to: sheets.appending(path: "\(UUID().uuidString).md"), atomically: true, encoding: .utf8)
     }
 }

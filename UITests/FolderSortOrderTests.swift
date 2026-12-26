@@ -17,7 +17,6 @@ final class FolderSortOrderTests: SolvrUITestCase {
         XCTAssertTrue(app.menuItems["Manual"].waitForExistence(timeout: 10))
         let titles = menu.menuItems.allElementsBoundByIndex.map(\.title).filter { !$0.isEmpty }
         XCTAssertEqual(titles, ["Alphabetical", "Last Edited", "Manual"])
-        attachScreenshot(named: "sort-order-menu")
         app.typeKey(.escape, modifierFlags: [])
 
         let sidebar = app.descendants(matching: .any)[AccessibilityIdentifiers.sidebar].firstMatch
@@ -28,7 +27,6 @@ final class FolderSortOrderTests: SolvrUITestCase {
         let lastWindowButton = app.windows.firstMatch.buttons[XCUIIdentifierFullScreenWindow]
         XCTAssertGreaterThan(menu.frame.minX, lastWindowButton.frame.maxX)
         XCTAssertLessThanOrEqual(menu.frame.maxX, sidebar.frame.maxX)
-        attachScreenshot(named: "sidebar-at-minimum")
     }
 
     func testTheChosenSortOrderOrdersTheFoldersAndMoveToAndOutlivesTheApp() throws {
@@ -113,33 +111,28 @@ final class FolderSortOrderTests: SolvrUITestCase {
         let isolated = try isolatedApp()
         defer { isolated.remove() }
         try writeFolder("Budgets", budgets, day: 1, in: isolated)
-        try writeFolder("Trips", trips, day: 2, in: isolated)
+        try writeFolder("Home", UUID(), day: 2, in: isolated)
+        try writeFolder("Trips", trips, day: 3, in: isolated)
         try writeSheet("Lisbon", folder: trips, day: 5, in: isolated)
         isolated.launch()
         let app = isolated.app
         choose("Manual", in: app)
         drag(folderRow("Trips", in: app), to: folderRow("Budgets", in: app))
-        waitForFolders(["Trips", "Budgets"], in: app)
+        waitForFolders(["Trips", "Budgets", "Home"], in: app)
 
         choose("Alphabetical", in: app)
-        waitForFolders(["Budgets", "Trips"], in: app)
-        drag(folderRow("Trips", in: app), to: folderRow("Budgets", in: app))
-        waitForFolders(["Budgets", "Trips"], in: app)
+        waitForFolders(["Budgets", "Home", "Trips"], in: app)
+        drag(folderRow("Home", in: app), to: folderRow("Budgets", in: app))
+        waitForFolders(["Budgets", "Home", "Trips"], in: app)
+        choose("Manual", in: app)
+        waitForFolders(["Trips", "Budgets", "Home"], in: app)
 
         choose("Last Edited", in: app)
-        waitForFolders(["Trips", "Budgets"], in: app)
+        waitForFolders(["Trips", "Home", "Budgets"], in: app)
         drag(folderRow("Budgets", in: app), to: folderRow("Trips", in: app))
-        waitForFolders(["Trips", "Budgets"], in: app)
-
+        waitForFolders(["Trips", "Home", "Budgets"], in: app)
         choose("Manual", in: app)
-        waitForFolders(["Trips", "Budgets"], in: app)
-    }
-
-    private func folderRow(_ name: String, in app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any)
-            .matching(identifier: AccessibilityIdentifiers.folderRow)
-            .matching(NSPredicate(format: "label == %@", name))
-            .firstMatch
+        waitForFolders(["Trips", "Budgets", "Home"], in: app)
     }
 
     private func drag(_ source: XCUIElement, to target: XCUIElement) {
@@ -178,7 +171,6 @@ final class FolderSortOrderTests: SolvrUITestCase {
         waitForDisappearance(of: dialog)
     }
 
-    /// Waits for the folder names, read from the top of the sidebar down.
     private func waitForFolders(_ names: [String], in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let rows = app.descendants(matching: .any).matching(identifier: AccessibilityIdentifiers.folderRow)
         var shown: [String] = []
@@ -187,41 +179,5 @@ final class FolderSortOrderTests: SolvrUITestCase {
             shown = rows.allElementsBoundByIndex.sorted { $0.frame.minY < $1.frame.minY }.map(\.label)
         } while shown != names && Date() < deadline
         XCTAssertEqual(shown, names, file: file, line: line)
-    }
-
-    private func sheetRow(_ title: String, in app: XCUIApplication) -> XCUIElement {
-        app.buttons
-            .matching(identifier: AccessibilityIdentifiers.sheetRow)
-            .matching(NSPredicate(format: "label BEGINSWITH %@", title))
-            .firstMatch
-    }
-
-    private func attachScreenshot(named name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
-    private func writeFolder(_ name: String, _ id: UUID, day: Int, in isolated: IsolatedApp) throws {
-        let folders = isolated.folder.appending(path: "Folders", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folders, withIntermediateDirectories: true)
-        let record = ["name": name, "created": "2026-01-0\(day)T00:00:00.000Z"]
-        try JSONEncoder().encode(record).write(to: folders.appending(path: "\(id.uuidString).json"))
-    }
-
-    private func writeSheet(_ title: String, folder: UUID, day: Int, in isolated: IsolatedApp) throws {
-        let sheets = isolated.folder.appending(path: "Sheets", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: sheets, withIntermediateDirectories: true)
-        let content = """
-        ---
-        title: "\(title)"
-        created: 2026-01-0\(day)T00:00:00.000Z
-        updated: 2026-01-0\(day)T00:00:00.000Z
-        folder: \(folder.uuidString)
-        ---
-
-        """
-        try content.write(to: sheets.appending(path: "\(UUID().uuidString).md"), atomically: true, encoding: .utf8)
     }
 }

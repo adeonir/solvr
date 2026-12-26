@@ -46,7 +46,6 @@ final class SidebarWidthTests: SolvrUITestCase {
         assertSidebarWidth(200, of: app)
     }
 
-    /// The sidebar starts at the leading edge of the window and the page takes the rest.
     private func assertSidebarWidth(
         _ width: CGFloat,
         of app: XCUIApplication,

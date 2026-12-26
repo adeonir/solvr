@@ -12,7 +12,6 @@ final class FolderTests: SolvrUITestCase {
         XCTAssertTrue(dialog.staticTexts["New Folder"].exists)
         XCTAssertEqual(nameField(of: app).value as? String, "New Folder")
         XCTAssertTrue(dialog.buttons["Cancel"].exists)
-        // Typing with no click replaces the name only when the whole name is selected.
         app.typeText("Budgets")
         XCTAssertEqual(nameField(of: app).value as? String, "Budgets")
         dialog.buttons["Create"].click()
@@ -116,7 +115,6 @@ final class FolderTests: SolvrUITestCase {
         app.descendants(matching: .any).matching(identifier: AccessibilityIdentifiers.folderRow)
     }
 
-    /// The folder names from the top of the sidebar down.
     private func folderNames(of app: XCUIApplication) -> [String] {
         folderRows(of: app).allElementsBoundByIndex
             .sorted { $0.frame.minY < $1.frame.minY }
@@ -124,11 +122,8 @@ final class FolderTests: SolvrUITestCase {
     }
 
     private func writeFolders(_ names: [String], in isolated: IsolatedApp) throws {
-        let folders = isolated.folder.appending(path: "Folders", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folders, withIntermediateDirectories: true)
         for (index, name) in names.enumerated() {
-            let record = ["name": name, "created": "2026-01-0\(index + 1)T00:00:00.000Z"]
-            try JSONEncoder().encode(record).write(to: folders.appending(path: "\(UUID().uuidString).json"))
+            try writeFolder(name, UUID(), day: index + 1, in: isolated)
         }
     }
 }

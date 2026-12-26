@@ -13,9 +13,7 @@ final class FolderDeletionTests: SolvrUITestCase {
         isolated.launch()
         let app = isolated.app
 
-        let folder = folderRow("Budgets", in: app)
-        XCTAssertTrue(folder.waitForExistence(timeout: 10))
-        folder.rightClick()
+        openFolderMenu("Budgets", in: app)
         let delete = app.windows.menuItems["Delete Folder"].firstMatch
         XCTAssertTrue(delete.waitForExistence(timeout: 10))
 
@@ -99,9 +97,9 @@ final class FolderDeletionTests: SolvrUITestCase {
         let isolated = try isolatedApp()
         defer { isolated.remove() }
         try writeFolder("Budgets", budgets, in: isolated)
-        try writeSheet("Newest", updated: "2026-03-01", in: isolated)
-        try writeSheet("Rent", folder: budgets, updated: "2026-02-01", in: isolated)
-        try writeSheet("Oldest", updated: "2026-01-01", in: isolated)
+        try writeSheet("Newest", day: 3, in: isolated)
+        try writeSheet("Rent", folder: budgets, day: 2, in: isolated)
+        try writeSheet("Oldest", day: 1, in: isolated)
         isolated.launch()
         let app = isolated.app
 
@@ -112,6 +110,24 @@ final class FolderDeletionTests: SolvrUITestCase {
         confirmDeletion(in: app)
 
         waitForValue(of: app.textFields["Title"], toBe: "Newest")
+    }
+
+    func testDeletingTheOpenSheetOpensAnotherSheetOfItsFolder() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        try writeFolder("Budgets", budgets, in: isolated)
+        try writeSheet("Rent", folder: budgets, day: 3, in: isolated)
+        try writeSheet("Notes", day: 2, in: isolated)
+        try writeSheet("Food", folder: budgets, day: 1, in: isolated)
+        isolated.launch()
+        let app = isolated.app
+
+        waitForValue(of: app.textFields["Title"], toBe: "Rent")
+        sheetRow("Rent", in: app).rightClick()
+        app.windows.menuItems["Delete"].firstMatch.click()
+        confirmDeletion(in: app)
+
+        waitForValue(of: app.textFields["Title"], toBe: "Food")
     }
 
     func testDeletingTheLastSheetsOpensANewSheetInNoFolder() throws {
@@ -134,10 +150,7 @@ final class FolderDeletionTests: SolvrUITestCase {
     }
 
     private func chooseDeleteFolder(_ name: String, in app: XCUIApplication) {
-        let folder = folderRow(name, in: app)
-        XCTAssertTrue(folder.waitForExistence(timeout: 10))
-        waitForHittability(of: folder, true)
-        folder.rightClick()
+        openFolderMenu(name, in: app)
         let item = app.windows.menuItems["Delete Folder"].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 10))
         item.click()
@@ -147,41 +160,5 @@ final class FolderDeletionTests: SolvrUITestCase {
         let delete = app.sheets.firstMatch.buttons["Delete"]
         XCTAssertTrue(delete.waitForExistence(timeout: 10))
         delete.click()
-    }
-
-    private func folderRow(_ name: String, in app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any)
-            .matching(identifier: AccessibilityIdentifiers.folderRow)
-            .matching(NSPredicate(format: "label == %@", name))
-            .firstMatch
-    }
-
-    private func sheetRow(_ title: String, in app: XCUIApplication) -> XCUIElement {
-        app.buttons
-            .matching(identifier: AccessibilityIdentifiers.sheetRow)
-            .matching(NSPredicate(format: "label BEGINSWITH %@", title))
-            .firstMatch
-    }
-
-    private func writeFolder(_ name: String, _ id: UUID, in isolated: IsolatedApp) throws {
-        let folders = isolated.folder.appending(path: "Folders", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folders, withIntermediateDirectories: true)
-        let record = ["name": name, "created": "2026-01-01T00:00:00.000Z"]
-        try JSONEncoder().encode(record).write(to: folders.appending(path: "\(id.uuidString).json"))
-    }
-
-    private func writeSheet(_ title: String, folder: UUID? = nil, updated: String = "2026-01-01", in isolated: IsolatedApp) throws {
-        let sheets = isolated.folder.appending(path: "Sheets", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: sheets, withIntermediateDirectories: true)
-        let folderLine = folder.map { "\nfolder: \($0.uuidString)" } ?? ""
-        let content = """
-        ---
-        title: "\(title)"
-        created: 2026-01-01T00:00:00.000Z
-        updated: \(updated)T00:00:00.000Z\(folderLine)
-        ---
-
-        """
-        try content.write(to: sheets.appending(path: "\(UUID().uuidString).md"), atomically: true, encoding: .utf8)
     }
 }
