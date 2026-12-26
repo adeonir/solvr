@@ -141,6 +141,7 @@ private struct SheetEditorView: View {
                     .font(.system(size: 22, weight: .bold))
                     .focused($titleFocused)
                     .onSubmit(renameSheet)
+                    .onExitCommand(perform: discardTypedTitle)
                     .padding(.horizontal, 24)
                     .padding(.bottom, 16)
                 SheetTextView(
@@ -199,13 +200,12 @@ private struct SheetEditorView: View {
             if family != fontFamily {
                 fontFamily = family
             }
-            renameSheet()
             loadSheets()
             showSelectedSheet()
             access.mainWindowContentAppeared(createSheet: createSheetUnlessADialogIsOpen)
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in autosave?.flush() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in autosave?.flush() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in saveOpenSheet() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in saveOpenSheet() }
         .onChange(of: selectedID) { showSelectedSheet() }
         .onChange(of: titleFocused) { _, focused in
             if !focused {
@@ -316,6 +316,7 @@ private struct SheetEditorView: View {
 
     private func sidebarRow(_ sheet: StoredSheet) -> some View {
         Button {
+            renameSheet()
             selectedID = sheet.id
         } label: {
             VStack(alignment: .leading, spacing: 4) {
@@ -407,7 +408,7 @@ private struct SheetEditorView: View {
     }
 
     private func createSheet(in folderID: UUID?) {
-        autosave?.flush()
+        saveOpenSheet()
         do {
             let sheet = try store.create(title: "Untitled", folderID: folderID)
             sheets.insert(sheet, at: 0)
@@ -416,6 +417,18 @@ private struct SheetEditorView: View {
         } catch {
             logger.error("Could not create sheet: \(error.localizedDescription)")
         }
+    }
+
+    private func saveOpenSheet() {
+        renameSheet()
+        autosave?.flush()
+    }
+
+    private func discardTypedTitle() {
+        if let sheet = sheets.first(where: { $0.id == selectedID }) {
+            sheetTitle = sheet.title
+        }
+        titleFocused = false
     }
 
     private func renameSheet() {
@@ -429,6 +442,7 @@ private struct SheetEditorView: View {
     }
 
     private func duplicateSheet(_ source: StoredSheet) {
+        renameSheet()
         do {
             let result = try SheetActions(store: store).duplicate(source.id, sheets: sheets, selectedID: selectedID)
             sheets = result.sheets

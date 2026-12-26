@@ -53,6 +53,7 @@ private struct NameTextField: NSViewRepresentable {
         field.delegate = context.coordinator
         field.setAccessibilityLabel("Name")
         field.setAccessibilityIdentifier(AccessibilityIdentifiers.folderNameField)
+        context.coordinator.saveWhenTheWindowOrTheAppCloses(field)
         return field
     }
 
@@ -65,6 +66,7 @@ private struct NameTextField: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextFieldDelegate {
         var finish: (String?) -> Void
         private var isFinished = false
+        private weak var field: NSTextField?
 
         init(finish: @escaping (String?) -> Void) {
             self.finish = finish
@@ -84,6 +86,23 @@ private struct NameTextField: NSViewRepresentable {
 
         func controlTextDidEndEditing(_ notification: Notification) {
             guard let field = notification.object as? NSTextField else { return }
+            end(with: field.stringValue)
+        }
+
+        func saveWhenTheWindowOrTheAppCloses(_ field: NSTextField) {
+            self.field = field
+            let center = NotificationCenter.default
+            center.addObserver(self, selector: #selector(windowWillClose(_:)), name: NSWindow.willCloseNotification, object: nil)
+            center.addObserver(self, selector: #selector(appWillTerminate(_:)), name: NSApplication.willTerminateNotification, object: nil)
+        }
+
+        @objc private func windowWillClose(_ notification: Notification) {
+            guard let field, notification.object as? NSWindow === field.window else { return }
+            end(with: field.stringValue)
+        }
+
+        @objc private func appWillTerminate(_: Notification) {
+            guard let field else { return }
             end(with: field.stringValue)
         }
 

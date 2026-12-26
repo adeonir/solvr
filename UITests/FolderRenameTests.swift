@@ -55,6 +55,27 @@ final class FolderRenameTests: SolvrUITestCase {
         XCTAssertTrue(folderRow("Budgets", in: app).waitForExistence(timeout: 10))
     }
 
+    func testClosingTheWindowOrQuittingDuringARenameKeepsTheTypedName() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        try writeFolder("Budgets", budgets, in: isolated)
+        isolated.launch()
+        let app = isolated.app
+
+        _ = startRenaming("Budgets", in: app)
+        app.typeText("Home")
+        closeFrontWindow(of: app)
+        waitForDisappearance(of: mainWindows(of: app).firstMatch)
+        openSolvrAgain()
+        XCTAssertTrue(folderRow("Home", in: app).waitForExistence(timeout: 10))
+
+        _ = startRenaming("Home", in: app)
+        app.typeText("Trips")
+        quit(app)
+        isolated.launch()
+        XCTAssertTrue(folderRow("Trips", in: app).waitForExistence(timeout: 10))
+    }
+
     func testNewFolderInTheFolderMenuOpensTheDialog() throws {
         let isolated = try isolatedApp()
         defer { isolated.remove() }
