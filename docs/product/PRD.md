@@ -128,4 +128,4 @@ None.
 ## 8. References
 
 - Product positioning: [PRODUCT.md](../../PRODUCT.md)
-- Hi-fi mockup: [Solvr main window](https://claude.ai/artifact/FhzDwfzVV31GPTf6LKWWe9)
+- Hi-fi mockup: the OpenPencil file `Solvr - Mockup.fig`, page `Main window`

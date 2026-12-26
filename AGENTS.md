@@ -14,6 +14,7 @@ Solvr is a beautiful text calculator for Mac. It combines a calculation language
 - `AppTests/` — app-hosted tests for `Solvr`
 - `UITests/` — UI tests for `Solvr`, run against the built app with XCUITest
 - `PRODUCT.md` — the product register: purpose, users, brand personality, design principles
+- `DESIGN.md` — the visual identity: colors, type, shapes, and component looks
 - `GLOSSARY.md` — the language of the product; define every new domain term here
 - `docs/product/PRD.md` — requirements (FR, NFR), scope, assumptions, risks, open questions
 - `docs/adr/` — architecture decision records, one file per decision
@@ -38,6 +39,7 @@ Solvr is a beautiful text calculator for Mac. It combines a calculation language
 - All documents in English.
 - Use the terms defined in `GLOSSARY.md` and prefer the defined term over an `_Avoid_` word for the same concept; an `_Avoid_` word stays free for its other meanings. When a concept has no term, add it to the glossary instead of rotating synonyms.
 - Requirements stay at requirement level. Implementation choices such as the engine, the sync mechanism, or the tracker service enter the documents only when the work asks for them.
+- The mockup sets the visual direction, not exact measures. Where it differs from a macOS pattern, the macOS pattern wins.
 - Every criterion in Expected behavior states an observable behavior of the running app; a guarantee about the test suite belongs in Testing decisions.
 - Record only what was said. No gap filling with assumptions, and flag each assumption. Documents carry no chat references.
 - Assign an ID to every new requirement: the next free number in its list (FR for functional, NFR for non-functional).
