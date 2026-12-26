@@ -77,6 +77,31 @@ final class MainWindowTests: SolvrUITestCase {
         }
     }
 
+    func testOpeningSolvrAgainShowsASheetFileChangedWhileTheWindowWasClosed() throws {
+        let isolated = try isolatedApp()
+        defer { isolated.remove() }
+        let file = try writeSheet("Rent", in: isolated)
+        isolated.launch()
+        let app = isolated.app
+        waitForValue(of: app.textFields["Title"], toBe: "Rent")
+        typeInSheet("2 + 3", of: app)
+
+        closeFrontWindow(of: app)
+        waitForDisappearance(of: mainWindows(of: app).firstMatch)
+        let saved = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertTrue(saved.contains("2 + 3"))
+        try saved
+            .replacingOccurrences(of: "2 + 3", with: "4 + 5")
+            .replacingOccurrences(of: "\"Rent\"", with: "\"Home\"")
+            .write(to: file, atomically: true, encoding: .utf8)
+        openSolvrAgain()
+
+        XCTAssertTrue(mainWindows(of: app).firstMatch.waitForExistence(timeout: 10))
+        waitForValue(of: app.textFields["Title"], toBe: "Home")
+        XCTAssertEqual(sheetText(of: app), "4 + 5")
+        XCTAssertTrue(app.staticTexts["Total 9"].waitForExistence(timeout: 10))
+    }
+
     private func contentOfTheAddedSheet(in isolated: IsolatedApp) throws -> String {
         let sheets = isolated.folder.appending(path: "Sheets", directoryHint: .isDirectory)
         let contents = try FileManager.default.contentsOfDirectory(at: sheets, includingPropertiesForKeys: nil)

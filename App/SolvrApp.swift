@@ -199,18 +199,13 @@ private struct SheetEditorView: View {
             if family != fontFamily {
                 fontFamily = family
             }
+            renameSheet()
             loadSheets()
-            openSheet()
+            showSelectedSheet()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in autosave?.flush() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in autosave?.flush() }
-        .onChange(of: selectedID) { _, id in
-            guard let sheet = sheets.first(where: { $0.id == id }) else { return }
-            sheetText = sheet.text
-            sheetTitle = sheet.title
-            lastOpenedSheet.record(sheet.id)
-            openSheet()
-        }
+        .onChange(of: selectedID) { showSelectedSheet() }
         .onChange(of: titleFocused) { _, focused in
             if !focused {
                 renameSheet()
@@ -535,6 +530,14 @@ private struct SheetEditorView: View {
         } catch {
             logger.error("Could not create sheet: \(error.localizedDescription)")
         }
+    }
+
+    private func showSelectedSheet() {
+        guard let sheet = sheets.first(where: { $0.id == selectedID }) else { return }
+        sheetText = sheet.text
+        sheetTitle = sheet.title
+        lastOpenedSheet.record(sheet.id)
+        openSheet()
     }
 
     private func openSheet() {
