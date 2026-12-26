@@ -17,7 +17,6 @@ struct FolderNameField: View {
             .padding(.horizontal, 8)
             .frame(height: 24)
             .background(colors.background, in: RoundedRectangle(cornerRadius: 6))
-            // The strokes sit outside the field, as a focus ring does.
             .overlay {
                 RoundedRectangle(cornerRadius: 9.5)
                     .stroke(Color.accentColor.opacity(0.35), lineWidth: 3)
