@@ -32,9 +32,9 @@ We will store each folder as one JSON file in a `Folders` folder next to the `Sh
 ## References
 
 - [docs/product/PRD.md](../product/PRD.md), FR-8, FR-15, FR-16, FR-26
-- [docs/intents/002-keep-and-reuse-saved-sheets.md](../intents/002-keep-and-reuse-saved-sheets.md)
-- [docs/intents/014-sync-sheets-and-folders.md](../intents/014-sync-sheets-and-folders.md)
-- [docs/intents/015-exchange-sheets-as-text.md](../intents/015-exchange-sheets-as-text.md)
+- [Intent 002: Keep and reuse saved sheets](https://linear.app/adeonir-labs/document/intent-002-keep-and-reuse-saved-sheets-cd646abfdd70)
+- [Intent 014: Keep sheets and folders synced](https://linear.app/adeonir-labs/document/intent-014-keep-sheets-and-folders-synced-b9eddae62cbd)
+- [Intent 015: Export and import sheets as text](https://linear.app/adeonir-labs/document/intent-015-export-and-import-sheets-as-text-f53cd1ac8fb9)
 
 ## Sources
 

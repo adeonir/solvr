@@ -21,7 +21,7 @@ We will write the application in Swift.
 ## References
 
 - [docs/product/PRD.md](../product/PRD.md), NFR-3
-- [docs/intents/001-calculate-everyday-expressions.md](../intents/001-calculate-everyday-expressions.md)
+- [Intent 001: Calculate everyday expressions correctly](https://linear.app/adeonir-labs/document/intent-001-calculate-everyday-expressions-correctly-8ab18a72d392)
 
 ## Sources
 

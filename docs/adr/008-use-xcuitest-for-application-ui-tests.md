@@ -25,7 +25,7 @@ We will write UI tests of the application with XCUITest, and run them against th
 ## References
 
 - [docs/adr/005-use-swift-testing-for-application-tests.md](005-use-swift-testing-for-application-tests.md)
-- [docs/intents/008-access-the-app-during-work.md](../intents/008-access-the-app-during-work.md)
+- [Intent 008: Access the app during work](https://linear.app/adeonir-labs/document/intent-008-access-the-app-during-work-525a5a132389)
 
 ## Sources
 

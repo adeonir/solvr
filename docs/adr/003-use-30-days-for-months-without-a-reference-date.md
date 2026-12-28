@@ -25,7 +25,7 @@ We will convert a month to 30 days when the duration has no reference date.
 
 ## References
 
-- [docs/intents/001-calculate-everyday-expressions.md](../intents/001-calculate-everyday-expressions.md)
+- [Intent 001: Calculate everyday expressions correctly](https://linear.app/adeonir-labs/document/intent-001-calculate-everyday-expressions-correctly-8ab18a72d392)
 
 ## Sources
 

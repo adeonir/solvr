@@ -28,7 +28,7 @@ We will use the Foundation `Decimal` type for numeric values.
 ## References
 
 - [docs/adr/004-use-swift-for-the-application.md](004-use-swift-for-the-application.md)
-- [docs/intents/001-calculate-everyday-expressions.md](../intents/001-calculate-everyday-expressions.md)
+- [Intent 001: Calculate everyday expressions correctly](https://linear.app/adeonir-labs/document/intent-001-calculate-everyday-expressions-correctly-8ab18a72d392)
 - https://developer.apple.com/documentation/foundation/nsdecimalnumber
 
 ## Sources

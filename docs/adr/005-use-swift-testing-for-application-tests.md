@@ -28,7 +28,7 @@ We will write the application tests with Swift Testing, at the evaluator and at 
 ## References
 
 - [docs/adr/004-use-swift-for-the-application.md](004-use-swift-for-the-application.md)
-- [docs/intents/001-calculate-everyday-expressions.md](../intents/001-calculate-everyday-expressions.md)
+- [Intent 001: Calculate everyday expressions correctly](https://linear.app/adeonir-labs/document/intent-001-calculate-everyday-expressions-correctly-8ab18a72d392)
 - https://github.com/swiftlang/swift-testing
 
 ## Sources

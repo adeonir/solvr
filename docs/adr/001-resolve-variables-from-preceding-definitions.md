@@ -25,7 +25,7 @@ We will resolve each variable reference to its nearest preceding definition in t
 
 ## References
 
-- [docs/intents/001-calculate-everyday-expressions.md](../intents/001-calculate-everyday-expressions.md)
+- [Intent 001: Calculate everyday expressions correctly](https://linear.app/adeonir-labs/document/intent-001-calculate-everyday-expressions-correctly-8ab18a72d392)
 - [GLOSSARY.md](../../GLOSSARY.md#language)
 
 ## Sources
