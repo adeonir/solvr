@@ -67,6 +67,9 @@ xcodebuild -project Solvr.xcodeproj -scheme Solvr -configuration Release -destin
 
 app=.build/release/Build/Products/Release/Solvr.app
 
+documents=$(find "$app/Contents/Resources" -name '*.md')
+[ -z "$documents" ] || fail "the app contains Markdown files: $documents"
+
 sign_code() {
     identity=$1
     path=$2

@@ -53,7 +53,9 @@ targets:
     type: application
     platform: macOS
     sources:
-      - App
+      - path: App
+        excludes:
+          - "**/*.md"
     dependencies:
       - target: Core
       - package: Sparkle
