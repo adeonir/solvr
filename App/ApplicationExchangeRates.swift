@@ -76,6 +76,7 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)
+        _ = updateModel
         let isLoginLaunch = Self.isLoginLaunch()
         // SwiftUI attaches the content of a new launch window only after this method returns.
         DispatchQueue.main.async {

@@ -46,6 +46,10 @@ final class TestUpdater: Updater {
         delegate?.updaterDidShowUpdateWindow()
     }
 
+    func becomeReadyToInstall(version: String) {
+        delegate?.updaterIsReadyToInstall(version: version)
+    }
+
     func finishCheck() {
         delegate?.updaterDidFinishCheck()
     }
@@ -290,6 +294,112 @@ struct UpdatesSettingsTests {
         #expect(!textsAfterClose.contains("Checking for updates…"))
         #expect(!textsAfterClose.contains("Solvr is up to date."))
         #expect(!textsAfterClose.contains("Could not check for updates."))
+    }
+
+    @Test func aDownloadedVersionShowsReadyToInstall() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+
+        updater.becomeReadyToInstall(version: "0.3.0")
+
+        #expect(model.state == .ready(version: "0.3.0"))
+        #expect(shownTexts(view).contains("Solvr 0.3.0 is ready to install."))
+    }
+
+    @Test func aFailedCheckLeavesAReadyVersionInTheTab() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+
+        updater.becomeReadyToInstall(version: "0.3.0")
+        updater.fail(message: "The Internet connection appears to be offline.")
+        updater.finishCheck()
+
+        #expect(model.state == .ready(version: "0.3.0"))
+        let texts = shownTexts(view)
+        #expect(texts.contains("Solvr 0.3.0 is ready to install."))
+        #expect(!texts.contains("Could not check for updates."))
+    }
+
+    @Test func aReadyVersionStaysUntilANewerOneIsReady() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        updater.becomeReadyToInstall(version: "0.3.0")
+
+        updater.findNoNewerVersion()
+        #expect(model.state == .ready(version: "0.3.0"))
+
+        updater.needNewerMacOS(version: "0.4.0")
+        #expect(model.state == .ready(version: "0.3.0"))
+
+        updater.showUpdateWindow()
+        #expect(model.state == .ready(version: "0.3.0"))
+
+        updater.becomeReadyToInstall(version: "0.4.0")
+        #expect(model.state == .ready(version: "0.4.0"))
+    }
+
+    @Test func theMenuCommandOpensAReadyVersionWithoutStartingACheck() throws {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let probe = try UpdateModelProbe()
+        let commands = MainWindowCommands(access: probe.coordinator, updateModel: model)
+        let view = HostedView(UpdatesSettingsView(model: model))
+        updater.becomeReadyToInstall(version: "0.3.0")
+
+        commands.checkForUpdates()
+
+        #expect(probe.coordinator.selectedSettingsTab == .updates)
+        #expect(probe.didOpenSettings)
+        #expect(updater.checkCount == 0)
+        #expect(model.state == .ready(version: "0.3.0"))
+        #expect(shownTexts(view).contains("Solvr 0.3.0 is ready to install."))
+    }
+
+    @Test func clickingCheckDuringABackgroundCheckDefersTheManualCheck() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+        updater.canCheck = false
+
+        #expect(model.canCheckForUpdates)
+        model.checkForUpdates()
+
+        #expect(model.state == .checking)
+        #expect(shownTexts(view).contains("Checking for updates…"))
+        #expect(updater.checkCount == 0)
+        let checkingButton = accessibilityElement(identifier: AccessibilityIdentifiers.updatesCheckForUpdatesButton, in: view)
+        #expect(!isEnabled(checkingButton))
+
+        updater.canCheck = true
+        updater.finishCheck()
+
+        #expect(updater.checkCount == 1)
+        #expect(model.state == .checking)
+
+        updater.findNoNewerVersion()
+        updater.finishCheck()
+
+        #expect(model.state == .upToDate)
+        let finishedButton = accessibilityElement(identifier: AccessibilityIdentifiers.updatesCheckForUpdatesButton, in: view)
+        #expect(isEnabled(finishedButton))
+    }
+
+    @Test func aBackgroundCheckThatLeavesAVersionReadyShowsReadyInsteadOfRunningTheManualCheck() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+        updater.canCheck = false
+
+        model.checkForUpdates()
+        updater.becomeReadyToInstall(version: "0.3.0")
+        updater.canCheck = true
+        updater.finishCheck()
+
+        #expect(updater.checkCount == 0)
+        #expect(model.state == .ready(version: "0.3.0"))
+        #expect(shownTexts(view).contains("Solvr 0.3.0 is ready to install."))
     }
 
     @Test func aStartConfigurationErrorDisablesTheButtonAndTheOption() {
