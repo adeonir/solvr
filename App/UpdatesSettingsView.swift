@@ -68,6 +68,11 @@ struct UpdatesSettingsView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier(AccessibilityIdentifiers.updatesFailureReason)
             }
+        case let .ready(version):
+            Text("Solvr \(version) is ready to install.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier(AccessibilityIdentifiers.updatesState)
         }
     }
 }
