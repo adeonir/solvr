@@ -100,6 +100,10 @@ final class UpdateModel: UpdaterDelegate {
         state = .idle
     }
 
+    func updaterDidChangeAutomaticUpdates(isOn: Bool) {
+        isAutomaticUpdatesOn = isOn
+    }
+
     func updaterDidFinishCheck() {
         if pendingCheck, !isReady {
             if updater.canCheck {

@@ -31,6 +31,7 @@ protocol UpdaterDelegate: AnyObject {
     func updaterIsReadyToInstall(version: String)
     func updaterDidShowUpdateWindow()
     func updaterDidFinishCheck()
+    func updaterDidChangeAutomaticUpdates(isOn: Bool)
 }
 
 /// An updater that never checks, downloads, or installs a version.
