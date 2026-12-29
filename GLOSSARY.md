@@ -29,6 +29,10 @@ _Avoid_: global shortcut
 **Launch at Login**:
 The option that opens the app when the user logs in to macOS. It is off by default, and available only when the app runs from `/Applications`.
 
+**Automatic Updates**:
+The option that lets the app look for a new version once a day, download it in the background, and install it when the user quits the app. It is on by default, and the user can still check for a new version by hand when it is off.
+_Avoid_: auto-update, background updates
+
 **Expression**:
 One line of a sheet that evaluates to a result.
 _Avoid_: calculation, formula, line
