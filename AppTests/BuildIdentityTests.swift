@@ -36,4 +36,17 @@ struct BuildIdentityTests {
             #expect(flags & SecCodeSignatureFlags.adhoc.rawValue != 0)
         }
     }
+
+    @Test func appConfiguresSparkleUpdates() throws {
+        let feed = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String
+        let publicKey = try #require(Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String)
+        #expect(feed == "https://github.com/adeonir/solvr/releases/latest/download/appcast.xml")
+        #expect(publicKey == "TQ0gaizvk5snPqMrBfZZkxOS4mBauh2LmBoY6WutrCg=")
+        #expect(Data(base64Encoded: publicKey)?.count == 32)
+        #expect(Bundle.main.object(forInfoDictionaryKey: "SURequireSignedFeed") as? Bool == true)
+        #expect(Bundle.main.object(forInfoDictionaryKey: "SUVerifyUpdateBeforeExtraction") as? Bool == true)
+        #expect(Bundle.main.object(forInfoDictionaryKey: "SUEnableAutomaticChecks") as? Bool == true)
+        #expect(Bundle.main.object(forInfoDictionaryKey: "SUAutomaticallyUpdate") as? Bool == true)
+        #expect(Bundle.main.object(forInfoDictionaryKey: "SUSignedFeedFailureExpirationInterval") as? Int == 0)
+    }
 }

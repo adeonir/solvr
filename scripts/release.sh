@@ -48,18 +48,39 @@ xcodebuild -project Solvr.xcodeproj -scheme Solvr -configuration Release -destin
 
 app=.build/release/Build/Products/Release/Solvr.app
 
-# Nested code first, then the app; --deep is deprecated for signing.
-if [ -n "${DEVELOPER_ID_IDENTITY:-}" ]; then
+sign_code() {
+    identity=$1
+    path=$2
+    if [ "$identity" = "-" ]; then
+        codesign --force --sign - --timestamp=none "$path"
+    else
+        codesign --force --options runtime --timestamp --sign "$identity" "$path"
+    fi
+}
+
+sign_embedded_code() {
+    identity=$1
+    # Nested code first, then each framework and the app; --deep is deprecated for signing.
     for framework in "$app"/Contents/Frameworks/*.framework; do
-        codesign --force --options runtime --timestamp --sign "$DEVELOPER_ID_IDENTITY" "$framework"
+        if [ -d "$framework/Versions/B/XPCServices" ]; then
+            for nested in \
+                "$framework/Versions/B/XPCServices/Downloader.xpc" \
+                "$framework/Versions/B/XPCServices/Installer.xpc" \
+                "$framework/Versions/B/Updater.app" \
+                "$framework/Versions/B/Autoupdate"; do
+                sign_code "$identity" "$nested"
+            done
+        fi
+        sign_code "$identity" "$framework"
     done
-    codesign --force --options runtime --timestamp --sign "$DEVELOPER_ID_IDENTITY" "$app"
+    sign_code "$identity" "$app"
+}
+
+if [ -n "${DEVELOPER_ID_IDENTITY:-}" ]; then
+    sign_embedded_code "$DEVELOPER_ID_IDENTITY"
 else
     # Library validation needs a Team ID, which an ad-hoc signature lacks, so an ad-hoc app with the hardened runtime cannot load the embedded Core framework.
-    for framework in "$app"/Contents/Frameworks/*.framework; do
-        codesign --force --sign - --timestamp=none "$framework"
-    done
-    codesign --force --sign - --timestamp=none "$app"
+    sign_embedded_code -
 fi
 codesign --verify --strict --verbose=2 "$app"
 

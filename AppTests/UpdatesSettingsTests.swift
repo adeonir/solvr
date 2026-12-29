@@ -27,6 +27,27 @@ final class TestUpdater: Updater {
 
     func check() {
         checkCount += 1
+        delegate?.updaterDidStartCheck()
+    }
+
+    func findNoNewerVersion() {
+        delegate?.updaterDidFindNoNewerVersion()
+    }
+
+    func needNewerMacOS(version: String) {
+        delegate?.updaterNeedsNewerMacOS(version: version)
+    }
+
+    func fail(message: String) {
+        delegate?.updaterDidFail(message: message)
+    }
+
+    func showUpdateWindow() {
+        delegate?.updaterDidShowUpdateWindow()
+    }
+
+    func finishCheck() {
+        delegate?.updaterDidFinishCheck()
     }
 
     func restartToUpdate() {
@@ -72,6 +93,15 @@ struct UpdatesSettingsTests {
         }
         return view.window.contentView
             .map { collect($0).first { $0.value(forKey: "accessibilityIdentifier") as? String == identifier } } ?? nil
+    }
+
+    private func shownTexts(_ view: HostedView) -> [String] {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        return view.texts
+    }
+
+    private func isEnabled(_ element: NSObject?) -> Bool {
+        (element?.value(forKey: "accessibilityEnabled") as? NSNumber)?.boolValue ?? false
     }
 
     private func makeUpdater(available: Bool = false) -> TestUpdater {
@@ -148,6 +178,7 @@ struct UpdatesSettingsTests {
         #expect(probe.didOpenSettings)
         #expect(updater.checkCount == 1)
 
+        updater.finishCheck()
         model.checkForUpdates()
 
         #expect(updater.checkCount == 2)
@@ -172,5 +203,114 @@ struct UpdatesSettingsTests {
         #expect(!delegate.updateModel.canCheckForUpdates)
         #expect(!delegate.updateModel.canSetAutomaticUpdates)
         #expect(delegate.updateModel.isAutomaticUpdatesOn)
+    }
+
+    @Test func clickingCheckShowsCheckingAndDisablesTheButtonUntilTheCheckEnds() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+
+        model.checkForUpdates()
+
+        #expect(model.state == .checking)
+        #expect(shownTexts(view).contains("Checking for updates…"))
+        let checkingButton = accessibilityElement(identifier: AccessibilityIdentifiers.updatesCheckForUpdatesButton, in: view)
+        #expect(!isEnabled(checkingButton))
+
+        updater.findNoNewerVersion()
+
+        #expect(model.state == .upToDate)
+        #expect(shownTexts(view).contains("Solvr is up to date."))
+        let resultButton = accessibilityElement(identifier: AccessibilityIdentifiers.updatesCheckForUpdatesButton, in: view)
+        #expect(!isEnabled(resultButton))
+
+        updater.finishCheck()
+
+        #expect(model.state == .upToDate)
+        let finishedButton = accessibilityElement(identifier: AccessibilityIdentifiers.updatesCheckForUpdatesButton, in: view)
+        #expect(isEnabled(finishedButton))
+    }
+
+    @Test func aFailedCheckShowsTheReasonAndEnablesTheButtonAgain() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+        let reason = "The Internet connection appears to be offline."
+
+        model.checkForUpdates()
+        updater.fail(message: reason)
+        updater.finishCheck()
+
+        #expect(model.state == .failed(message: reason))
+        let texts = shownTexts(view)
+        let heading = texts.firstIndex(of: "Could not check for updates.")
+        let detail = texts.firstIndex(of: reason)
+        #expect(heading != nil)
+        #expect(detail != nil)
+        if let heading, let detail {
+            #expect(heading < detail)
+        }
+        #expect(!texts.contains("Solvr 0.3.0 is ready to install."))
+        let button = accessibilityElement(identifier: AccessibilityIdentifiers.updatesCheckForUpdatesButton, in: view)
+        #expect(isEnabled(button))
+    }
+
+    @Test func aNewerMacOSNeededShowsTheVersionInsteadOfUpToDate() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+
+        model.checkForUpdates()
+        updater.needNewerMacOS(version: "0.3.0")
+        updater.finishCheck()
+
+        #expect(model.state == .needsNewerMacOS(version: "0.3.0"))
+        let texts = shownTexts(view)
+        #expect(texts.contains("Solvr 0.3.0 needs a newer version of macOS."))
+        #expect(!texts.contains("Solvr is up to date."))
+    }
+
+    @Test func anUpdateWindowLeavesTheTabWithoutStateWhenItCloses() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+
+        model.checkForUpdates()
+        updater.showUpdateWindow()
+
+        #expect(model.state == .idle)
+        let textsWhileShown = shownTexts(view)
+        #expect(!textsWhileShown.contains("Checking for updates…"))
+        #expect(!textsWhileShown.contains("Solvr is up to date."))
+
+        updater.finishCheck()
+
+        #expect(model.state == .idle)
+        let textsAfterClose = shownTexts(view)
+        #expect(!textsAfterClose.contains("Checking for updates…"))
+        #expect(!textsAfterClose.contains("Solvr is up to date."))
+        #expect(!textsAfterClose.contains("Could not check for updates."))
+    }
+
+    @Test func aStartConfigurationErrorDisablesTheButtonAndTheOption() {
+        let updater = makeUpdater(available: true)
+        updater.startError = UpdaterTestError()
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+
+        #expect(!model.isEnabled)
+        #expect(!model.canCheckForUpdates)
+        #expect(!model.canSetAutomaticUpdates)
+        #expect(updater.startCount == 1)
+        let button = accessibilityElement(identifier: AccessibilityIdentifiers.updatesCheckForUpdatesButton, in: view)
+        let toggle = accessibilityElement(identifier: AccessibilityIdentifiers.updatesAutomaticUpdatesToggle, in: view)
+        #expect(!isEnabled(button))
+        #expect(!isEnabled(toggle))
+
+        model.checkForUpdates()
+        model.setAutomaticUpdates(true)
+
+        #expect(updater.checkCount == 0)
+        #expect(updater.automaticUpdatesValues.isEmpty)
     }
 }

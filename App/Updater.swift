@@ -1,5 +1,14 @@
 import Foundation
 
+struct UpdaterSelection {
+    let isDebugBuild: Bool
+    let environment: [String: String]
+
+    var usesSparkle: Bool {
+        !isDebugBuild && environment[LaunchData.folderVariable] == nil
+    }
+}
+
 @MainActor
 protocol Updater: AnyObject {
     var installedVersion: String { get }
