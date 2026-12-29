@@ -24,16 +24,17 @@ Solvr is a beautiful text calculator for Mac. It combines a calculation language
 - The app and `Core` target macOS 26.0 or later and build with Xcode 27 or later.
 - Generate the Xcode project with `xcodegen generate`, then build with `xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' build`.
 - Test with `xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' test`. On a machine without the team's Apple Development certificate, append `CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Automatic`. For the full suite, run `scripts/test-all.sh`, which builds once and runs the four `scripts/ci-test-selection.py` selections in sequence.
-- A `UITests` run takes over the screen, keyboard and mouse, so scope it and run one at a time; `UITests/AGENTS.md` holds the cheap path and the constraints.
+- A `UITests` run takes over the screen, keyboard and mouse, so scope it with `scripts/test-ui.sh <Suite>` and run one at a time; `UITests/AGENTS.md` holds the cheap path and the constraints.
 - Judge a test run by the exit status of `xcodebuild`, with `set -o pipefail` when the output is piped, and by a nonzero count in each Swift Testing line `Test run with <N> tests`. `UITests` reports through the XCTest line `Executed <N> tests`.
 - The app lands in Xcode's default DerivedData folder: `~/Library/Developer/Xcode/DerivedData/Solvr-<hash>/Build/Products/Debug/Solvr.app`. The hash differs per machine; print the exact folder with `xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' -showBuildSettings | grep BUILT_PRODUCTS_DIR`.
-- To see a visual change, launch the app with `open <BUILT_PRODUCTS_DIR>/Solvr.app`, open Settings with `osascript -e 'tell application "System Events" to keystroke "," using command down'` when the change is there, capture the screen with `screencapture -x <file>.png`, and read the image. The capture needs the macOS Screen Recording permission for the terminal.
+- To see a visual change, build the `Solvr` scheme, run `scripts/capture-window.sh <Main|General|Appearance|Updates> <file.png>`, and read the image. It captures only that window of the Debug build, with temporary data, and accepts launch arguments such as `-appearanceMode Dark`. The terminal needs the macOS Screen Recording and Accessibility permissions.
 
 ## CI
 
 - `.github/workflows/ci.yml` runs on each push to a pull request, and a new push cancels the run of the previous commit. A pull request that changes only Markdown files, `docs/`, or `pages/` starts no run, and neither does a push to `main`.
 - The run uses 4 `xcode-27` machines at the same time. Each one installs XcodeGen and swiftformat, checks formatting with `swiftformat App Core CoreTests AppTests UITests --lint`, generates the project, builds, and runs its part of the tests.
 - `scripts/ci-test-selection.py` splits the `UITests` suites over the machines by their number of tests and finds a new suite by itself, as long as its class inherits directly from `SolvrUITestCase`. Machine 1 also runs `CoreTests`, `AppTests`, and any suite the script does not find.
+- A machine whose tests fail keeps its result bundle for 7 days as the artifact `test-results-<machine>`. Download it with `gh run download <run id>`, unpack it with `ditto -x -k`, and read it with `scripts/test-results.sh`.
 - A change to a build or test entry point updates the workflow in the same branch.
 
 ## Conventions

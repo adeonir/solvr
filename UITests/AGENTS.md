@@ -6,16 +6,11 @@ Facts about the `UITests` target that the app and the other test targets do not 
 
 - XCUITest drives the logged-in desktop session: it activates the app under test, moves the pointer and types. There is no headless mode, a locked or sleeping screen fails the run, and whoever is at the Mac loses the screen, keyboard and mouse for its duration.
 - Only one run can own the machine. Two runs at once, from another agent or another checkout, take the front away from each other and fail every assertion that needs an app frontmost.
-- LaunchServices routes `open` and the reopen AppleEvent by bundle identifier, so any running Solvr captures them, including one left by an earlier run from `.build/DerivedData`. Quit every instance before a run.
+- LaunchServices routes `open` and the reopen AppleEvent by bundle identifier, so any running Solvr captures them, including one left by an earlier run from `.build/DerivedData`. `scripts/test-ui.sh` and `scripts/test-all.sh` stop when one is running; ask its owner to quit it, and never quit the installed app yourself.
 
 ## Runs stay cheap
 
-- Build once with `xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' build-for-testing`, then run with `test-without-building` and `-only-testing:`, so a run does not rebuild:
-
-  ```bash
-  xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' test-without-building -only-testing:UITests/<Class>/<testMethod>
-  ```
-
+- Run suites or single tests with `scripts/test-ui.sh <Suite>[/<testMethod>]...`. It builds once for all of them, then prints the result bundle, the counts and the failing cases.
 - Run only the tests the change reaches, once per version of the test code. A failure is read from the result bundle, not provoked again.
 - The full run belongs to CI and to the branch that integrates the work, not to each change along the way.
 

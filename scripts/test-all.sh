@@ -7,6 +7,8 @@ set -euo pipefail
 
 cd "${0:A:h}/.."
 
+scripts/require-no-solvr.sh
+
 xcodegen generate
 xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' build-for-testing CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Automatic
 
