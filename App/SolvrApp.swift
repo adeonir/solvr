@@ -28,16 +28,11 @@ struct SolvrApp: App {
                 .onChange(of: modeName, initial: true) { applyAppearance() }
         }
         .defaultSize(width: 648, height: 498)
-        .commands { MainWindowCommands(access: appDelegate.access) }
+        .commands { MainWindowCommands(access: appDelegate.access, updateModel: appDelegate.updateModel) }
 
         Settings {
-            TabView {
-                PrecisionSettingsView(access: appDelegate.access)
-                    .tabItem { Label("General", systemImage: "gearshape") }
-                AppearanceSettingsView()
-                    .tabItem { Label("Appearance", systemImage: "circle.lefthalf.filled") }
-            }
-            .onChange(of: modeName, initial: true) { applyAppearance() }
+            SettingsTabs(access: appDelegate.access, updateModel: appDelegate.updateModel)
+                .onChange(of: modeName, initial: true) { applyAppearance() }
         }
     }
 }

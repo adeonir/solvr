@@ -63,7 +63,7 @@ Must Have, Should Have, and Could Have state how much a requirement matters to t
 - FR-12 The mode is Light, Dark, or Auto. Auto follows the appearance of macOS.
 - FR-33 The default theme uses the Apple colors and has a light version and a dark version. The theme colors the whole window.
 - FR-9 The app shows in the Dock. The Show in Menu Bar option adds a menu bar icon without removing the Dock icon, and turning the option off takes the icon away. The option is off by default. The menu of the menu bar icon opens the window, opens Settings, and quits the app.
-- FR-13 The app is distributed by direct download and by Homebrew. The app updates itself automatically.
+- FR-13 The app is distributed by direct download and by Homebrew. The app updates itself automatically: it looks for a new version once a day, downloads it in the background, and installs it when the user quits the app. Settings has an Updates tab with the installed version, the state of the update, a button to check now, and the Automatic Updates option, which is on by default and turns the automatic checks and downloads off.
 
 ### Should Have
 

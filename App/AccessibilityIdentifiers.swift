@@ -17,4 +17,10 @@ enum AccessibilityIdentifiers {
     static let folderNameField = "folderNameField"
     static let sheetRow = "sheetRow"
     static let areaBelowFolders = "areaBelowFolders"
+    static let updatesTab = "updatesTab"
+    static let updatesInstalledVersion = "updatesInstalledVersion"
+    static let updatesCheckForUpdatesButton = "updatesCheckForUpdatesButton"
+    static let updatesState = "updatesState"
+    static let updatesFailureReason = "updatesFailureReason"
+    static let updatesAutomaticUpdatesToggle = "updatesAutomaticUpdatesToggle"
 }

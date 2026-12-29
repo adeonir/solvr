@@ -62,6 +62,7 @@ final class AccessCoordinator {
     private(set) var launchAtLoginStatus: LoginItemStatus
     private(set) var launchAtLoginFailure: LaunchAtLoginFailure?
     private(set) var isShowInMenuBarOn: Bool
+    var selectedSettingsTab: SettingsTab = .general
 
     var isLaunchAtLoginAvailable: Bool {
         loginItem.isInApprovedLocation
@@ -157,6 +158,11 @@ final class AccessCoordinator {
     func openSettingsWindow() {
         presentation.activateApp()
         openSettings?()
+    }
+
+    func openSettingsWindow(on tab: SettingsTab) {
+        selectedSettingsTab = tab
+        openSettingsWindow()
     }
 
     func setShowInMenuBar(_ isOn: Bool) {

@@ -46,6 +46,21 @@ final class ApplicationExchangeRates: NSObject {
 @MainActor
 final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     let mainWindows = SceneMainWindowPresentation()
+    private(set) lazy var updateModel = UpdateModel(updater: Self.makeUpdater())
+
+    private static func makeUpdater() -> Updater {
+        #if DEBUG
+            let isDebugBuild = true
+        #else
+            let isDebugBuild = false
+        #endif
+        let selection = UpdaterSelection(
+            isDebugBuild: isDebugBuild,
+            environment: ProcessInfo.processInfo.environment
+        )
+        return selection.usesSparkle ? SparkleUpdater() : UnavailableUpdater()
+    }
+
     private(set) lazy var access: AccessCoordinator = {
         let menuBarIcon = SystemMenuBarIcon()
         let coordinator = AccessCoordinator(
@@ -61,6 +76,7 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)
+        _ = updateModel
         let isLoginLaunch = Self.isLoginLaunch()
         // SwiftUI attaches the content of a new launch window only after this method returns.
         DispatchQueue.main.async {
