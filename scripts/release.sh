@@ -9,10 +9,23 @@ fail() {
 }
 
 skip_checks=false
-for arg in "$@"; do
-    case "$arg" in
-        --skip-checks) skip_checks=true ;;
-        *) fail "unknown argument: $arg" ;;
+notes_file=
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --skip-checks)
+            skip_checks=true
+            shift
+            ;;
+        --notes-file)
+            [ $# -ge 2 ] || fail "--notes-file needs a path"
+            notes_file=$2
+            shift 2
+            ;;
+        --notes-file=*)
+            notes_file=${1#--notes-file=}
+            shift
+            ;;
+        *) fail "unknown argument: $1" ;;
     esac
 done
 
@@ -32,6 +45,12 @@ if [ -n "${DEVELOPER_ID_IDENTITY:-}" ] && [ -z "${NOTARY_KEYCHAIN_PROFILE:-}" ];
 fi
 if [ -z "${DEVELOPER_ID_IDENTITY:-}" ] && [ -n "${NOTARY_KEYCHAIN_PROFILE:-}" ]; then
     fail "NOTARY_KEYCHAIN_PROFILE is set but DEVELOPER_ID_IDENTITY is not; set both or neither"
+fi
+
+if [ -n "${DEVELOPER_ID_IDENTITY:-}" ]; then
+    [ -n "$notes_file" ] || fail "release notes are required with Developer ID signing; pass --notes-file <path>"
+    [ -f "$notes_file" ] || fail "release notes file not found: $notes_file"
+    [ -s "$notes_file" ] || fail "release notes file is empty: $notes_file"
 fi
 
 version=$(sed -n 's/^ *MARKETING_VERSION: *"\(.*\)"/\1/p' project.yml)
@@ -100,6 +119,26 @@ fi
 
 mkdir -p dist
 zip="dist/Solvr-$version.zip"
+feed="dist/appcast.xml"
 rm -f "$zip"
 ditto -c -k --keepParent "$app" "$zip"
 echo "built $zip"
+
+rm -f "$feed"
+if [ -n "${DEVELOPER_ID_IDENTITY:-}" ]; then
+    sparkle_bin=.build/release/SourcePackages/artifacts/sparkle/Sparkle/bin
+    [ -x "$sparkle_bin/generate_appcast" ] || fail "Sparkle's generate_appcast was not found at $sparkle_bin"
+    archives=.build/release/appcast
+    rm -rf "$archives"
+    mkdir -p "$archives"
+    cp "$zip" "$archives/Solvr-$version.zip"
+    cp "$notes_file" "$archives/Solvr-$version.md"
+    "$sparkle_bin/generate_appcast" \
+        --account solvr \
+        --embed-release-notes \
+        --download-url-prefix "https://github.com/adeonir/solvr/releases/download/v$version/" \
+        -o "$feed" \
+        "$archives" || fail "could not sign the update feed"
+    [ -s "$feed" ] || fail "the update feed was not written"
+    echo "built $feed"
+fi
