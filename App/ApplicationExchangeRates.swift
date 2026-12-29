@@ -46,6 +46,8 @@ final class ApplicationExchangeRates: NSObject {
 @MainActor
 final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     let mainWindows = SceneMainWindowPresentation()
+    private(set) lazy var updateModel = UpdateModel(updater: UnavailableUpdater())
+
     private(set) lazy var access: AccessCoordinator = {
         let menuBarIcon = SystemMenuBarIcon()
         let coordinator = AccessCoordinator(

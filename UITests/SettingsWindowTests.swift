@@ -17,6 +17,34 @@ final class SettingsWindowTests: SolvrUITestCase {
         XCTAssertEqual(mainWindows(of: app).count, 1)
     }
 
+    func testCheckForUpdatesInTheSolvrMenuShowsTheUpdatesTab() {
+        let settings = settingsWindow(of: app)
+        let general = settings.buttons["General"]
+        let appearance = settings.buttons["Appearance"]
+        let updates = settings.buttons["Updates"]
+        let version = settings.staticTexts[AccessibilityIdentifiers.updatesInstalledVersion]
+        XCTAssertTrue(general.exists)
+        XCTAssertTrue(appearance.exists)
+        XCTAssertTrue(updates.exists)
+        XCTAssertLessThan(general.frame.minX, appearance.frame.minX)
+        XCTAssertLessThan(appearance.frame.minX, updates.frame.minX)
+        XCTAssertFalse(version.exists)
+        app.activate()
+        XCTAssertTrue(waitForFrontmost(Self.solvrBundleIdentifier))
+        let appMenu = app.menuBars.menuBarItems["Solvr"]
+        XCTAssertTrue(appMenu.waitForExistence(timeout: 10))
+        appMenu.click()
+        let about = appMenu.menuItems["About Solvr"]
+        let item = appMenu.menuItems["Check for Updates…"]
+        XCTAssertTrue(about.waitForExistence(timeout: 10))
+        XCTAssertTrue(item.waitForExistence(timeout: 10))
+        XCTAssertLessThan(about.frame.minY, item.frame.minY)
+
+        item.click()
+
+        XCTAssertTrue(version.waitForExistence(timeout: 10))
+    }
+
     func testTogglingShowInMenuBarShowsAndRemovesTheIconAndKeepsTheWindowTheDockIconAndTheAppMenu() {
         let toggle = showInMenuBarToggle(of: app)
         let icon = app.statusItems.firstMatch
