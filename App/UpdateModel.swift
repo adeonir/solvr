@@ -143,6 +143,10 @@ final class UpdateModel: UpdaterDelegate {
         state = .idle
     }
 
+    func updaterDidChangeAutomaticUpdates(isOn: Bool) {
+        isAutomaticUpdatesOn = isOn
+    }
+
     func updaterDidFinishCheck() {
         isRestarting = false
         if pendingCheck, !isReady {

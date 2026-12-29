@@ -54,6 +54,11 @@ final class TestUpdater: Updater {
         delegate?.updaterDidFinishCheck()
     }
 
+    func changeAutomaticUpdatesInSparkleWindow(isOn: Bool) {
+        isAutomaticUpdatesOn = isOn
+        delegate?.updaterDidChangeAutomaticUpdates(isOn: isOn)
+    }
+
     func restartToUpdate() {
         restartCount += 1
         delegate?.updaterDidStartCheck()
@@ -169,6 +174,102 @@ struct UpdatesSettingsTests {
         #expect(updater.startCount == 0)
         #expect(updater.checkCount == 0)
         #expect(updater.automaticUpdatesValues.isEmpty)
+    }
+
+    @Test func automaticUpdatesStartsOnAndShownOnInTheTab() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+        _ = shownTexts(view)
+        let toggle = accessibilityElement(identifier: AccessibilityIdentifiers.updatesAutomaticUpdatesToggle, in: view)
+
+        #expect(model.isAutomaticUpdatesOn)
+        #expect((toggle?.value(forKey: "accessibilityValue") as? NSNumber)?.boolValue == true)
+        #expect(updater.automaticUpdatesValues.isEmpty)
+    }
+
+    @Test func aModelUsesTheAutomaticUpdatesValueStoredByTheUpdater() {
+        let updater = makeUpdater(available: true)
+        updater.isAutomaticUpdatesOn = false
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+        _ = shownTexts(view)
+        let toggle = accessibilityElement(identifier: AccessibilityIdentifiers.updatesAutomaticUpdatesToggle, in: view)
+
+        #expect(!model.isAutomaticUpdatesOn)
+        #expect((toggle?.value(forKey: "accessibilityValue") as? NSNumber)?.boolValue == false)
+    }
+
+    @Test func turningAutomaticUpdatesOffAndOnCallsTheUpdaterAndUpdatesTheTab() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+
+        model.setAutomaticUpdates(false)
+        _ = shownTexts(view)
+        var toggle = accessibilityElement(identifier: AccessibilityIdentifiers.updatesAutomaticUpdatesToggle, in: view)
+        #expect(updater.automaticUpdatesValues == [false])
+        #expect(!model.isAutomaticUpdatesOn)
+        #expect((toggle?.value(forKey: "accessibilityValue") as? NSNumber)?.boolValue == false)
+
+        model.setAutomaticUpdates(true)
+        _ = shownTexts(view)
+        toggle = accessibilityElement(identifier: AccessibilityIdentifiers.updatesAutomaticUpdatesToggle, in: view)
+        #expect(updater.automaticUpdatesValues == [false, true])
+        #expect(model.isAutomaticUpdatesOn)
+        #expect((toggle?.value(forKey: "accessibilityValue") as? NSNumber)?.boolValue == true)
+    }
+
+    @Test func withAutomaticUpdatesOffTheButtonAndTheMenuStillCheck() throws {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let probe = try UpdateModelProbe()
+        let commands = MainWindowCommands(access: probe.coordinator, updateModel: model)
+        let view = HostedView(UpdatesSettingsView(model: model))
+
+        model.setAutomaticUpdates(false)
+        let button = accessibilityElement(identifier: AccessibilityIdentifiers.updatesCheckForUpdatesButton, in: view)
+        #expect(isEnabled(button))
+
+        model.checkForUpdates()
+        updater.findNoNewerVersion()
+        updater.finishCheck()
+        #expect(updater.checkCount == 1)
+        #expect(model.state == .upToDate)
+
+        commands.checkForUpdates()
+        #expect(probe.coordinator.selectedSettingsTab == .updates)
+        #expect(probe.didOpenSettings)
+        #expect(updater.checkCount == 2)
+        #expect(model.state == .checking)
+    }
+
+    @Test func turningAutomaticUpdatesOffKeepsAVersionReadyToInstall() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+
+        updater.becomeReadyToInstall(version: "0.3.0")
+        model.setAutomaticUpdates(false)
+
+        #expect(!model.isAutomaticUpdatesOn)
+        #expect(model.state == .ready(version: "0.3.0"))
+        #expect(shownTexts(view).contains("Solvr 0.3.0 is ready to install."))
+    }
+
+    @Test func clearingTheSparkleCheckboxTurnsAutomaticUpdatesOffInTheTab() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+        _ = shownTexts(view)
+        #expect(model.isAutomaticUpdatesOn)
+
+        updater.changeAutomaticUpdatesInSparkleWindow(isOn: false)
+        _ = shownTexts(view)
+        let toggle = accessibilityElement(identifier: AccessibilityIdentifiers.updatesAutomaticUpdatesToggle, in: view)
+
+        #expect(!model.isAutomaticUpdatesOn)
+        #expect((toggle?.value(forKey: "accessibilityValue") as? NSNumber)?.boolValue == false)
     }
 
     @Test func theMenuCommandOpensSettingsOnUpdatesAndRunsTheSameCheckAsTheButton() throws {

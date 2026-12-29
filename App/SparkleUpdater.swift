@@ -38,10 +38,12 @@ final class SparkleUpdater: NSObject, Updater {
         proxy.owner = self
         automaticDownloadsObservation = updater.observe(\.automaticallyDownloadsUpdates, options: [.new]) { [weak self] updater, _ in
             Task { @MainActor [weak self] in
-                guard self != nil else { return }
+                guard let self else { return }
                 if !updater.automaticallyDownloadsUpdates, updater.automaticallyChecksForUpdates {
                     updater.automaticallyChecksForUpdates = false
                 }
+                let isOn = updater.automaticallyChecksForUpdates && updater.automaticallyDownloadsUpdates
+                delegate?.updaterDidChangeAutomaticUpdates(isOn: isOn)
             }
         }
     }
@@ -61,8 +63,14 @@ final class SparkleUpdater: NSObject, Updater {
     }
 
     func setAutomaticUpdates(_ isOn: Bool) {
-        updater.automaticallyChecksForUpdates = isOn
-        updater.automaticallyDownloadsUpdates = isOn
+        // Sparkle ignores changes to automatic downloads while automatic checks are off.
+        if isOn {
+            updater.automaticallyChecksForUpdates = true
+            updater.automaticallyDownloadsUpdates = true
+        } else {
+            updater.automaticallyDownloadsUpdates = false
+            updater.automaticallyChecksForUpdates = false
+        }
     }
 
     fileprivate func updateCycleFinished() {
