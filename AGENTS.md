@@ -23,7 +23,7 @@ Solvr is a beautiful text calculator for Mac. It combines a calculation language
 
 - The app and `Core` target macOS 26.0 or later and build with Xcode 27 or later.
 - Generate the Xcode project with `xcodegen generate`, then build with `xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' build`.
-- Test with `xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' test`. On a machine without the team's Apple Development certificate, append `CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Automatic`.
+- Test with `xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' test`. On a machine without the team's Apple Development certificate, append `CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Automatic`. For the full suite, run `scripts/test-all.sh`, which builds once and runs the four `scripts/ci-test-selection.py` selections in sequence.
 - A `UITests` run takes over the screen, keyboard and mouse, so scope it and run one at a time; `UITests/AGENTS.md` holds the cheap path and the constraints.
 - Judge a test run by the exit status of `xcodebuild`, with `set -o pipefail` when the output is piped, and by a nonzero count in each Swift Testing line `Test run with <N> tests`. `UITests` reports through the XCTest line `Executed <N> tests`.
 - The app lands in Xcode's default DerivedData folder: `~/Library/Developer/Xcode/DerivedData/Solvr-<hash>/Build/Products/Debug/Solvr.app`. The hash differs per machine; print the exact folder with `xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' -showBuildSettings | grep BUILT_PRODUCTS_DIR`.
@@ -48,6 +48,7 @@ Solvr is a beautiful text calculator for Mac. It combines a calculation language
 - The PRD keeps its numbered structure (1. Problem through 8. References) and the scope groups Must Have, Should Have, Could Have, Won't Have, and Out of Scope.
 - An ADR keeps the structure name, Context, Decision, Alternatives Considered, Consequences, References.
 - Code comments state only what the code cannot show, such as a platform limitation, an external constraint, or the source of a number. Comments use normative, self-contained, present-tense prose, with no historical narration.
+- Specs, tasks, and their verification run only locally with stand-ins and fixtures, and never depend on external services or publish a release.
 - Delete migration scaffolding, such as a conditional compilation guard or a compatibility shim, once its condition can no longer be false; do not leave it disabled.
 - Commits follow Conventional Commits in English, with `docs:` for document-only changes so far.
 - Conventional commit messages carry the Linear issue they implement as the scope, in lowercase, e.g. `feat(adk-233): add the Solvr core package`. A fix made after a task is integrated into its spec branch takes the spec's issue as scope.
