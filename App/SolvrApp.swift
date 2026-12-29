@@ -43,7 +43,7 @@ struct SolvrApp: App {
                     .tag(SettingsTab.appearance)
                 UpdatesSettingsView(model: appDelegate.updateModel)
                     .tabItem {
-                        Label("Updates", systemImage: "arrow.triangle.2.circlepath")
+                        Label("Updates", systemImage: "arrow.down.circle")
                             .accessibilityIdentifier(AccessibilityIdentifiers.updatesTab)
                     }
                     .tag(SettingsTab.updates)

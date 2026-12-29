@@ -6,19 +6,19 @@ struct UpdatesSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Text("Solvr \(model.installedVersion)")
-                    .accessibilityIdentifier(AccessibilityIdentifiers.updatesInstalledVersion)
-                    .frame(height: AppearanceSettingsView.rowHeight)
-                    .settingsRow()
-                Button("Check for Updates…") {
-                    model.checkForUpdates()
+                HStack {
+                    Text("Solvr \(model.installedVersion)")
+                        .accessibilityIdentifier(AccessibilityIdentifiers.updatesInstalledVersion)
+                    Spacer()
+                    Button("Check for Updates…") {
+                        model.checkForUpdates()
+                    }
+                    .disabled(!model.canCheckForUpdates)
+                    .accessibilityIdentifier(AccessibilityIdentifiers.updatesCheckForUpdatesButton)
                 }
-                .disabled(!model.canCheckForUpdates)
-                .accessibilityIdentifier(AccessibilityIdentifiers.updatesCheckForUpdatesButton)
                 .frame(height: AppearanceSettingsView.rowHeight)
                 .settingsRow()
-            }
-            Section {
+                Divider()
                 Toggle("Automatic Updates", isOn: Binding(
                     get: { model.isAutomaticUpdatesOn },
                     set: { model.setAutomaticUpdates($0) }

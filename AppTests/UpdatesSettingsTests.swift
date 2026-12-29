@@ -10,7 +10,7 @@ final class TestUpdater: Updater {
     var installedVersion = "0.2.0"
     var isAvailable = false
     var canCheck = true
-    var isAutomaticUpdatesOn = false
+    var isAutomaticUpdatesOn = true
     weak var delegate: (any UpdaterDelegate)?
     var startError: Error?
     private(set) var startCount = 0
@@ -116,9 +116,11 @@ struct UpdatesSettingsTests {
 
         #expect(!model.canCheckForUpdates)
         #expect(!model.canSetAutomaticUpdates)
+        #expect(model.isAutomaticUpdatesOn)
         #expect(checkButton?.value(forKey: "accessibilityLabel") as? String == "Check for Updates…")
         #expect((checkButton?.value(forKey: "accessibilityEnabled") as? NSNumber)?.boolValue == false)
         #expect(automaticUpdatesToggle?.value(forKey: "accessibilityRole") as? String == "AXCheckBox")
+        #expect((automaticUpdatesToggle?.value(forKey: "accessibilityValue") as? NSNumber)?.boolValue == true)
         #expect((automaticUpdatesToggle?.value(forKey: "accessibilityEnabled") as? NSNumber)?.boolValue == false)
     }
 
@@ -169,5 +171,6 @@ struct UpdatesSettingsTests {
 
         #expect(!delegate.updateModel.canCheckForUpdates)
         #expect(!delegate.updateModel.canSetAutomaticUpdates)
+        #expect(delegate.updateModel.isAutomaticUpdatesOn)
     }
 }

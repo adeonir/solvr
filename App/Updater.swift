@@ -42,7 +42,7 @@ final class UnavailableUpdater: Updater {
     }
 
     var isAutomaticUpdatesOn: Bool {
-        false
+        true
     }
 
     func start() throws {}
