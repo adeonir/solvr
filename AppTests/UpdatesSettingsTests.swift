@@ -130,6 +130,32 @@ struct UpdatesSettingsTests {
         #expect(view.texts.contains("Automatic Updates"))
     }
 
+    @Test func updatesTabSeparatesTheVersionFromTheOption() throws {
+        let model = UpdateModel(updater: makeUpdater())
+        let texts = HostedView(UpdatesSettingsView(model: model)).texts
+
+        let versionTitle = try #require(texts.firstIndex(of: "Version"))
+        let version = try #require(texts.firstIndex(of: "Solvr 0.2.0"))
+        let button = try #require(texts.firstIndex(of: "Check for Updates…"))
+        let behaviorTitle = try #require(texts.firstIndex(of: "Behavior"))
+        let option = try #require(texts.firstIndex(of: "Automatic Updates"))
+        #expect(versionTitle < version)
+        #expect(version < button)
+        #expect(button < behaviorTitle)
+        #expect(behaviorTitle < option)
+    }
+
+    @Test func updatesTabExplainsTheOptionBelowIt() throws {
+        let model = UpdateModel(updater: makeUpdater())
+        let texts = HostedView(UpdatesSettingsView(model: model)).texts
+
+        let option = try #require(texts.firstIndex(of: "Automatic Updates"))
+        let note = try #require(texts.firstIndex(
+            of: "Checks for a new version once a day, downloads it in the background, and installs it when you quit Solvr."
+        ))
+        #expect(option < note)
+    }
+
     @Test func updatesTabShowsNoUpdateState() {
         let model = UpdateModel(updater: makeUpdater())
         let view = HostedView(UpdatesSettingsView(model: model))
