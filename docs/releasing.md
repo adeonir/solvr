@@ -37,7 +37,7 @@ This page is for the maintainer. You build the notarized zip and the signed feed
    gh release create v<version> dist/Solvr-<version>.zip dist/appcast.xml --verify-tag --title v<version> --notes-file .build/release-notes.md
    ```
 
-   CI checks that the asset is a notarized build from the expected team, then updates the cask in the tap.
+   CI checks that the zip is a notarized build from the expected team and that the feed signature for the zip matches the public key inside the app, then updates the cask in the tap.
 
 If the check fails, the tap stays unchanged. To publish a corrected zip:
 
@@ -67,6 +67,16 @@ The script stops before it pushes or publishes anything in these cases:
 - The build, the notarization, the zip signing, or the feed signing fails, including when the Sparkle key account `solvr` does not exist.
 
 If the build, notarization, or signing fails, nothing is pushed or published. Delete the local tag with `git tag -d v<version>`, fix the cause, and run the script again.
+
+## Verify a local zip and feed
+
+Run the feed check on a local zip and feed without publishing a release:
+
+```sh
+work=$(mktemp -d)
+ditto -x -k dist/Solvr-<version>.zip "$work"
+swift scripts/verify-feed.swift "$work/Solvr.app" dist/Solvr-<version>.zip dist/appcast.xml
+```
 
 ## Build a zip without notarizing
 
