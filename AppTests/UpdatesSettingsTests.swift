@@ -56,6 +56,7 @@ final class TestUpdater: Updater {
 
     func restartToUpdate() {
         restartCount += 1
+        delegate?.updaterDidStartCheck()
     }
 
     func setAutomaticUpdates(_ isOn: Bool) {
@@ -400,6 +401,131 @@ struct UpdatesSettingsTests {
         #expect(updater.checkCount == 0)
         #expect(model.state == .ready(version: "0.3.0"))
         #expect(shownTexts(view).contains("Solvr 0.3.0 is ready to install."))
+    }
+
+    @Test func aDownloadedVersionShowsRestartToUpdateInPlaceOfCheckForUpdates() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+
+        updater.becomeReadyToInstall(version: "0.3.0")
+
+        let texts = shownTexts(view)
+        #expect(texts.contains("Restart to Update"))
+        #expect(!texts.contains("Check for Updates…"))
+        let button = accessibilityElement(identifier: AccessibilityIdentifiers.updatesCheckForUpdatesButton, in: view)
+        #expect(button?.value(forKey: "accessibilityLabel") as? String == "Restart to Update")
+        #expect(isEnabled(button))
+    }
+
+    @Test func clickingRestartToUpdateCallsTheUpdaterAndKeepsTheReadyState() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+        updater.becomeReadyToInstall(version: "0.3.0")
+
+        model.restartToUpdate()
+
+        #expect(updater.restartCount == 1)
+        #expect(updater.checkCount == 0)
+        #expect(model.state == .ready(version: "0.3.0"))
+        let texts = shownTexts(view)
+        #expect(texts.contains("Solvr 0.3.0 is ready to install."))
+        #expect(texts.contains("Restart to Update"))
+        #expect(!texts.contains("Checking for updates…"))
+    }
+
+    @Test func restartToUpdateNeedsAVersionReady() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+
+        model.restartToUpdate()
+
+        #expect(updater.restartCount == 0)
+    }
+
+    @Test func anInstallFailureBeforeQuittingShowsTheMessageAndKeepsRestartToUpdate() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+        let reason = "An error occurred while running the updater. Please try again later."
+        updater.becomeReadyToInstall(version: "0.3.0")
+
+        model.restartToUpdate()
+        updater.fail(message: reason)
+        updater.finishCheck()
+
+        #expect(model.state == .installFailed(version: "0.3.0", message: reason))
+        let texts = shownTexts(view)
+        let heading = texts.firstIndex(of: "Could not install the update.")
+        let detail = texts.firstIndex(of: reason)
+        #expect(heading != nil)
+        #expect(detail != nil)
+        if let heading, let detail {
+            #expect(heading < detail)
+        }
+        #expect(!texts.contains("Solvr 0.3.0 is ready to install."))
+        #expect(!texts.contains("Could not check for updates."))
+        #expect(texts.contains("Restart to Update"))
+        #expect(!texts.contains("Check for Updates…"))
+        let button = accessibilityElement(identifier: AccessibilityIdentifiers.updatesCheckForUpdatesButton, in: view)
+        #expect(button?.value(forKey: "accessibilityLabel") as? String == "Restart to Update")
+        #expect(isEnabled(button))
+    }
+
+    @Test func afterAFailedInstallRestartToUpdateTriesAgain() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        updater.becomeReadyToInstall(version: "0.3.0")
+        model.restartToUpdate()
+        updater.fail(message: "First failure.")
+        updater.finishCheck()
+
+        model.restartToUpdate()
+
+        #expect(updater.restartCount == 2)
+        #expect(model.state == .installFailed(version: "0.3.0", message: "First failure."))
+
+        updater.fail(message: "Second failure.")
+        updater.finishCheck()
+
+        #expect(model.state == .installFailed(version: "0.3.0", message: "Second failure."))
+    }
+
+    @Test func anUpdateWindowShownFromRestartKeepsTheVersionReady() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+        updater.becomeReadyToInstall(version: "0.3.0")
+
+        model.restartToUpdate()
+        updater.showUpdateWindow()
+        updater.finishCheck()
+
+        #expect(model.state == .ready(version: "0.3.0"))
+        let texts = shownTexts(view)
+        #expect(texts.contains("Solvr 0.3.0 is ready to install."))
+        #expect(texts.contains("Restart to Update"))
+    }
+
+    @Test func anUpdateWindowShownAfterAFailedInstallReturnsTheVersionToReady() {
+        let updater = makeUpdater(available: true)
+        let model = UpdateModel(updater: updater)
+        let view = HostedView(UpdatesSettingsView(model: model))
+        updater.becomeReadyToInstall(version: "0.3.0")
+        model.restartToUpdate()
+        updater.fail(message: "Could not install.")
+        updater.finishCheck()
+
+        model.restartToUpdate()
+        updater.showUpdateWindow()
+        updater.finishCheck()
+
+        #expect(model.state == .ready(version: "0.3.0"))
+        let texts = shownTexts(view)
+        #expect(texts.contains("Solvr 0.3.0 is ready to install."))
+        #expect(!texts.contains("Could not install the update."))
+        #expect(texts.contains("Restart to Update"))
     }
 
     @Test func aStartConfigurationErrorDisablesTheButtonAndTheOption() {

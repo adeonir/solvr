@@ -12,6 +12,7 @@ final class UpdateModel: UpdaterDelegate {
         case needsNewerMacOS(version: String)
         case failed(message: String)
         case ready(version: String)
+        case installFailed(version: String, message: String)
     }
 
     let installedVersion: String
@@ -23,6 +24,7 @@ final class UpdateModel: UpdaterDelegate {
     @ObservationIgnored private let updater: Updater
     @ObservationIgnored private let logger = Logger(subsystem: "Solvr", category: "Updates")
     @ObservationIgnored private var pendingCheck = false
+    @ObservationIgnored private var isRestarting = false
 
     init(updater: Updater) {
         self.updater = updater
@@ -47,11 +49,32 @@ final class UpdateModel: UpdaterDelegate {
         isEnabled
     }
 
+    var isReadyToInstall: Bool {
+        isReady
+    }
+
+    var canRestartToUpdate: Bool {
+        isEnabled && isReady
+    }
+
     private var isReady: Bool {
-        if case .ready = state {
-            return true
+        switch state {
+        case .ready, .installFailed:
+            true
+        default:
+            false
         }
-        return false
+    }
+
+    private var readyVersion: String? {
+        switch state {
+        case let .ready(version):
+            version
+        case let .installFailed(version, _):
+            version
+        default:
+            nil
+        }
     }
 
     func checkForUpdates() {
@@ -65,6 +88,12 @@ final class UpdateModel: UpdaterDelegate {
         }
     }
 
+    func restartToUpdate() {
+        guard canRestartToUpdate else { return }
+        isRestarting = true
+        updater.restartToUpdate()
+    }
+
     func setAutomaticUpdates(_ isOn: Bool) {
         guard canSetAutomaticUpdates else { return }
         updater.setAutomaticUpdates(isOn)
@@ -72,6 +101,7 @@ final class UpdateModel: UpdaterDelegate {
     }
 
     func updaterDidStartCheck() {
+        guard !isReady else { return }
         state = .checking
     }
 
@@ -86,21 +116,35 @@ final class UpdateModel: UpdaterDelegate {
     }
 
     func updaterDidFail(message: String) {
+        if isRestarting {
+            isRestarting = false
+            if let version = readyVersion {
+                state = .installFailed(version: version, message: message)
+                return
+            }
+        }
         guard !isReady else { return }
         state = .failed(message: message)
     }
 
     func updaterIsReadyToInstall(version: String) {
+        isRestarting = false
         state = .ready(version: version)
     }
 
     func updaterDidShowUpdateWindow() {
         pendingCheck = false
+        isRestarting = false
+        if case let .installFailed(version, _) = state {
+            state = .ready(version: version)
+            return
+        }
         guard !isReady else { return }
         state = .idle
     }
 
     func updaterDidFinishCheck() {
+        isRestarting = false
         if pendingCheck, !isReady {
             if updater.canCheck {
                 pendingCheck = false

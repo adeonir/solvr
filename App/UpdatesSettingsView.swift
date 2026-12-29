@@ -13,10 +13,14 @@ struct UpdatesSettingsView: View {
                         stateView
                     }
                     Spacer(minLength: 0)
-                    Button("Check for Updates…") {
-                        model.checkForUpdates()
+                    Button(model.isReadyToInstall ? "Restart to Update" : "Check for Updates…") {
+                        if model.isReadyToInstall {
+                            model.restartToUpdate()
+                        } else {
+                            model.checkForUpdates()
+                        }
                     }
-                    .disabled(!model.canCheckForUpdates)
+                    .disabled(model.isReadyToInstall ? !model.canRestartToUpdate : !model.canCheckForUpdates)
                     .accessibilityIdentifier(AccessibilityIdentifiers.updatesCheckForUpdatesButton)
                 }
                 .frame(minHeight: AppearanceSettingsView.rowHeight)
@@ -58,21 +62,27 @@ struct UpdatesSettingsView: View {
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier(AccessibilityIdentifiers.updatesState)
         case let .failed(message):
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Could not check for updates.")
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .accessibilityIdentifier(AccessibilityIdentifiers.updatesState)
-                Text(message)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier(AccessibilityIdentifiers.updatesFailureReason)
-            }
+            failure("Could not check for updates.", message)
         case let .ready(version):
             Text("Solvr \(version) is ready to install.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier(AccessibilityIdentifiers.updatesState)
+        case let .installFailed(_, message):
+            failure("Could not install the update.", message)
+        }
+    }
+
+    private func failure(_ heading: String, _ message: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(heading)
+                .font(.caption)
+                .foregroundStyle(.red)
+                .accessibilityIdentifier(AccessibilityIdentifiers.updatesState)
+            Text(message)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier(AccessibilityIdentifiers.updatesFailureReason)
         }
     }
 }
