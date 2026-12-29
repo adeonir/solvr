@@ -31,24 +31,8 @@ struct SolvrApp: App {
         .commands { MainWindowCommands(access: appDelegate.access, updateModel: appDelegate.updateModel) }
 
         Settings {
-            TabView(selection: Binding(
-                get: { appDelegate.access.selectedSettingsTab },
-                set: { appDelegate.access.selectedSettingsTab = $0 }
-            )) {
-                PrecisionSettingsView(access: appDelegate.access)
-                    .tabItem { Label("General", systemImage: "gearshape") }
-                    .tag(SettingsTab.general)
-                AppearanceSettingsView()
-                    .tabItem { Label("Appearance", systemImage: "circle.lefthalf.filled") }
-                    .tag(SettingsTab.appearance)
-                UpdatesSettingsView(model: appDelegate.updateModel)
-                    .tabItem {
-                        Label("Updates", systemImage: "arrow.down.circle")
-                            .accessibilityIdentifier(AccessibilityIdentifiers.updatesTab)
-                    }
-                    .tag(SettingsTab.updates)
-            }
-            .onChange(of: modeName, initial: true) { applyAppearance() }
+            SettingsTabs(access: appDelegate.access, updateModel: appDelegate.updateModel)
+                .onChange(of: modeName, initial: true) { applyAppearance() }
         }
     }
 }
