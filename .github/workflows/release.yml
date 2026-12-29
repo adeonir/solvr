@@ -20,18 +20,21 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Download the release asset
+      - name: Download the release assets
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release download "$TAG" --pattern 'Solvr-*.zip' --dir asset
+        run: |
+          gh release download "$TAG" --pattern 'Solvr-*.zip' --dir asset
+          gh release download "$TAG" --pattern 'appcast.xml' --dir asset ||
+            { echo "::error::the release has no feed: appcast.xml is missing"; exit 1; }
 
       - name: Verify the notarized build
         id: verify
         run: |
           fail() {
             echo "::error::$1"
-            echo "Replace the release asset with a notarized zip: run scripts/release.sh with DEVELOPER_ID_IDENTITY and NOTARY_KEYCHAIN_PROFILE set, upload it with 'gh release upload <tag> dist/Solvr-<version>.zip --clobber', and publish the release again."
+            echo "Replace the release assets with a notarized zip and its signed feed: run scripts/release.sh with DEVELOPER_ID_IDENTITY and NOTARY_KEYCHAIN_PROFILE set, upload them with 'gh release upload <tag> dist/Solvr-<version>.zip dist/appcast.xml --clobber', and publish the release again."
             exit 1
           }
 
@@ -54,6 +57,11 @@ jobs:
           else
             spctl --assess --type execute --verbose "$app" || echo "::warning::Gatekeeper rejects the app, but the runner has assessments disabled"
           fi
+
+          feed=asset/appcast.xml
+          [ -f "$feed" ] || fail "the release has no feed: appcast.xml is missing"
+          swift scripts/verify-feed.swift "$app" "$zip" "$feed" ||
+            fail "the feed signature for the zip does not match the public key inside the app"
 
           echo "sha256=$(shasum -a 256 "$zip" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
