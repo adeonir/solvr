@@ -6,6 +6,8 @@ on:
       - "**/*.md"
       - docs/**
       - pages/**
+      - packaging/**
+      - scripts/**
 
 concurrency:
   group: ci-${{ github.event.pull_request.number }}
@@ -40,7 +42,7 @@ jobs:
 
       - name: Run the tests of this machine
         run: |
-          selection=$(scripts/ci-test-selection.py ${{ matrix.machine }} 4)
+          selection=$(.github/scripts/split-tests.py ${{ matrix.machine }} 4)
           echo "$selection"
           xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' test-without-building $selection -resultBundlePath TestResults.xcresult CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Automatic
 
