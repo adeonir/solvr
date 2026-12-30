@@ -66,7 +66,9 @@ sed -i '' \
     project.yml
 grep -q "^ *MARKETING_VERSION: *\"$version\"" project.yml || fail "MARKETING_VERSION was not updated in project.yml"
 grep -q "^ *CURRENT_PROJECT_VERSION: *\"$build\"" project.yml || fail "CURRENT_PROJECT_VERSION was not updated in project.yml"
-git diff --quiet || git commit -qm "chore: bump version to $version" project.yml
+sed -i '' "s/^const version = '.*';$/const version = '$version';/" pages/index.html
+grep -qxF "const version = '$version';" pages/index.html || fail "the version was not updated in pages/index.html"
+git diff --quiet || git commit -qm "chore: bump version to $version" project.yml pages/index.html
 git tag "$tag"
 
 sh scripts/release.sh --notes-file "$notes_file"

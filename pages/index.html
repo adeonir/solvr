@@ -4,286 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Solvr: a text calculator for Mac</title>
-<meta name="description" content="Solvr is a text calculator for Mac. You type a line, and the result shows up next to it.">
+<meta name="description" content="A calculator you write in. Budgets, currencies, units, and time zones, worked out line by line and saved on your Mac.">
 <link rel="icon" href="assets/solvr-s.svg" type="image/svg+xml">
-<style>
-:root {
-  --bg: #161618;
-  --panel: #1F1F22;
-  --border: #2E2E33;
-  --text: #F2F2F3;
-  --muted: #B4B4BA;
-  --subtle: #96969E;
-  --accent: #E35A3C;
-  --mono: ui-monospace, 'SF Mono', Menlo, monospace;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  html { scroll-behavior: smooth; }
-}
-
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
-  line-height: 1.55;
-}
-
-a { color: var(--text); text-underline-offset: 4px; }
-a:hover { color: var(--accent); }
-a:focus-visible, button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.wrap {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 0 24px;
-}
-
-.site-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding-top: 24px;
-  padding-bottom: 24px;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.brand img { width: 28px; height: 28px; }
-
-.nav { display: flex; gap: 8px; }
-
-.nav a,
-.footer-links a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 12px;
-  font-size: 15px;
-  text-decoration: none;
-}
-
-main {
-  display: flex;
-  flex-direction: column;
-  gap: 96px;
-}
-
-.hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-  padding-top: 64px;
-  text-align: center;
-}
-
-.hero img { width: 96px; height: 96px; }
-
-.hero h1 {
-  margin: 0;
-  font-size: clamp(44px, 8vw, 64px);
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  font-weight: 700;
-}
-
-.lead {
-  margin: 0;
-  max-width: 560px;
-  font-size: clamp(18px, 3vw, 22px);
-  color: var(--muted);
-}
-
-.cta {
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  padding: 0 28px;
-  border-radius: 12px;
-  background: var(--accent);
-  color: var(--bg);
-  font-size: 16px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.cta:hover { color: var(--bg); filter: brightness(1.08); }
-
-.screenshot {
-  display: flex;
-  justify-content: center;
-  margin-top: -48px;
-}
-
-.screenshot img {
-  display: block;
-  width: 100%;
-  max-width: 912px;
-  height: auto;
-}
-
-section {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-h2 {
-  margin: 0;
-  font-size: clamp(26px, 4vw, 32px);
-  letter-spacing: -0.02em;
-}
-
-.intro {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.intro p,
-.features p,
-.install p {
-  margin: 0;
-  font-size: 17px;
-  color: var(--muted);
-}
-
-.intro p { max-width: 640px; }
-
-.sheet {
-  display: flex;
-  flex-direction: column;
-  padding: 12px;
-  border-radius: 16px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  font-family: var(--mono);
-  font-size: 16px;
-}
-
-.sheet-line {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 24px;
-  padding: 12px 16px;
-}
-
-.sheet-line .result {
-  margin-left: auto;
-  color: #89B4FA;
-}
-
-.features {
-  gap: 40px;
-}
-
-.features-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 32px;
-}
-
-.features-grid > div {
-  flex: 1 1 360px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.features h3 {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 600;
-}
-
-.install-command {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px 10px 24px;
-  border-radius: 16px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-}
-
-.install-command pre {
-  flex: 1 1 0;
-  min-width: 0;
-  margin: 0;
-  font-family: var(--mono);
-  font-size: 16px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.install-command code { color: #CDD6F4; }
-.kw { color: #89B4FA; }
-.flag { color: #CBA6F7; }
-.arg { color: #A6E3A1; }
-
-.copy {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.copy:hover { color: var(--text); }
-
-.copy svg {
-  width: 18px;
-  height: 18px;
-}
-
-.subtle {
-  font-size: 15px !important;
-  color: var(--subtle) !important;
-}
-
-footer {
-  margin-top: 96px;
-  border-top: 1px solid var(--border);
-}
-
-.site-footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding-top: 32px;
-  padding-bottom: 48px;
-  font-size: 15px;
-  color: var(--subtle);
-}
-
-.site-footer a { color: var(--subtle); }
-.site-footer a:hover { color: var(--accent); }
-</style>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
@@ -295,94 +18,480 @@ footer {
     </div>
     <nav class="nav" aria-label="Page">
       <a href="#install">Install</a>
-      <a href="https://github.com/adeonir/solvr">GitHub</a>
+      <a href="https://github.com/adeonir/solvr">GitHub<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M4 4h8v8"/></svg></a>
     </nav>
   </header>
+</div>
 
-  <main>
-    <section class="hero">
-      <img src="assets/solvr-s.svg" alt="">
-      <h1>Solvr</h1>
-      <p class="lead">A beautiful text calculator for Mac. You type a line, and the result shows up next to it.</p>
-      <a class="cta" href="#install">Install with Homebrew</a>
-    </section>
-
-    <section class="screenshot">
-      <img src="assets/main-window.png" alt="Solvr main window with a sheet of calculation lines and their results">
-    </section>
-
-    <section class="intro">
-      <h2>The text is the calculator</h2>
-      <p>A sheet can hold a quick conversion during work or a budget you keep for months, because earlier lines and variables keep their meaning until you delete them.</p>
-      <div class="sheet" aria-label="Example sheet">
-        <div class="sheet-line">
-          <span><span class="kw">price</span> = <span>$8</span> times <span>3</span></span>
-          <span class="result">$ 24</span>
+<main>
+  <div class="page">
+    <section class="page-band page-band--hero" aria-labelledby="page-title">
+      <div class="page-inner page-inner--hero">
+        <div class="page-hero-meta">
+          <span class="page-mono-label">Text calculator <span class="page-meta-line">for Mac</span></span>
+          <span class="page-mono-label"><span data-version></span><span class="page-meta-separator"> · </span><span class="page-meta-line">macOS 26+</span></span>
         </div>
-        <div class="sheet-line">
-          <span><span class="kw">days</span> until <span class="arg">31 Mar</span></span>
-          <span class="result">148 days</span>
+        <div class="page-hero-title-wrap">
+          <h1 id="page-title">Type a line. <span class="page-dim">Keep the <span class="page-nowrap">answer.<span class="page-caret-bar" aria-hidden="true"></span></span></span></h1>
         </div>
-        <div class="sheet-line">
-          <span><span class="kw">5pm</span> ldn in sf</span>
-          <span class="result">09:00</span>
+        <div class="page-hero-sub">
+          <p>Write calculations like notes. See results as you type and change values without starting over.</p>
+          <div class="page-hero-actions">
+            <a class="page-btn-white" href="https://github.com/adeonir/solvr/releases/latest" data-download><span>Download for Mac</span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></a>
+          </div>
         </div>
-        <div class="sheet-line">
-          <span><span class="arg">16px</span> in <span class="arg">em</span></span>
-          <span class="result">1em</span>
+      </div>
+      <div class="demo page-inner page-inner--stage page-hero-demo" role="group" aria-label="Solvr window demo">
+        <div class="demo-window-zone">
+          <div class="demo-window" data-demo-window>
+            <div class="demo-win-top">
+              <div class="demo-win-top-left">
+                <div class="demo-traffic" aria-hidden="true">
+                  <i></i>
+                  <i></i>
+                  <i></i>
+                </div>
+                <span class="demo-win-tools"><svg width="20" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 15.5v-13m-4 4 4-4 4 4m5-4v13m-4-4 4 4 4-4"/></svg></span>
+              </div>
+              <div class="demo-win-top-right">
+                <div class="demo-win-tools">
+                  <svg width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 11v3a1.5 1.5 0 0 1-1.5 1.5H2.8A1.5 1.5 0 0 1 1.3 14V4.5A1.5 1.5 0 0 1 2.8 3H7l1.6 1.6H12M1.5 7h10"/><circle cx="17.3" cy="5.8" r="4" fill="currentColor" stroke="none"/><path d="M15 5.8h4.6m-2.3-2.3v4.6" stroke="var(--t-bg)" stroke-width="1"/></svg>
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2.5 2.5 0 0 0-2.5 2.5V14A2.5 2.5 0 0 0 4 16.5h7.5A2.5 2.5 0 0 0 14 14V7"/><path d="m6 12 .6-2 7.6-7.6 1.4 1.4L8 11.4Zm9-10.4.5-.5a1 1 0 0 1 1.4 1.4l-.5.5Z" fill="currentColor" stroke="none"/></svg>
+                </div>
+              </div>
+            </div>
+            <div class="demo-win-body">
+              <aside class="demo-sidebar" data-demo-sidebar aria-label="Folders and sheets">
+                <div class="demo-side-group">Home <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4.5l3 3 3-3"/></svg></div>
+                <div>
+                  <button class="demo-side-row" type="button" data-demo-side-sheet="Monthly budget" aria-current="false">
+                    <span class="demo-side-row-top"><span class="demo-side-title">Monthly budget</span><span class="demo-side-time">09:40</span></span>
+                    <span class="demo-side-preview">rent = $1800</span>
+                  </button>
+                </div>
+                <div class="demo-side-group">Trips <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4.5l3 3 3-3"/></svg></div>
+                <div>
+                  <button class="demo-side-row" type="button" data-demo-side-sheet="Lisbon" aria-current="true">
+                    <span class="demo-side-row-top"><span class="demo-side-title">Lisbon</span><span class="demo-side-time">13:30</span></span>
+                    <span class="demo-side-preview">flight = $640</span>
+                  </button>
+                  <button class="demo-side-row" type="button" data-demo-side-sheet="Tokyo" aria-current="false">
+                    <span class="demo-side-row-top"><span class="demo-side-title">Tokyo</span><span class="demo-side-time">11:15</span></span>
+                    <span class="demo-side-preview">flight = $980</span>
+                  </button>
+                </div>
+              </aside>
+              <div class="demo-sheet-pane">
+                <div class="demo-sheet-title" data-demo-title>Lisbon</div>
+                <div class="demo-lines" data-demo-lines>
+                  <div class="demo-line is-active">
+                    <span class="demo-ln">1</span>
+                    <div class="demo-expr"><span class="demo-expr-text"><span class="tk-name">flight</span> <span class="tk-muted">=</span> <span class="tk-value">$640</span><span class="demo-caret"></span></span></div>
+                    <span class="demo-res">$ 640</span>
+                  </div>
+                  <div class="demo-line">
+                    <span class="demo-ln">2</span>
+                    <div class="demo-expr"><span class="demo-expr-text"><span class="tk-name">hotel</span> <span class="tk-muted">=</span> <span class="tk-value">€120</span> <span class="tk-muted">times</span> <span class="tk-value">5</span> <span class="tk-muted">in</span> <span class="tk-value">USD</span></span></div>
+                    <span class="demo-res">$ 638.27</span>
+                  </div>
+                  <div class="demo-line">
+                    <span class="demo-ln">3</span>
+                    <div class="demo-expr"><span class="demo-expr-text"></span></div>
+                    <span class="demo-res"></span>
+                  </div>
+                  <div class="demo-line">
+                    <span class="demo-ln">4</span>
+                    <div class="demo-expr"><span class="demo-expr-text"><span class="tk-heading">## In Lisbon</span></span></div>
+                    <span class="demo-res"></span>
+                  </div>
+                  <div class="demo-line">
+                    <span class="demo-ln">5</span>
+                    <div class="demo-expr"><span class="demo-expr-text"><span class="tk-name">food</span> <span class="tk-muted">=</span> <span class="tk-value">€45</span> <span class="tk-muted">times</span> <span class="tk-value">5</span> <span class="tk-muted">in</span> <span class="tk-value">USD</span></span></div>
+                    <span class="demo-res">$ 239.35</span>
+                  </div>
+                  <div class="demo-line">
+                    <span class="demo-ln">6</span>
+                    <div class="demo-expr"><span class="demo-expr-text"><span class="tk-name">train</span> <span class="tk-muted">=</span> <span class="tk-value">€32</span> <span class="tk-muted">times</span> <span class="tk-value">2</span> <span class="tk-muted">in</span> <span class="tk-value">USD</span> <span class="tk-comment">// to Porto</span></span></div>
+                    <span class="demo-res">$ 68.08</span>
+                  </div>
+                  <div class="demo-line">
+                    <span class="demo-ln">7</span>
+                    <div class="demo-expr"><span class="demo-expr-text"><span class="tk-name">museum</span> <span class="tk-muted">=</span> <span class="tk-value">€15</span> <span class="tk-muted">times</span> <span class="tk-value">2</span> <span class="tk-muted">in</span> <span class="tk-value">USD</span></span></div>
+                    <span class="demo-res">$ 31.91</span>
+                  </div>
+                </div>
+                <div class="demo-summary" data-demo-summary>Total: $ 1,617.62</div>
+              </div>
+            </div>
+          </div>
+          <div class="demo-window-controls">
+            <div class="demo-scenes" role="tablist" aria-label="Demo scenes">
+              <button class="demo-scene-btn" type="button" role="tab" data-scene="0" aria-selected="true" tabindex="0"><span class="page-scene-full">Change one value</span><span class="page-scene-short">Edit</span><span class="demo-scene-bar"></span></button>
+              <button class="demo-scene-btn" type="button" role="tab" data-scene="1" aria-selected="false" tabindex="-1"><span class="page-scene-full">Type a sheet</span><span class="page-scene-short">Type</span><span class="demo-scene-bar"></span></button>
+              <button class="demo-scene-btn" type="button" role="tab" data-scene="2" aria-selected="false" tabindex="-1"><span class="page-scene-full">Errors stay local</span><span class="page-scene-short">Errors</span><span class="demo-scene-bar"></span></button>
+            </div>
+            <div class="demo-win-actions">
+              <button class="demo-icon-btn" type="button" data-demo-play aria-label="Pause animation" title="Pause"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.5" height="14" rx="1"/><rect x="14" y="5" width="3.5" height="14" rx="1"/></svg><span>Pause</span></button>
+              <button class="demo-icon-btn" type="button" data-demo-replay title="Replay" aria-label="Replay animation"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 4 3 9 8 9"/></svg><span>Replay</span></button>
+            </div>
+          </div>
+          <div class="demo-window-caption">
+            <span data-demo-caption>Change one value, and every result that depends on it updates, along with the total.</span>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="features">
-      <h2>What it does</h2>
-      <div class="features-grid">
-        <div>
-          <h3>Conversions</h3>
-          <p>Units, currencies, and cryptocurrencies, with exchange rates that update over the internet.</p>
+    <section class="page-band page-band--raised" aria-labelledby="page-intro-h">
+      <div class="page-inner page-inner--intro">
+        <div class="page-sec-head">
+          <div>
+            <h2 id="page-intro-h">Write math as you speak</h2>
+          </div>
+          <p>Here’s how to split a dinner bill, tip included.</p>
         </div>
-        <div>
-          <h3>Time zones</h3>
-          <p>Convert a time by time zone abbreviation or by city name.</p>
-        </div>
-        <div>
-          <h3>Saved sheets</h3>
-          <p>Each sheet saves after every change, so there is no save button, and you can edit it without an internet connection.</p>
-        </div>
-        <div>
-          <h3>Total and errors</h3>
-          <p>The total appears below the content. A line that cannot be calculated shows the reason, and the rest of the sheet keeps working.</p>
+        <div class="page-triptych">
+          <div class="page-tri-item">
+            <h3>Add up the meals</h3>
+            <p>Three meals at $20 each. You can write “times” instead of the multiplication sign.</p>
+            <form class="page-specimen" aria-label="Add up the meals">
+              <div class="page-example-editor">
+                <label class="page-example-row">
+                  <span class="page-example-field">
+                    <input aria-label="Add up the meals, expression 1" value="$20 * 3" spellcheck="false" autocomplete="off" autocapitalize="off">
+                    <span aria-hidden="true"><span class="tk-value">$20</span> <span class="tk-muted">*</span> <span class="tk-value">3</span></span>
+                  </span>
+                  <output>$ 60</output>
+                </label>
+                <label class="page-example-row">
+                  <span class="page-example-field">
+                    <input aria-label="Add up the meals, expression 2" value="$20 times 3" spellcheck="false" autocomplete="off" autocapitalize="off">
+                    <span aria-hidden="true"><span class="tk-value">$20</span> <span class="tk-muted">times</span> <span class="tk-value">3</span></span>
+                  </span>
+                  <output>$ 60</output>
+                </label>
+              </div>
+              <div class="page-example-tools">Edit either line<button type="reset" disabled autocomplete="off">Reset</button></div>
+            </form>
+          </div>
+          <div class="page-tri-item">
+            <h3>Include the tip</h3>
+            <p>For a 20% tip, add the percentage directly to the bill.</p>
+            <form class="page-specimen" aria-label="Include the tip">
+              <div class="page-example-editor">
+                <label class="page-example-row">
+                  <span class="page-example-field">
+                    <input aria-label="Include the tip, expression 1" value="$60 * 1.2" spellcheck="false" autocomplete="off" autocapitalize="off">
+                    <span aria-hidden="true"><span class="tk-value">$60</span> <span class="tk-muted">*</span> <span class="tk-value">1.2</span></span>
+                  </span>
+                  <output>$ 72</output>
+                </label>
+                <label class="page-example-row">
+                  <span class="page-example-field">
+                    <input aria-label="Include the tip, expression 2" value="$60 + 20%" spellcheck="false" autocomplete="off" autocapitalize="off">
+                    <span aria-hidden="true"><span class="tk-value">$60</span> <span class="tk-muted">+</span> <span class="tk-value">20</span><span class="tk-muted">%</span></span>
+                  </span>
+                  <output>$ 72</output>
+                </label>
+              </div>
+              <div class="page-example-tools">Edit either line<button type="reset" disabled autocomplete="off">Reset</button></div>
+            </form>
+          </div>
+          <div class="page-tri-item">
+            <h3>Split the bill</h3>
+            <p>Add a note after // to remember what each number is for.</p>
+            <form class="page-specimen" aria-label="Split the bill">
+              <div class="page-example-editor">
+                <label class="page-example-row">
+                  <span class="page-example-field">
+                    <input aria-label="Split the bill, expression 1" value="$72 / 3" spellcheck="false" autocomplete="off" autocapitalize="off">
+                    <span aria-hidden="true"><span class="tk-value">$72</span> <span class="tk-muted">/</span> <span class="tk-value">3</span></span>
+                  </span>
+                  <output>$ 24</output>
+                </label>
+                <label class="page-example-row">
+                  <span class="page-example-field">
+                    <input aria-label="Split the bill, expression 2" value="$72 / 3 // each" spellcheck="false" autocomplete="off" autocapitalize="off">
+                    <span aria-hidden="true"><span class="tk-value">$72</span> <span class="tk-muted">/</span> <span class="tk-value">3</span> <span class="tk-comment">// each</span></span>
+                  </span>
+                  <output>$ 24</output>
+                </label>
+              </div>
+              <div class="page-example-tools">Edit either line<button type="reset" disabled autocomplete="off">Reset</button></div>
+            </form>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="install" id="install">
-      <h2>Install</h2>
-      <p>Install it with Homebrew:</p>
-      <div class="install-command">
-        <pre><code><span class="kw">brew</span> install <span class="flag">--cask</span> <span class="arg">adeonir/tap/solvr</span></code></pre>
-        <button type="button" class="copy" aria-label="Copy command" data-copy="brew install --cask adeonir/tap/solvr">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-        </button>
+    <section class="page-band" aria-labelledby="page-conv-h">
+      <div class="page-inner page-inner--split">
+        <div class="page-split-copy">
+          <h2 id="page-conv-h">Convert with one word</h2>
+          <p>Price a trip in euros, measure a room in feet, or check what your bitcoin is worth. Convert it right in your sheet, with no other app or website to open.</p>
+          <div class="page-pill-row" role="group" aria-label="Conversion examples">
+            <button class="page-chip" type="button" data-conv="fiat" aria-pressed="true">Currency</button>
+            <button class="page-chip" type="button" data-conv="len" aria-pressed="false">Units</button>
+            <button class="page-chip" type="button" data-conv="crypto" aria-pressed="false">Crypto</button>
+          </div>
+        </div>
+        <form class="page-specimen page-specimen--large" aria-label="Conversions" data-conv-form>
+          <div class="page-example-editor">
+            <label class="page-example-row">
+              <span class="page-example-field">
+                <input aria-label="Conversion, expression 1" value="€89 times 3 in USD" spellcheck="false" autocomplete="off" autocapitalize="off">
+                <span aria-hidden="true"><span class="tk-value">€89</span> <span class="tk-muted">times</span> <span class="tk-value">3</span> <span class="tk-muted">in</span> <span class="tk-value">USD</span></span>
+              </span>
+              <output>$ 284.03</output>
+            </label>
+            <label class="page-example-row">
+              <span class="page-example-field">
+                <input aria-label="Conversion, expression 2" value="£42 in USD" spellcheck="false" autocomplete="off" autocapitalize="off">
+                <span aria-hidden="true"><span class="tk-value">£42</span> <span class="tk-muted">in</span> <span class="tk-value">USD</span></span>
+              </span>
+              <output>$ 53.34</output>
+            </label>
+            <label class="page-example-row">
+              <span class="page-example-field">
+                <input aria-label="Conversion, expression 3" value="¥12000 in USD" spellcheck="false" autocomplete="off" autocapitalize="off">
+                <span aria-hidden="true"><span class="tk-value">¥12000</span> <span class="tk-muted">in</span> <span class="tk-value">USD</span></span>
+              </span>
+              <output>$ 76.73</output>
+            </label>
+          </div>
+          <div class="page-example-tools">
+            <span>Edit any line. This page uses sample rates.</span>
+            <button type="reset" disabled autocomplete="off">Reset</button>
+          </div>
+        </form>
       </div>
-      <p>You can also download the zip from the <a href="https://github.com/adeonir/solvr/releases">releases page</a>, unzip it, and move Solvr.app to Applications.</p>
-      <p class="subtle">Solvr needs macOS 26 or later and runs on Apple Silicon and Intel Macs.</p>
     </section>
-  </main>
 
+    <section class="page-band page-band--raised" aria-labelledby="page-zones-h">
+      <div class="page-inner page-inner--zones">
+        <div class="page-sec-head">
+          <h2 id="page-zones-h">Check the time anywhere</h2>
+          <p>Find out if it’s too early for San Francisco or too late for Tokyo. Write the hour and the two cities, and get the local time.</p>
+        </div>
+        <div class="page-zones">
+          <div class="page-zone">
+            <div class="page-zone-city">Lisbon</div>
+            <div class="page-zone-time" data-source-time>17:00</div>
+            <input class="page-range" type="range" min="0" max="23" step="1" value="17" aria-label="Hour in Lisbon" data-scrub aria-valuetext="17:00" style="--fill: 0.7391304347826086" autocomplete="off">
+          </div>
+          <div class="page-zone page-zone--before" data-zone="sf">
+            <div class="page-zone-city">San Francisco</div>
+            <div class="page-zone-time is-result">09:00</div>
+            <div class="page-zone-expr"><span class="tk-time">5pm</span> lisbon <span class="tk-muted">in</span> sf</div>
+          </div>
+          <div class="page-zone" data-zone="tokyo">
+            <div class="page-zone-city">Tokyo</div>
+            <div class="page-zone-time is-result">02:00</div>
+            <div class="page-zone-expr"><span class="tk-time">5pm</span> lisbon <span class="tk-muted">in</span> tokyo</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page-band" aria-labelledby="page-saved-h">
+      <div class="page-inner page-inner--split page-inner--split-reverse">
+        <div class="page-split-copy">
+          <h2 id="page-saved-h">Pick up where you left off</h2>
+          <p>Close the app in the middle of a trip budget and come back next week. Your sheet saves automatically and opens just as you left it, with every number in place.</p>
+          <div class="page-pill-row">
+            <button class="page-chip" type="button" data-quit>Quit Solvr</button>
+          </div>
+        </div>
+        <div class="page-saved" data-saved>
+          <form class="page-specimen page-specimen--large" aria-label="Tokyo sheet">
+            <div class="page-example-editor">
+              <label class="page-example-row">
+                <span class="page-example-field">
+                  <input aria-label="Tokyo, expression 1" value="flight = $980" spellcheck="false" autocomplete="off" autocapitalize="off">
+                  <span aria-hidden="true"><span class="tk-name">flight</span> <span class="tk-muted">=</span> <span class="tk-value">$980</span></span>
+                </span>
+                <output>$ 980</output>
+              </label>
+              <label class="page-example-row">
+                <span class="page-example-field">
+                  <input aria-label="Tokyo, expression 2" value="hotel = ¥45000 in USD" spellcheck="false" autocomplete="off" autocapitalize="off">
+                  <span aria-hidden="true"><span class="tk-name">hotel</span> <span class="tk-muted">=</span> <span class="tk-value">¥45000</span> <span class="tk-muted">in</span> <span class="tk-value">USD</span></span>
+                </span>
+                <output>$ 287.72</output>
+              </label>
+              <label class="page-example-row">
+                <span class="page-example-field">
+                  <input aria-label="Tokyo, expression 3" value="train = ¥14000 in USD" spellcheck="false" autocomplete="off" autocapitalize="off">
+                  <span aria-hidden="true"><span class="tk-name">train</span> <span class="tk-muted">=</span> <span class="tk-value">¥14000</span> <span class="tk-muted">in</span> <span class="tk-value">USD</span></span>
+                </span>
+                <output>$ 89.51</output>
+              </label>
+            </div>
+            <div class="page-example-tools">Edit any line.<button type="reset" disabled autocomplete="off">Reset</button></div>
+          </form>
+          <div class="page-saved-closed">
+            <img src="assets/solvr-s.svg" width="40" height="40" alt="">
+            <p>The app is closed. Your sheet is saved.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page-band page-band--raised" aria-labelledby="page-feat-h">
+      <div class="page-inner page-inner--features">
+        <div class="page-sec-head">
+          <h2 id="page-feat-h">Set it up your way</h2>
+          <p>Sort your folders, pick your themes, and choose the hotkey that opens the app.</p>
+        </div>
+        <div class="page-feat-grid">
+          <div class="page-tile page-tile--lead">
+            <div class="page-tile-well">
+              <div class="page-pill-row" role="group" aria-label="Appearance">
+                <button class="page-chip" type="button" data-app="light" aria-pressed="false">Light</button>
+                <button class="page-chip" type="button" data-app="dark" aria-pressed="false">Dark</button>
+                <button class="page-chip" type="button" data-app="auto" aria-pressed="true">Auto</button>
+              </div>
+              <div class="page-theme-sheet" data-theme-sheet>
+                <div class="page-theme-line">
+                  <span><span class="tk-name">rent</span> <span class="tk-muted">=</span> <span class="tk-value">$1800</span></span>
+                  <span>$ 1,800</span>
+                </div>
+                <div class="page-theme-line">
+                  <span><span class="tk-name">food</span> <span class="tk-muted">=</span> <span class="tk-value">€380</span> <span class="tk-muted">in</span> <span class="tk-value">USD</span></span>
+                  <span>$ 404.24</span>
+                </div>
+                <div class="page-theme-line">
+                  <span><span class="tk-name">rent</span> <span class="tk-muted">+</span> <span class="tk-name">food</span></span>
+                  <span>$ 2,204.24</span>
+                </div>
+                <div class="page-theme-line">
+                  <span><span class="tk-name">half</span> <span class="tk-muted">=</span> <span class="tk-name">rent</span> <span class="tk-muted">/</span> <span class="tk-value">2</span> <span class="tk-comment">// each</span></span>
+                  <span>$ 900</span>
+                </div>
+                <div class="page-theme-line">
+                  <span><span class="tk-name">desk</span> <span class="tk-muted">=</span> <span class="tk-value">1.4</span> <span class="tk-unit">m</span> <span class="tk-muted">in</span> <span class="tk-unit">ft</span></span>
+                  <span>4.59 ft</span>
+                </div>
+                <div class="page-theme-line">
+                  <span><span class="tk-time">5pm</span> lisbon <span class="tk-muted">in</span> sf</span>
+                  <span>09:00</span>
+                </div>
+              </div>
+              <div class="page-select-row">
+                <span data-kind-label>Dark theme</span>
+                <select class="page-select" data-theme-select aria-label="Dark theme">
+                  <option value="default-dark" selected>Default</option>
+                  <option value="catppuccin-mocha">Catppuccin Mocha</option>
+                  <option value="tokyo-night">Tokyo Night</option>
+                  <option value="dracula">Dracula</option>
+                </select>
+              </div>
+            </div>
+            <h3>Themes and Appearance</h3>
+            <p>Pick a favorite for day and another for night, and let them switch along with your Mac.</p>
+          </div>
+          <div class="page-tile">
+            <div class="page-tile-well">
+              <div class="page-pill-row" role="group" aria-label="Folder sort order">
+                <button class="page-chip" type="button" data-fsort="alpha" aria-pressed="true">A–Z</button>
+                <button class="page-chip" type="button" data-fsort="recent" aria-pressed="false">Recent</button>
+                <button class="page-chip" type="button" data-fsort="manual" aria-pressed="false">Manual</button>
+              </div>
+              <div class="page-folder-list" data-folders>
+                <div class="page-folder" data-fid="bills" tabindex="0" role="group" aria-label="Bills, use up and down arrows to reorder">
+                  <span>Bills</span>
+                  <span>2027</span>
+                </div>
+                <div class="page-folder" data-fid="home" tabindex="0" role="group" aria-label="Home, use up and down arrows to reorder">
+                  <span>Home</span>
+                  <span>Budget</span>
+                </div>
+                <div class="page-folder" data-fid="trips" tabindex="0" role="group" aria-label="Trips, use up and down arrows to reorder">
+                  <span>Trips</span>
+                  <span>Lisbon</span>
+                </div>
+              </div>
+            </div>
+            <h3>Folders</h3>
+            <p>Keep related sheets together, and put your folders in the order that makes sense to you.</p>
+          </div>
+          <div class="page-tile">
+            <div class="page-tile-well">
+              <button class="page-recorder" type="button" data-hotkey aria-label="Record global hotkey. Press Command, Option, or Control with a key.">Click, then press keys</button>
+              <div class="page-menubar-sim">
+                <span>Solvr</span>
+                <span class="page-menubar-items">
+                  <img class="page-menubar-icon" data-mb-icon src="assets/menubar-s.svg" width="18" height="16" alt="Solvr" hidden>
+                  <span class="page-menubar-status">
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke-width="2.3" d="M2 6.3a10.6 10.6 0 0 1 14 0M5.1 9.7a5.95 5.95 0 0 1 7.8 0"/><path fill="currentColor" stroke="none" d="M6.9 12.4a3.1 3.1 0 0 1 4.2 0q.5.5 0 1L9.7 14.8q-.7.7-1.4 0l-1.4-1.4q-.5-.5 0-1Z"/></svg>
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h3l4-4v12l-4-4H2Z" fill="currentColor"/><path d="M12 6q3 3 0 6m2.5-8q5 5 0 10"/></svg>
+                    <time data-menu-clock></time>
+                  </span>
+                </span>
+              </div>
+              <div class="page-switch-row">
+                <span>Show in Menu Bar</span>
+                <button class="page-switch" type="button" role="switch" aria-checked="false" data-mb-toggle aria-label="Show in Menu Bar"></button>
+              </div>
+            </div>
+            <h3>Quick access</h3>
+            <p>Need a quick number? Open your sheets from any app with a hotkey you choose.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page-band page-band--updates" aria-labelledby="page-updates-h">
+      <div class="page-inner">
+        <h2 id="page-updates-h">Always up to date</h2>
+        <p>New features and fixes arrive on their own, with nothing to download again. Prefer to decide yourself? Turn off automatic updates in Settings.</p>
+      </div>
+    </section>
+
+    <section class="page-band page-band--install" id="install" aria-labelledby="page-install-h">
+      <div class="page-inner page-inner--install">
+        <div class="page-install-box">
+          <div class="page-install-grid">
+            <div class="page-install-col-a">
+              <h2 id="page-install-h">Start a sheet</h2>
+              <a class="page-btn-white" href="https://github.com/adeonir/solvr/releases/latest" data-download><span>Download for Mac</span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></a>
+              <p>Open the ZIP file and drag the app to Applications.</p>
+            </div>
+            <div class="page-install-col-b">
+              <p>Prefer the terminal? Install with Homebrew.</p>
+              <div class="page-cmd-well">
+                <code><span class="dollar">$</span>brew install --cask adeonir/tap/solvr</code>
+                <button class="page-cmd-copy" type="button" data-copy aria-label="Copy Homebrew command"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="page-install-note">Free to download. Requires macOS 26 or later.</p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div class="wrap">
   <footer>
     <div class="site-footer">
-      <span>Solvr</span>
-      <a href="https://github.com/adeonir/solvr">Source on GitHub</a>
+      <span><span class="page-footer-brand">Solvr</span> by <a href="https://adeonir.dev" target="_blank" rel="noopener">Adeonir Kohl</a></span>
+      <div class="page-footer-links">
+        <a href="https://github.com/adeonir/solvr">GitHub<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M4 4h8v8"/></svg></a>
+        <a href="#top">Back to top<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 14V2M3 7l5-5 5 5"/></svg></a>
+      </div>
     </div>
   </footer>
 </div>
 
 <script>
-  document.querySelector('.copy').addEventListener('click', function (event) {
-    var command = event.currentTarget.dataset.copy;
-    navigator.clipboard.writeText(command);
-  });
+const version = '0.1.2';
+const downloadURL = `https://github.com/adeonir/solvr/releases/download/v${version}/Solvr-${version}.zip`;
+
+document.querySelector('[data-version]').textContent = `v${version}`;
+document.querySelectorAll('[data-download]').forEach((link) => { link.href = downloadURL; });
 </script>
+<script src="calculator.js"></script>
+<script src="page.js"></script>
 </body>
 </html>
