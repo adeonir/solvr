@@ -19,7 +19,7 @@ This page is for the maintainer. You build the notarized zip and the signed feed
 
 ## Publish a version
 
-1. Set `MARKETING_VERSION` to the new version and `CURRENT_PROJECT_VERSION` to the build number in `project.yml`, and commit both changes in one commit. The build number is one above the build number of the app in the last published release. With 0.1.1 published with build 1, the next version has build 2.
+1. Set `MARKETING_VERSION` to the new version and `CURRENT_PROJECT_VERSION` to the build number in `project.yml`, set `version` in `pages/index.html`, and commit these changes in one commit. The build number is one above the build number of the app in the last published release. With 0.1.1 published with build 1, the next version has build 2.
 2. Create the matching version tag on that commit: `git tag v<version>`.
 3. Get the release notes that GitHub generates from the merged pull requests since the last published release, before the build:
 
@@ -54,7 +54,7 @@ Commit your changes, then run the script on `main`:
 sh scripts/publish.sh <version>
 ```
 
-The script reads the build number from the app in the last published release. It sets `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, commits both changes in one commit, and creates the tag `v<version>`. Before the build, it asks GitHub for the release notes generated from the merged pull requests since the last published release and writes them to `.build/release-notes.md`. It then builds the notarized zip and the signed feed, pushes `main` and the tag, and publishes the release with the zip, the feed, and the same notes that the feed holds. The release notes replace the sha256 that the script wrote before.
+The script reads the build number from the app in the last published release. It sets `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, sets `version` in `pages/index.html`, commits these changes in one commit, and creates the tag `v<version>`. Before the build, it asks GitHub for the release notes generated from the merged pull requests since the last published release and writes them to `.build/release-notes.md`. It then builds the notarized zip and the signed feed, pushes `main` and the tag, and publishes the release with the zip, the feed, and the same notes that the feed holds. The release notes replace the sha256 that the script wrote before.
 
 The script stops before it pushes or publishes anything in these cases:
 

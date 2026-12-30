@@ -9,7 +9,7 @@ It calculates in text every day at work, and I wanted my sheets to stay saved be
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/main-window.png" alt="Solvr main window with a sheet of four example lines and their results" width="700">
+  <img src="docs/screenshots/main-window.png" alt="Solvr main window with a Trips folder and a Lisbon sheet that converts expenses in euros to dollars and shows their total" width="700">
 </p>
 
 ## What it does

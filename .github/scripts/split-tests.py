@@ -2,7 +2,7 @@
 
 """Prints the xcodebuild arguments that select the tests of one CI machine, one per line.
 
-Usage: scripts/ci-test-selection.py <machine> <machine count>
+Usage: .github/scripts/split-tests.py <machine> <machine count>
 
 Each UI test suite goes to the machine with the fewest UI tests so far, the largest suite first.
 Machine 1 skips the suites of the other machines instead of naming its own, so it also runs
@@ -16,7 +16,7 @@ from pathlib import Path
 
 def suites():
     counts = {}
-    for file in sorted(Path(__file__).resolve().parent.parent.glob("UITests/**/*.swift")):
+    for file in sorted(Path(__file__).resolve().parents[2].glob("UITests/**/*.swift")):
         suite = None
         for line in file.read_text().splitlines():
             if match := re.search(r"\bclass (\w+): SolvrUITestCase\b", line):
