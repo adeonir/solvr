@@ -172,6 +172,10 @@ _Avoid_: font settings, typeface, font style
 The data sent about the app's own operation: crash reports, errors, and usage data. The Telemetry option controls all of this data together.
 _Avoid_: analytics, tracking, error tracker
 
+**Telemetry session**:
+One run of Solvr, from launch until the app exits. Closing and reopening the main window keeps the same telemetry session.
+_Avoid_: window session
+
 **Anonymization**:
 The replacement of each real name and each real number in sheet text by a false value of the same type and format, so the expression can still be calculated. No link is kept between a false value and the real value.
 _Avoid_: masking, redaction, pseudonymization
