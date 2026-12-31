@@ -9,7 +9,8 @@ final class ApplicationCityTimeZones {
     private init() {
         service = CityTimeZoneService(
             source: OpenMeteoGeocodingSource(),
-            cache: FileCityTimeZoneCache(url: LaunchData.current.folder.appending(path: "city-time-zones.json"))
+            cache: FileCityTimeZoneCache(url: LaunchData.current.folder.appending(path: "city-time-zones.json")),
+            onFailure: { SolvrApplicationDelegate.telemetry.recordExternalFailure($0) }
         )
     }
 

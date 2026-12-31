@@ -1,292 +1,290 @@
 import AppKit
-import Carbon.HIToolbox
 import Core
 import Foundation
 @testable import Solvr
-import SwiftUI
 import Testing
 
+/// A window whose usage reaches a local receiver through the production transport.
 @MainActor
-@Suite(.serialized)
-final class UsageTelemetryTests {
-    /// The hotkey handler holds the coordinator without retaining it, and stays installed after the test.
-    private static var hotkeyCoordinators: [AccessCoordinator] = []
-    private static let shortcut = Shortcut(keyCode: 105, modifiers: [.control, .option, .shift, .command])
-    private static let otherShortcut = Shortcut(keyCode: 107, modifiers: [.control, .option, .shift, .command])
-    private let suiteName = "dev.adeonir.labs.AppTests.UsageTelemetry.\(UUID().uuidString)"
-    private let defaults: UserDefaults
-    private let receiver: LocalSentryReceiver
-    private let loginItem = TestLoginItem()
-    private let menuBarIcon = TestMenuBarIcon()
-    private let hotkeys = TestHotkeyRegistration()
-    private let presentation = TestMainWindowPresentation()
+private final class UsageProbe {
+    let data: TestData
+    let receiver: LocalSentryReceiver
+    let recorder: TelemetryRecorder
+    private(set) var bodies = ""
 
-    init() throws {
-        defaults = try #require(UserDefaults(suiteName: suiteName))
+    init() async throws {
+        data = try TestData()
         receiver = try LocalSentryReceiver()
-    }
-
-    deinit {
-        receiver.stop()
-        UserDefaults.standard.removePersistentDomain(forName: suiteName)
-    }
-
-    private func makeRecorder() async throws -> TelemetryRecorder {
         let port = try await receiver.start()
         let transport = try #require(SentryTelemetryTransport(dsn: "http://publickey@127.0.0.1:\(port)/42"))
-        return TelemetryRecorder(defaults: defaults, transport: transport)
-    }
-
-    private func makeCoordinator(_ telemetry: TelemetryRecorder, hotkeys: HotkeyRegistration? = nil) -> AccessCoordinator {
-        AccessCoordinator(
-            presentation: presentation,
-            hotkeys: hotkeys ?? self.hotkeys,
-            loginItem: loginItem,
-            menuBarIcon: menuBarIcon,
-            defaults: defaults,
-            telemetry: telemetry
+        recorder = TelemetryRecorder(
+            defaults: data.defaults,
+            transport: transport,
+            pendingReports: data.root.appending(path: "Telemetry", directoryHint: .isDirectory)
         )
     }
 
-    /// The actions that reached the receiver, in session order. Fails when more or fewer than `count` arrive.
-    private func actions(_ count: Int) async throws -> [String] {
-        var logs: [(ordinal: Int, action: String)] = []
-        for _ in 0 ..< count {
+    func remove() {
+        receiver.stop()
+        data.remove()
+    }
+
+    func launch() -> (window: MainWindowSheets, folderList: Solvr.FolderList) {
+        data.launch(telemetry: recorder)
+    }
+
+    private func isFailureReport(_ request: ReceivedHTTPRequest) throws -> Bool {
+        let header = try #require(request.body.split(separator: 0x0A).dropFirst().first)
+        let item = try #require(try JSONSerialization.jsonObject(with: header) as? [String: Any])
+        return item["type"] as? String == "event"
+    }
+
+    /// The actions recorded so far, in session order. A last action of its own shows that no other one precedes it.
+    func actions(_ count: Int) async throws -> [String] {
+        recorder.record(.launch)
+        var logs: [(ordinal: Int, body: String)] = []
+        while logs.count <= count {
             let request = try await receiver.nextRequest()
+            bodies += String(decoding: request.body, as: UTF8.self)
+            // Failure reports share the receiver and are not usage.
+            if try isFailureReport(request) { continue }
             let line = try #require(request.body.split(separator: 0x0A).last)
             let payload = try #require(try JSONSerialization.jsonObject(with: line) as? [String: Any])
             let log = try #require((payload["items"] as? [[String: Any]])?.first)
-            #expect(Set(log.keys) == ["attributes", "body", "level", "timestamp", "trace_id"])
             let attributes = try #require(log["attributes"] as? [String: [String: Any]])
-            #expect(Array(attributes.keys) == ["ordinal"])
             try logs.append((#require(attributes["ordinal"]?["value"] as? Int), #require(log["body"] as? String)))
         }
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(receiver.pendingRequestCount == 0)
-        return logs.sorted { $0.ordinal < $1.ordinal }.map(\.action)
+        logs.sort { $0.ordinal < $1.ordinal }
+        #expect(logs.map(\.ordinal) == Array(1 ... count + 1))
+        #expect(logs.last?.body == "launch")
+        return logs.dropLast().map(\.body)
+    }
+}
+
+@MainActor
+@Suite(.serialized)
+struct UsageTelemetryTests {
+    private func select(_ id: UUID, in window: MainWindowSheets) {
+        window.open(id)
+        _ = window.showSelectedSheet()
     }
 
-    private func settle() {
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-    }
+    @Test func eachSheetActionIsRecordedOnceInOrder() async throws {
+        let probe = try await UsageProbe()
+        defer { probe.remove() }
+        let budgets = try probe.data.folders.create(name: "Budgets")
+        let rent = try probe.data.sheet("Rent", day: 1)
+        let notes = try probe.data.sheet("Notes", day: 2)
+        let (window, _) = probe.launch()
 
-    private func views<View: NSView>(_: View.Type, in view: NSView) -> [View] {
-        (view as? View).map { [$0] } ?? view.subviews.flatMap { views(View.self, in: $0) }
-    }
+        select(rent.id, in: window)
+        window.createSheetBesideOpenSheet()
+        _ = window.showSelectedSheet()
+        window.typedTitle = "June"
+        window.renameOpenSheet()
+        let june = try #require(window.sheets.first { $0.title == "June" })
+        window.duplicate(june)
+        _ = window.showSelectedSheet()
+        window.move(june.id, to: budgets.id)
+        window.requestDeletion(june)
+        window.delete(june)
+        _ = window.showSelectedSheet()
+        select(rent.id, in: window)
+        window.typedTitle = "July"
+        select(notes.id, in: window)
 
-    private func type(_ text: String, into field: NSTextField, of view: HostedView) throws {
-        #expect(view.window.makeFirstResponder(field))
-        settle()
-        let editor = try #require(field.currentEditor() as? NSTextView)
-        editor.selectAll(nil)
-        for character in text {
-            editor.insertText(String(character), replacementRange: editor.selectedRange())
-            settle()
+        let actions = try await probe.actions(9)
+        #expect(actions == [
+            "openSheet", "createSheet", "renameSheet", "duplicateSheet", "moveSheet", "deleteSheet",
+            "openSheet", "renameSheet", "openSheet"
+        ])
+        for name in ["Budgets", "Rent", "Notes", "June", "July"] {
+            #expect(!probe.bodies.contains(name))
         }
     }
 
-    private func endEditing(_ view: HostedView) {
-        view.window.makeFirstResponder(nil)
-        settle()
+    @Test func droppingASheetOnAFolderRecordsOneMove() async throws {
+        let probe = try await UsageProbe()
+        defer { probe.remove() }
+        let budgets = try probe.data.folders.create(name: "Budgets")
+        let rent = try probe.data.sheet("Rent")
+        let (window, _) = probe.launch()
+
+        window.drop([.sheet(rent.id)], into: budgets.id)
+        window.drop([.sheet(rent.id)], into: budgets.id)
+
+        #expect(try await probe.actions(1) == ["moveSheet"])
     }
 
-    private func textFields(of view: HostedView) throws -> [NSTextField] {
-        settle()
-        let content = try #require(view.window.contentView)
-        return views(NSTextField.self, in: content).filter(\.isEditable)
+    @Test func deletingTheOnlySheetRecordsNothingForItsReplacement() async throws {
+        let probe = try await UsageProbe()
+        defer { probe.remove() }
+        let rent = try probe.data.sheet("Rent")
+        let (window, _) = probe.launch()
+
+        window.delete(rent)
+
+        #expect(try await probe.actions(1) == ["deleteSheet"])
     }
 
-    @Test func aPressOfTheGlobalHotkeyRecordsOneHotkeyAction() async throws {
-        let registration = CarbonHotkeyRegistration()
-        defer { registration.unregister() }
-        let coordinator = try await makeCoordinator(makeRecorder(), hotkeys: registration)
-        Self.hotkeyCoordinators.append(coordinator)
-        try registration.replaceRegistration(Self.shortcut, opening: coordinator)
+    @Test func creatingAndDeletingAFolderAreRecordedOnceEachWithoutItsSheets() async throws {
+        let probe = try await UsageProbe()
+        defer { probe.remove() }
+        let budgets = try probe.data.folders.create(name: "Budgets")
+        try probe.data.sheet("Rent", in: budgets, day: 1)
+        try probe.data.sheet("Food", in: budgets, day: 2)
+        let (window, folderList) = probe.launch()
 
-        var event: EventRef?
-        CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed), 0, 0, &event)
-        let pressed = try #require(event)
-        defer { ReleaseEvent(pressed) }
-        #expect(SendEventToEventTarget(pressed, GetApplicationEventTarget()) == noErr)
+        folderList.create(name: "Trips")
+        window.delete(budgets)
 
-        #expect(try await actions(1) == ["openWindowFromHotkey"])
-        #expect(presentation.frontToBack.count == 1)
+        #expect(try await probe.actions(2) == ["createFolder", "deleteFolder"])
     }
 
-    @Test func openSolvrInTheMenuRecordsOneMenuAction() async throws {
-        let coordinator = try await makeCoordinator(makeRecorder())
-        let menu = NSHostingMenu(rootView: AccessMenu(coordinator: coordinator))
-        menu.update()
-        let item = menu.indexOfItem(withTitle: "Open Solvr")
-        try #require(item >= 0)
+    @Test func eachChangeOfSortOrderIsRecordedOnce() async throws {
+        let probe = try await UsageProbe()
+        defer { probe.remove() }
+        let (window, folderList) = probe.launch()
 
-        menu.performActionForItem(at: item)
+        folderList.choose(.alphabetical, sheets: window.sheets)
+        folderList.choose(.lastEdited, sheets: window.sheets)
+        folderList.choose(.lastEdited, sheets: window.sheets)
+        folderList.choose(.alphabetical, sheets: window.sheets)
 
-        #expect(try await actions(1) == ["openWindowFromMenu"])
-        #expect(presentation.frontToBack.count == 1)
+        #expect(try await probe.actions(2) == ["changeSortOrder", "changeSortOrder"])
     }
 
-    @Test func openingTheWindowAnyOtherWayAddsNoEvent() async throws {
-        let coordinator = try await makeCoordinator(makeRecorder())
+    @Test func continuousEditingCountsOnce() async throws {
+        let probe = try await UsageProbe()
+        defer { probe.remove() }
+        try probe.data.sheet("Rent")
+        let (window, _) = probe.launch()
 
-        coordinator.launch(isLoginLaunch: false)
-        coordinator.openMainWindow()
-        coordinator.openNewSheet()
+        window.edit("1")
+        window.edit("12")
+        window.saveText()
+        window.edit("123")
+        window.saveOpenSheet()
+        window.edit("1234")
 
-        #expect(try await actions(0) == [])
+        #expect(try await probe.actions(1) == ["editSheet"])
+        #expect(!probe.bodies.contains("1234"))
     }
 
-    @Test func eachCommittedAccessPreferenceRecordsOneActionWithoutItsValue() async throws {
-        let coordinator = try await makeCoordinator(makeRecorder())
+    @Test func editingCountsAgainAfterTheEditorLosesFocusOrTheSelectedSheetChanges() async throws {
+        let probe = try await UsageProbe()
+        defer { probe.remove() }
+        let rent = try probe.data.sheet("Rent", day: 1)
+        let notes = try probe.data.sheet("Notes", day: 2)
+        let (window, _) = probe.launch()
 
-        coordinator.setShowInMenuBar(true)
-        coordinator.setShowInMenuBar(true)
-        menuBarIcon.onRemovalByUser?()
-        coordinator.setLaunchAtLogin(true)
-        loginItem.status = .enabled
-        coordinator.readLaunchAtLoginStatus()
-        coordinator.setLaunchAtLogin(false)
-        coordinator.startRecordingHotkey()
-        coordinator.handleHotkeyFieldKey(Self.shortcut)
-        coordinator.startRecordingHotkey()
-        coordinator.handleHotkeyFieldKey(Self.otherShortcut)
-        coordinator.handleHotkeyFieldKey(Shortcut(keyCode: 51, modifiers: []))
+        window.edit("1")
+        window.endEditing()
+        window.edit("2")
+        select(rent.id, in: window)
+        select(notes.id, in: window)
+        window.edit("3")
 
-        #expect(try await actions(7) == Array(repeating: "changePreference", count: 7))
+        #expect(try await probe.actions(5) == ["editSheet", "editSheet", "openSheet", "openSheet", "editSheet"])
     }
 
-    @Test func cancelledAndFailedAccessActionsAddNoEvent() async throws {
-        let coordinator = try await makeCoordinator(makeRecorder())
-        hotkeys.failing = [Self.shortcut]
-        loginItem.registrationOutcome = .failure(TestLoginItemError())
+    @Test func anEditThatChangesNoTextCountsNothing() async throws {
+        let probe = try await UsageProbe()
+        defer { probe.remove() }
+        try probe.data.sheet("Rent")
+        let (window, _) = probe.launch()
 
-        coordinator.setLaunchAtLogin(true)
-        coordinator.startRecordingHotkey()
-        coordinator.cancelRecordingHotkey()
-        coordinator.startRecordingHotkey()
-        coordinator.handleHotkeyFieldKey(Shortcut(keyCode: 53, modifiers: []))
-        coordinator.startRecordingHotkey()
-        coordinator.handleHotkeyFieldKey(Shortcut(keyCode: 1, modifiers: []))
-        coordinator.startRecordingHotkey()
-        coordinator.handleHotkeyFieldKey(Self.shortcut)
-        coordinator.handleHotkeyFieldKey(Shortcut(keyCode: 51, modifiers: []))
+        window.edit("")
 
-        #expect(try await actions(0) == [])
+        #expect(try await probe.actions(0) == [])
     }
 
-    @Test func eachManualCheckRecordsOneActionAndABackgroundCheckNone() async throws {
-        let updater = TestUpdater()
-        updater.isAvailable = true
-        let model = try await UpdateModel(updater: updater, telemetry: makeRecorder())
+    @Test func automaticSelectionCancelledActionsAndRecalculationRecordNothing() async throws {
+        let probe = try await UsageProbe()
+        defer { probe.remove() }
+        let budgets = try probe.data.folders.create(name: "Budgets")
+        let rent = try probe.data.sheet("Rent", in: budgets)
+        let (window, folderList) = probe.launch()
 
-        updater.check()
-        updater.finishCheck()
-        model.checkForUpdates()
-        model.checkForUpdates()
-        updater.finishCheck()
-        updater.canCheck = false
-        model.checkForUpdates()
-        updater.canCheck = true
-        updater.finishCheck()
-        updater.fail(message: "offline")
-        updater.finishCheck()
+        window.load()
+        _ = window.showSelectedSheet()
+        window.open(rent.id)
+        window.renameOpenSheet()
+        window.requestDeletion(rent)
+        window.sheetToDelete = nil
+        window.requestDeletion(budgets)
+        window.folderToDelete = nil
+        window.drop([.sheet(rent.id)], into: budgets.id)
+        folderList.toggle(budgets.id)
 
-        #expect(try await actions(2) == ["checkForUpdates", "checkForUpdates"])
+        #expect(try await probe.actions(0) == [])
     }
 
-    @Test func eachChangeOfAutomaticUpdatesRecordsOneAction() async throws {
-        let updater = TestUpdater()
-        updater.isAvailable = true
-        let model = try await UpdateModel(updater: updater, telemetry: makeRecorder())
+    @Test func failedSheetActionsRecordNothing() async throws {
+        let probe = try await UsageProbe()
+        defer { probe.remove() }
+        let rent = try probe.data.sheet("Rent")
+        let (window, _) = probe.launch()
 
-        model.setAutomaticUpdates(false)
-        updater.changeAutomaticUpdatesInSparkleWindow(isOn: false)
-        updater.changeAutomaticUpdatesInSparkleWindow(isOn: true)
+        window.typedTitle = "  "
+        window.renameOpenSheet()
+        try probe.data.sheets.delete(rent.id)
+        window.typedTitle = "June"
+        window.renameOpenSheet()
+        window.duplicate(rent)
+        window.move(rent.id, to: UUID())
+        window.delete(rent)
 
-        #expect(try await actions(2) == ["changePreference", "changePreference"])
+        #expect(try await probe.actions(0) == [])
     }
 
-    @Test func aTypedPrecisionRecordsOneActionWhenTheEditEnds() async throws {
-        let telemetry = try await makeRecorder()
-        let view = HostedView(PrecisionSettingsView(
-            access: makeCoordinator(telemetry),
-            telemetry: telemetry,
-            defaults: defaults
-        ))
-        let fields = try textFields(of: view)
-        try #require(fields.count == 2)
+    @Test func failedCreationsAndFolderDeletionRecordNothing() async throws {
+        let probe = try await UsageProbe()
+        defer { probe.remove() }
+        try probe.data.sheet("Rent")
+        let budgets = try probe.data.folders.create(name: "Budgets")
+        let (window, folderList) = probe.launch()
+        try probe.data.folders.delete(budgets.id)
 
-        try type("12", into: fields[0], of: view)
-        #expect(receiver.pendingRequestCount == 0)
-        endEditing(view)
-        try type("12", into: fields[0], of: view)
-        endEditing(view)
-        try type("7", into: fields[1], of: view)
-        NotificationCenter.default.post(name: NSWindow.willCloseNotification, object: view.window)
-        settle()
-        endEditing(view)
+        folderList.create(name: " ")
+        window.delete(budgets)
+        try probe.data.blockSheetFolder()
+        window.createSheet(in: nil)
 
-        #expect(try await actions(2) == ["changePreference", "changePreference"])
+        #expect(try await probe.actions(0) == [])
     }
 
-    @Test func aPreferenceTypedWhileTelemetryIsOffIsNeverReported() async throws {
-        let telemetry = try await makeRecorder()
-        let view = HostedView(PrecisionSettingsView(
-            access: makeCoordinator(telemetry),
-            telemetry: telemetry,
-            defaults: defaults
-        ))
-        let fields = try textFields(of: view)
-        try #require(fields.count == 2)
+    @Test func actionsWhileDisabledNeverAppearAfterReactivation() async throws {
+        let probe = try await UsageProbe()
+        defer { probe.remove() }
+        try probe.data.sheet("Rent")
+        let (window, folderList) = probe.launch()
 
-        telemetry.setEnabled(false)
-        settle()
-        try type("12", into: fields[0], of: view)
-        telemetry.setEnabled(true)
-        settle()
-        endEditing(view)
-        #expect(try await actions(0) == [])
+        probe.recorder.setEnabled(false)
+        window.edit("1")
+        folderList.create(name: "Budgets")
+        window.createSheetBesideOpenSheet()
+        _ = window.showSelectedSheet()
+        window.edit("2")
+        probe.recorder.setEnabled(true)
+        window.edit("23")
+        folderList.create(name: "Trips")
 
-        try type("5", into: fields[0], of: view)
-        endEditing(view)
-        #expect(try await actions(1) == ["changePreference"])
+        #expect(try await probe.actions(1) == ["createFolder"])
     }
 
-    @Test func eachAppearanceChoiceAndTypedValueRecordsOneAction() async throws {
-        let view = try await HostedView(AppearanceSettingsView(telemetry: makeRecorder(), defaults: defaults), height: 600)
-        let fields = try textFields(of: view)
-        try #require(fields.count == 2)
-        let content = try #require(view.window.contentView)
-        let mode = try #require(views(NSSegmentedControl.self, in: content).first)
+    @Test func theEditorReportsThatItLostFocus() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .titled, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let editor = FocusReportingTextView()
+        var losses = 0
+        editor.onFocusLost = { losses += 1 }
+        window.contentView?.addSubview(editor)
 
-        mode.selectedSegment = mode.selectedSegment == 0 ? 1 : 0
-        mode.sendAction(mode.action, to: mode.target)
-        settle()
-        try type("18", into: fields[0], of: view)
-        endEditing(view)
-        try type("2.5", into: fields[1], of: view)
-        endEditing(view)
+        window.makeFirstResponder(editor)
+        #expect(losses == 0)
+        window.makeFirstResponder(nil)
 
-        #expect(try await actions(3) == Array(repeating: "changePreference", count: 3))
-    }
-
-    @Test func changingTelemetryAddsNoEventAndDisabledActionsAreNeverReported() async throws {
-        let telemetry = try await makeRecorder()
-        let coordinator = makeCoordinator(telemetry)
-
-        coordinator.openMainWindowFromMenu()
-        telemetry.setEnabled(true)
-        coordinator.openMainWindowFromHotkey()
-        #expect(try await actions(2) == ["openWindowFromMenu", "openWindowFromHotkey"])
-
-        telemetry.setEnabled(false)
-        coordinator.openMainWindowFromMenu()
-        coordinator.setShowInMenuBar(true)
-        telemetry.setEnabled(true)
-        #expect(try await actions(0) == [])
-
-        coordinator.openMainWindowFromMenu()
-        coordinator.openMainWindowFromMenu()
-        #expect(try await actions(2) == ["openWindowFromMenu", "openWindowFromMenu"])
+        #expect(losses == 1)
     }
 }

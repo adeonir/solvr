@@ -11,7 +11,8 @@ final class ApplicationExchangeRates: NSObject {
     override private init() {
         service = ExchangeRateService(
             source: CoinbaseExchangeRateSource(),
-            cache: FileExchangeRateCache(url: LaunchData.current.folder.appending(path: "exchange-rates.json"))
+            cache: FileExchangeRateCache(url: LaunchData.current.folder.appending(path: "exchange-rates.json")),
+            onFailure: { SolvrApplicationDelegate.telemetry.recordExternalFailure($0) }
         )
         super.init()
     }
@@ -47,10 +48,17 @@ final class ApplicationExchangeRates: NSObject {
 final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     let mainWindows = SceneMainWindowPresentation()
     private(set) lazy var updateModel = UpdateModel(updater: Self.makeUpdater(), telemetry: telemetry)
-    private(set) lazy var telemetry = TelemetryRecorder(
+    /// Static because the folder list and the window read it without a reference to the delegate.
+    static let telemetry = TelemetryRecorder(
         defaults: LaunchData.current.defaults,
-        transport: Self.makeTelemetryTransport()
+        transport: makeTelemetryTransport(),
+        pendingReports: LaunchData.current.folder.appending(path: "Telemetry", directoryHint: .isDirectory),
+        crashes: CrashDiagnostics(
+            folder: LaunchData.current.folder.appending(path: "Crashes", directoryHint: .isDirectory),
+            solvrVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        )
     )
+    var telemetry: TelemetryRecorder { Self.telemetry }
 
     private static var isDebugBuild: Bool {
         #if DEBUG
@@ -89,6 +97,11 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
         menuBarIcon.coordinator = coordinator
         return coordinator
     }()
+
+    func applicationWillFinishLaunching(_: Notification) {
+        telemetry.startCrashReporting()
+        telemetry.start()
+    }
 
     func applicationDidFinishLaunching(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)

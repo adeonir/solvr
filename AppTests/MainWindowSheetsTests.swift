@@ -16,7 +16,7 @@ final class TestData {
     let sheets: SheetStore
     let folders: FolderStore
     let defaults: UserDefaults
-    private let root = FileManager.default.temporaryDirectory.appending(path: "SolvrAppTests-\(UUID().uuidString)")
+    let root = FileManager.default.temporaryDirectory.appending(path: "SolvrAppTests-\(UUID().uuidString)")
 
     init() throws {
         sheets = SheetStore(folder: root.appending(path: "Sheets"))
@@ -29,14 +29,18 @@ final class TestData {
         defaults.removePersistentDomain(forName: root.lastPathComponent)
     }
 
-    func launch(notifications: NotificationCenter = NotificationCenter()) -> (window: MainWindowSheets, folderList: Solvr.FolderList) {
-        let folderList = Solvr.FolderList(store: folders, defaults: defaults)
+    func launch(
+        notifications: NotificationCenter = NotificationCenter(),
+        telemetry: TelemetryRecorder? = nil
+    ) -> (window: MainWindowSheets, folderList: Solvr.FolderList) {
+        let folderList = Solvr.FolderList(store: folders, defaults: defaults, telemetry: telemetry)
         let window = MainWindowSheets(
             store: sheets,
             folderList: folderList,
             defaults: defaults,
             saveTimer: TestSaveTimer(),
-            notifications: notifications
+            notifications: notifications,
+            telemetry: telemetry
         )
         window.load()
         _ = window.showSelectedSheet()
@@ -46,6 +50,13 @@ final class TestData {
     @discardableResult
     func sheet(_ title: String, in folder: StoredFolder? = nil, day: Double = 1) throws -> StoredSheet {
         try sheets.create(title: title, folderID: folder?.id, now: Date(timeIntervalSince1970: day * 86400))
+    }
+
+    /// A file in place of the sheet folder makes every later write fail.
+    func blockSheetFolder() throws {
+        let folder = root.appending(path: "Sheets")
+        try FileManager.default.removeItem(at: folder)
+        try Data().write(to: folder)
     }
 
     func saved(_ id: UUID) throws -> StoredSheet {

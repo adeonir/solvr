@@ -128,6 +128,7 @@ final class AccessCoordinator {
                 try loginItem.unregister()
             }
         } catch {
+            telemetry?.recordFailure(of: .setLaunchAtLogin, category: .systemRefused)
             let status = loginItem.status
             launchAtLoginStatus = status
             launchAtLoginFailure = isOn ? .registrationFailed : .removalFailed(status)
@@ -242,6 +243,7 @@ final class AccessCoordinator {
             try hotkeys.replaceRegistration(hotkey, opening: self)
             isHotkeyInactive = false
         } catch {
+            telemetry?.recordFailure(of: .registerHotkey, category: .systemRefused)
             isHotkeyInactive = true
         }
     }
@@ -288,6 +290,7 @@ final class AccessCoordinator {
                 telemetry?.record(.changePreference)
             }
         } catch {
+            telemetry?.recordFailure(of: .registerHotkey, category: .systemRefused)
             hotkeyRejection = .registrationFailed(shortcut)
             registerStoredHotkey()
         }

@@ -39,6 +39,7 @@ final class UpdateModel: UpdaterDelegate {
             try updater.start()
         } catch {
             logger.error("Could not start the updater: \(error.localizedDescription, privacy: .public)")
+            telemetry?.recordFailure(of: .startUpdater, category: .systemRefused)
             isEnabled = false
         }
     }
