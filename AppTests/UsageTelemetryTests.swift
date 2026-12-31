@@ -195,7 +195,7 @@ struct UsageTelemetryTests {
 
         window.typedTitle = "  "
         window.renameOpenSheet()
-        try probe.data.sheets.delete(rent.id)
+        try FileManager.default.removeItem(at: probe.data.sheets.folder.appending(path: "\(rent.id.uuidString).md"))
         window.typedTitle = "June"
         window.renameOpenSheet()
         window.duplicate(rent)
@@ -253,5 +253,86 @@ struct UsageTelemetryTests {
         window.makeFirstResponder(nil)
 
         #expect(losses == 1)
+    }
+
+    @Test func recoveringADeletedSheetRecordsOneRecoverSheetAction() throws {
+        let probe = try UsageProbe()
+        defer { probe.remove() }
+        let deleted = try probe.data.deletedSheet(
+            "Draft",
+            text: "1 + 1",
+            deletedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        let (window, _) = probe.launch()
+        window.openDeleted(deleted.id)
+
+        try window.recover(#require(window.deletedSheets.first { $0.id == deleted.id }))
+
+        #expect(probe.actions == [.recoverSheet])
+    }
+
+    @Test func aPermanentDeletionRecordsOneActionAndACancelledOneRecordsNone() throws {
+        let probe = try UsageProbe()
+        defer { probe.remove() }
+        let deleted = try probe.data.deletedSheet("Draft", deletedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let (window, _) = probe.launch()
+        let sheet = try #require(window.deletedSheets.first { $0.id == deleted.id })
+
+        window.requestPermanentDeletion(sheet)
+        window.sheetToDeletePermanently = nil
+        #expect(probe.actions == [])
+
+        window.requestPermanentDeletion(sheet)
+        window.deletePermanently(sheet)
+
+        #expect(probe.actions == [.deleteSheetPermanently])
+    }
+
+    @Test func aFailedPermanentDeletionRecordsNoAction() throws {
+        let probe = try UsageProbe()
+        defer { probe.remove() }
+        let deleted = try probe.data.deletedSheet("Draft", deletedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let (window, _) = probe.launch()
+        try probe.data.removeDeletedFile(deleted.id)
+
+        try window.deletePermanently(#require(window.deletedSheets.first { $0.id == deleted.id }))
+
+        #expect(probe.actions == [])
+    }
+
+    @Test func aFailedRecoveryRecordsNoAction() throws {
+        let probe = try UsageProbe()
+        defer { probe.remove() }
+        let deleted = try probe.data.deletedSheet(
+            "Draft",
+            deletedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        let (window, _) = probe.launch()
+        try probe.data.removeDeletedFile(deleted.id)
+        window.openDeleted(deleted.id)
+
+        try window.recover(#require(window.deletedSheets.first { $0.id == deleted.id }))
+
+        #expect(probe.actions == [])
+    }
+
+    @Test func automaticExpiryRecordsNoUsageAndLeavesTheFirstDeletionUnconfirmed() throws {
+        let probe = try UsageProbe()
+        defer { probe.remove() }
+        var now = Date(timeIntervalSince1970: 1_700_000_000)
+        try probe.data.deletedSheet("Due at launch", deletedAt: now.addingTimeInterval(-720 * 3600))
+        try probe.data.deletedSheet("Due later", deletedAt: now)
+        let timer = TestSaveTimer()
+        let (window, _) = probe.data.launch(telemetry: probe.recorder, expiryTimer: timer, now: { now })
+        #expect(window.deletedSheets.count == 1)
+
+        now.addTimeInterval(720 * 3600)
+        try timer.fire()
+
+        #expect(window.deletedSheets.isEmpty)
+        #expect(probe.actions.isEmpty)
+        let active = try #require(window.sheets.first)
+        window.requestDeletion(active)
+        #expect(window.sheetToDelete == active)
     }
 }

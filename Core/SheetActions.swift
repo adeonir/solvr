@@ -33,20 +33,36 @@ public struct SheetActions {
         return sheets.map { $0.id == id ? $0.moving(to: folderID) : $0 }
     }
 
-    /// The folder stays while one of its sheets stays.
-    public func deleteFolder(_ id: UUID, in folders: FolderStore) -> FolderDeletion {
+    /// Deletes a folder by moving its sheets to Recently Deleted. Once every sheet moves, the
+    /// folder record is hidden while a deleted sheet has its folder ID, and removed otherwise. A failure
+    /// to move the record after the sheets move is returned while the moved sheets stay deleted.
+    public func deleteFolder(_ id: UUID, in folders: FolderStore, deletedAt: Date) -> FolderDeletion {
+        let folderSheets: [StoredSheet]
+        do {
+            folderSheets = try store.list().sheets.filter { $0.folderID == id }
+        } catch {
+            return FolderDeletion(deletedSheetIDs: [], failures: [error])
+        }
+
         var deletedSheetIDs: Set<UUID> = []
         var failures: [any Error] = []
-        do {
-            for sheet in try store.list().sheets where sheet.folderID == id {
-                do {
-                    try store.delete(sheet.id)
-                    deletedSheetIDs.insert(sheet.id)
-                } catch {
-                    failures.append(error)
-                }
+        for sheet in folderSheets {
+            do {
+                try store.moveToRecentlyDeleted(sheet.id, deletedAt: deletedAt)
+                deletedSheetIDs.insert(sheet.id)
+            } catch {
+                failures.append(error)
             }
-            if failures.isEmpty {
+        }
+
+        guard failures.isEmpty else {
+            return FolderDeletion(deletedSheetIDs: deletedSheetIDs, failures: failures)
+        }
+
+        do {
+            if try store.listRecentlyDeleted().sheets.contains(where: { $0.folderID == id }) {
+                try folders.hide(id)
+            } else {
                 try folders.delete(id)
             }
         } catch {

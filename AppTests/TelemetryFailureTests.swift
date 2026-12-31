@@ -36,6 +36,56 @@ struct TelemetryFailureTests {
         #expect(service.failures == [TelemetryFailureReport(operation: .saveSheet, category: .missingFile)])
     }
 
+    @Test func aFailedSheetMoveToRecentlyDeletedReportsDeleteSheet() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let rent = try data.sheet("Rent")
+        let recorder = makeRecorder(data: data)
+        let (window, _) = data.launch(telemetry: recorder)
+        try removeFiles(in: data.sheets.folder)
+
+        window.delete(rent)
+
+        #expect(service.failures == [TelemetryFailureReport(operation: .deleteSheet, category: .missingFile)])
+    }
+
+    @Test func aFailedPermanentDeletionReportsDeleteSheetPermanently() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let deleted = try data.deletedSheet("Draft", deletedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let recorder = makeRecorder(data: data)
+        let (window, _) = data.launch(telemetry: recorder)
+        try removeFiles(in: data.sheets.deletedFolder)
+
+        try window.deletePermanently(#require(window.deletedSheets.first { $0.id == deleted.id }))
+
+        #expect(service.failures == [TelemetryFailureReport(operation: .deleteSheetPermanently, category: .missingFile)])
+    }
+
+    @Test func aFailedRecoveryReportsRecoverSheet() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let deleted = try data.deletedSheet("Draft", deletedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let recorder = makeRecorder(data: data)
+        let (window, _) = data.launch(telemetry: recorder)
+        try removeFiles(in: data.sheets.deletedFolder)
+
+        try window.recover(#require(window.deletedSheets.first { $0.id == deleted.id }))
+
+        #expect(service.failures == [TelemetryFailureReport(operation: .recoverSheet, category: .missingFile)])
+    }
+
+    @Test func anUnreadableDeletedFileReportsAnUnreadableSheet() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        try data.writeUnreadableDeletedFile()
+        let recorder = makeRecorder(data: data)
+
+        _ = data.launch(telemetry: recorder)
+
+        #expect(service.failures == [TelemetryFailureReport(operation: .readSheet, category: .unreadableFile)])
+    }
+
     @Test func aFailedFolderRenameReportsItsOperation() throws {
         let data = try TestData()
         defer { data.remove() }
@@ -121,5 +171,31 @@ struct TelemetryFailureTests {
         window.saveText()
 
         #expect(service.failures.isEmpty)
+    }
+
+    @Test func failedExpiryKeepsTheSheetReportsTheFailureAndAllowsOtherExpiries() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        var now = Date(timeIntervalSince1970: 1_700_000_000)
+        let locked = try data.deletedSheet("Locked", deletedAt: now.addingTimeInterval(-2))
+        let selected = try data.deletedSheet("Selected", deletedAt: now.addingTimeInterval(-1))
+        let newest = try data.deletedSheet("Newer", deletedAt: now)
+        let timer = TestSaveTimer()
+        let (window, _) = data.launch(telemetry: makeRecorder(data: data), expiryTimer: timer, now: { now })
+        window.openDeleted(selected.id)
+        let file = data.sheets.deletedFolder.appending(path: "\(locked.id.uuidString).md")
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path) }
+
+        now.addTimeInterval(720 * 3600 - 1)
+        try timer.fire()
+
+        #expect(window.deletedSheets.map(\.id) == [newest.id, locked.id])
+        #expect(window.selectedDeletedID == locked.id)
+        #expect(window.sheetToDeletePermanently == nil)
+        #expect(try data.sheets.listRecentlyDeleted().sheets.map(\.id) == [newest.id, locked.id])
+        #expect(service.failures.map(\.operation) == [.deleteSheetPermanently])
+        #expect(service.actions.isEmpty)
+        #expect(timer.delay == 1000)
     }
 }

@@ -31,6 +31,11 @@ final class FolderList {
         closedIDs = Set((defaults.stringArray(forKey: Self.closedKey) ?? []).compactMap(UUID.init(uuidString:)))
         sortOrder = defaults.string(forKey: Self.sortOrderKey).flatMap(FolderSortOrder.init(rawValue:)) ?? .alphabetical
         manualPositions = defaults.stringArray(forKey: Self.manualPositionsKey)?.compactMap(UUID.init(uuidString:))
+        reload()
+    }
+
+    /// Re-reads the live folder records after an operation outside this list restores one.
+    func reload() {
         do {
             let result = try store.list()
             folders = result.folders
@@ -94,8 +99,8 @@ final class FolderList {
         }
     }
 
-    func delete(_ id: UUID, with actions: SheetActions) -> FolderDeletion {
-        let deletion = actions.deleteFolder(id, in: store)
+    func delete(_ id: UUID, with actions: SheetActions, deletedAt: Date) -> FolderDeletion {
+        let deletion = actions.deleteFolder(id, in: store, deletedAt: deletedAt)
         for failure in deletion.failures {
             logger.error("Could not delete folder: \(failure.localizedDescription)")
         }
