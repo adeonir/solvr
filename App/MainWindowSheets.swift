@@ -141,12 +141,7 @@ final class MainWindowSheets {
             scheduleNextExpiry()
             sheets.removeAll { $0.id == recovered.id }
             sheets.append(recovered)
-            sheets.sort { first, second in
-                if first.updated == second.updated {
-                    return first.id.uuidString < second.id.uuidString
-                }
-                return first.updated > second.updated
-            }
+            sheets.sort(by: StoredSheet.isEditedLater)
             folderList.reload()
             openFolder(of: recovered)
             selectedDeletedID = nil
@@ -222,14 +217,7 @@ final class MainWindowSheets {
     /// Adds sheets moved in one deletion and keeps the newest deletion first, matching the store order.
     private func rememberDeleted(_ moved: [StoredSheet], at deletedAt: Date) {
         deletedSheets.append(contentsOf: moved.map { $0.recordingDeletion(at: deletedAt) })
-        deletedSheets.sort { first, second in
-            let firstTime = first.deletedAt ?? .distantPast
-            let secondTime = second.deletedAt ?? .distantPast
-            if firstTime == secondTime {
-                return first.id.uuidString < second.id.uuidString
-            }
-            return firstTime > secondTime
-        }
+        deletedSheets.sort(by: StoredSheet.isDeletedLater)
         scheduleNextExpiry()
     }
 

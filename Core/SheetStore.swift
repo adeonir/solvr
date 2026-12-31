@@ -47,6 +47,18 @@ public struct StoredSheet: Sendable, Identifiable, Equatable {
         return sheet
     }
 
+    /// The order of the active sheets: the most recently edited one first.
+    public static func isEditedLater(_ first: StoredSheet, _ second: StoredSheet) -> Bool {
+        first.updated == second.updated ? first.id.uuidString < second.id.uuidString : first.updated > second.updated
+    }
+
+    /// The order of Recently Deleted: the most recently deleted sheet first.
+    public static func isDeletedLater(_ first: StoredSheet, _ second: StoredSheet) -> Bool {
+        let firstTime = first.deletedAt ?? .distantPast
+        let secondTime = second.deletedAt ?? .distantPast
+        return firstTime == secondTime ? first.id.uuidString < second.id.uuidString : firstTime > secondTime
+    }
+
     public func isExpired(now: Date) -> Bool {
         guard let deletedAt else { return false }
         return RecentlyDeletedRetention.isExpired(deletedAt: deletedAt, now: now)
@@ -167,13 +179,7 @@ public struct SheetStore: Sendable {
                 skipped.append(SkippedSheet(url: file, reason: String(describing: error)))
             }
         }
-        sheets.sort { first, second in
-            let firstTime = first.deletedAt ?? .distantPast
-            let secondTime = second.deletedAt ?? .distantPast
-            return firstTime == secondTime
-                ? first.id.uuidString < second.id.uuidString
-                : firstTime > secondTime
-        }
+        sheets.sort(by: StoredSheet.isDeletedLater)
         return SheetList(sheets: sheets, skipped: skipped)
     }
 
@@ -216,7 +222,7 @@ public struct SheetStore: Sendable {
             do { try sheets.append(read(file)) }
             catch { skipped.append(SkippedSheet(url: file, reason: String(describing: error))) }
         }
-        sheets.sort { $0.updated == $1.updated ? $0.id.uuidString < $1.id.uuidString : $0.updated > $1.updated }
+        sheets.sort(by: StoredSheet.isEditedLater)
         return SheetList(sheets: sheets, skipped: skipped)
     }
 
