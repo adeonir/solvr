@@ -84,7 +84,7 @@ Must Have, Should Have, and Could Have state how much a requirement matters to t
 
 ### Could Have
 
-- FR-25 Recently Deleted holds every deleted sheet for 30 days, and then the app removes the sheet permanently. A single Recently Deleted holds the deleted sheets of all folders. Before the 30 days end, a sheet in Recently Deleted can be recovered or deleted permanently. A recovered sheet goes back to the folder it was in before it was deleted. When that folder no longer exists, the recovered sheet belongs to no folder.
+- FR-25 Recently Deleted holds every deleted sheet for 30 days, and then the app removes the sheet permanently. A single Recently Deleted holds the deleted sheets of all folders. Before the 30 days end, a sheet in Recently Deleted can be recovered or deleted permanently. A recovered sheet goes back to the folder it was in before it was deleted, restoring that folder when it was deleted. A deleted folder does not appear in the sidebar or in Recently Deleted unless a recovered sheet restores it.
 - FR-29 A sheet can be duplicated.
 - FR-32 Search finds sheets by title and by text. The results leave out the sheets in Recently Deleted.
 - FR-31 A folder can be renamed.
