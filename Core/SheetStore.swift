@@ -100,10 +100,6 @@ public struct SheetStore: Sendable {
         StoreLayout.sibling(StoreLayout.deletedFolders, of: folder)
     }
 
-    public func delete(_ id: UUID) throws {
-        try FileManager.default.removeItem(at: file(for: id))
-    }
-
     /// Moves a sheet from `Sheets` to `Recently Deleted`, recording the supplied deletion time.
     /// The destination is written before the source is removed, and a failed move leaves no copy
     /// in the destination and the source file unchanged.

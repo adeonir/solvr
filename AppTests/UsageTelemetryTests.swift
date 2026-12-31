@@ -195,7 +195,7 @@ struct UsageTelemetryTests {
 
         window.typedTitle = "  "
         window.renameOpenSheet()
-        try probe.data.sheets.delete(rent.id)
+        try FileManager.default.removeItem(at: probe.data.sheets.folder.appending(path: "\(rent.id.uuidString).md"))
         window.typedTitle = "June"
         window.renameOpenSheet()
         window.duplicate(rent)
