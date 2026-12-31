@@ -361,17 +361,18 @@ private struct SheetEditorView: View {
         }
     }
 
+    /// The buttons sit beside the text while it keeps a readable width, and below it in a narrow window.
     private func deletedSheetBanner(_ sheet: StoredSheet) -> some View {
-        HStack(alignment: .center, spacing: 8) {
-            Text("This sheet is in Recently Deleted. It is removed permanently after 30 days.")
-                .font(.system(size: 12))
-                .foregroundStyle(Color(nsColor: palette.secondaryText))
-                .frame(maxWidth: .infinity, alignment: .leading)
-            bannerButton("Recover", color: palette.text, identifier: AccessibilityIdentifiers.recoverButton) {
-                window.recover(sheet)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 8) {
+                bannerText
+                    .frame(minWidth: Self.minimumBannerTextWidth, idealWidth: Self.minimumBannerTextWidth, maxWidth: .infinity, alignment: .leading)
+                bannerButtons(sheet)
             }
-            bannerButton("Delete Permanently", color: palette.error, identifier: AccessibilityIdentifiers.deletePermanentlyButton) {
-                window.requestPermanentDeletion(sheet)
+            VStack(alignment: .leading, spacing: 8) {
+                bannerText
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                bannerButtons(sheet)
             }
         }
         .padding(.horizontal, 12)
@@ -382,6 +383,27 @@ private struct SheetEditorView: View {
         .padding(.bottom, 16)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityIdentifiers.deletedSheetBanner)
+    }
+
+    /// The narrowest column in which the banner text still reads beside the buttons.
+    private static let minimumBannerTextWidth: CGFloat = 100
+
+    private var bannerText: some View {
+        Text("This sheet is in Recently Deleted. It is removed permanently after 30 days.")
+            .font(.system(size: 12))
+            .foregroundStyle(Color(nsColor: palette.secondaryText))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func bannerButtons(_ sheet: StoredSheet) -> some View {
+        HStack(spacing: 8) {
+            bannerButton("Recover", color: palette.text, identifier: AccessibilityIdentifiers.recoverButton) {
+                window.recover(sheet)
+            }
+            bannerButton("Delete Permanently", color: palette.error, identifier: AccessibilityIdentifiers.deletePermanentlyButton) {
+                window.requestPermanentDeletion(sheet)
+            }
+        }
     }
 
     private func bannerButton(_ title: String, color: NSColor, identifier: String, action: @escaping () -> Void) -> some View {
