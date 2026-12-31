@@ -24,9 +24,8 @@ struct UpdatesSettingsView: View {
                     .accessibilityIdentifier(AccessibilityIdentifiers.updatesCheckForUpdatesButton)
                 }
                 .frame(minHeight: AppearanceSettingsView.rowHeight)
-                .settingsRow()
             } header: {
-                Text("Version").settingsHeader()
+                Text("Version")
             }
             Section {
                 Toggle("Automatic Updates", isOn: Binding(
@@ -36,18 +35,15 @@ struct UpdatesSettingsView: View {
                 .disabled(!model.canSetAutomaticUpdates)
                 .accessibilityIdentifier(AccessibilityIdentifiers.updatesAutomaticUpdatesToggle)
                 .frame(height: AppearanceSettingsView.rowHeight)
-                .settingsRow()
             } header: {
-                Text("Behavior").settingsHeader()
+                Text("Behavior")
             } footer: {
                 Text("Checks for a new version once a day, downloads it in the background, and installs it when you quit Solvr.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .settingsRow()
             }
         }
         .formStyle(.grouped)
-        .settingsThemed()
         .frame(width: 500)
     }
 

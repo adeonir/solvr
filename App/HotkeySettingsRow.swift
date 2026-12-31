@@ -10,7 +10,6 @@ struct HotkeySettingsRow: View {
                 Spacer()
                 ShortcutRecorder(title: access.hotkeyDisplayText, coordinator: access)
                     .frame(width: 140, height: 22)
-                    .settingsField(pointer: .default)
             }
             .frame(height: AppearanceSettingsView.rowHeight)
             Text("Another app or macOS may already hold the combination. Solvr does not check.")
@@ -30,6 +29,5 @@ struct HotkeySettingsRow: View {
                     .accessibilityIdentifier(AccessibilityIdentifiers.globalHotkeyInactiveMessage)
             }
         }
-        .settingsRow()
     }
 }

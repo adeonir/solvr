@@ -199,7 +199,7 @@ The referent is the Apple system palette for macOS, so the app looks native besi
 
 In light, `text-muted` and `text-subtle` are the same grey. In dark, `text-muted` is one step lighter. In the default theme, the sidebar is the lighter surface in dark and the darker surface in light.
 
-The user can choose another light or dark theme for the whole window. The roles stay the same, but another theme can give headings an accent color.
+The user can choose another light or dark theme for the whole main window. The roles stay the same, but another theme can give headings an accent color.
 
 Some pairs stay below a contrast of 4.5:1 because the palette keeps the platform values:
 
@@ -261,7 +261,7 @@ The brand mark is an S made of three separate bands, with curved outer corners a
 - **`summary-bar`:** on hover, the text changes to `text` and to the 600 weight.
 - **`icon-button`:** a system symbol at 15 px, with no fill and no hover state. Icons come from SF Symbols.
 
-The settings window uses grouped rows. The default theme keeps the native fills, fields, and accent color. Another theme colors the window with `background`, the rows with `sidebar`, and the controls with `primary`. Its fields have a corner of 6 px and a border of 1 px. Help and error text use the system caption size (10 px). Error text uses the system red in every theme.
+The settings window uses grouped rows. It keeps the native macOS colors, fields, and accent color with every theme, and follows the appearance. Help and error text use the system caption size (10 px). Error text uses the system red in every theme.
 
 ## Do's and Don'ts
 
