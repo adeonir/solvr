@@ -132,9 +132,7 @@ private struct SheetEditorView: View {
                 .frame(height: MainWindowLayout.titleBarHeight)
                 if let deleted = window.selectedDeletedSheet {
                     deletedSheetBanner(deleted)
-                }
-                if window.selectedDeletedSheet != nil {
-                    Text(window.selectedDeletedSheet?.title ?? "")
+                    Text(deleted.title)
                         .font(.system(size: 22, weight: .bold))
                         .foregroundStyle(Color(nsColor: palette.text))
                         .opacity(0.5)
