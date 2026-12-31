@@ -13,7 +13,7 @@
   const THEMES = {
     'default-dark': {
       name: 'Default',
-      bg: '#2C2C2E', sidebar: '#1E1E1E',
+      bg: '#1E1E1E', sidebar: '#2C2C2E',
       text: 'rgba(255, 255, 255, 0.85)', secondary: '#98989D',
       lineNum: '#48484A', lineNumActive: '#8E8E93', result: '#0091FF', error: '#FF4245',
       caret: '#007AFF', activeLine: 'rgba(255, 255, 255, 0.06)',
@@ -21,7 +21,7 @@
     },
     'default-light': {
       name: 'Default',
-      bg: '#F2F2F7', sidebar: '#FFFFFF',
+      bg: '#FFFFFF', sidebar: '#F2F2F7',
       text: 'rgba(0, 0, 0, 0.85)', secondary: '#8E8E93',
       lineNum: '#C7C7CC', lineNumActive: '#8E8E93', result: '#0088FF', error: '#FF383C',
       caret: '#007AFF', activeLine: 'rgba(0, 0, 0, 0.05)',
@@ -29,7 +29,7 @@
     },
     'catppuccin-latte': {
       name: 'Catppuccin Latte',
-      bg: '#E6E9EF', sidebar: '#EFF1F5',
+      bg: '#EFF1F5', sidebar: '#E6E9EF',
       text: '#4C4F69', secondary: '#6C6F85',
       lineNum: '#8C8FA1', lineNumActive: '#8839EF', result: '#1E66F5', error: '#D20F39',
       caret: '#DC8A78', activeLine: 'rgba(76, 79, 105, 0.07)',
@@ -37,7 +37,7 @@
     },
     'tokyo-night-day': {
       name: 'Tokyo Night Day',
-      bg: '#D0D5E3', sidebar: '#E1E2E7',
+      bg: '#E1E2E7', sidebar: '#D0D5E3',
       text: '#3760BF', secondary: '#6172B0',
       lineNum: '#A8AECB', lineNumActive: '#B15C00', result: '#2E7DE9', error: '#C64343',
       caret: '#3760BF', activeLine: '#C4C8DA',
@@ -45,7 +45,7 @@
     },
     'alucard': {
       name: 'Alucard',
-      bg: '#CECCC0', sidebar: '#FFFBEB',
+      bg: '#FFFBEB', sidebar: '#CECCC0',
       text: '#1F1F1F', secondary: '#6C664B',
       lineNum: '#6C664B', lineNumActive: '#644AC9', result: '#036A96', error: '#CB3A2A',
       caret: '#644AC9', activeLine: '#E2DECA',
@@ -61,7 +61,7 @@
     },
     'tokyo-night': {
       name: 'Tokyo Night',
-      bg: '#16161E', sidebar: '#1A1B26',
+      bg: '#1A1B26', sidebar: '#16161E',
       text: '#C0CAF5', secondary: '#A9B1D6',
       lineNum: '#3B4261', lineNumActive: '#FF9E64', result: '#7AA2F7', error: '#DB4B4B',
       caret: '#C0CAF5', activeLine: '#292E42',
@@ -69,7 +69,7 @@
     },
     'dracula': {
       name: 'Dracula',
-      bg: '#21222C', sidebar: '#282A36',
+      bg: '#282A36', sidebar: '#21222C',
       text: '#F8F8F2', secondary: '#6272A4',
       lineNum: '#6272A4', lineNumActive: '#BD93F9', result: '#8BE9FD', error: '#FF5555',
       caret: '#FF79C6', activeLine: 'rgba(68, 71, 90, 0.46)',
