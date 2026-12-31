@@ -100,7 +100,7 @@ private struct SheetEditorView: View {
         folderList: .shared,
         defaults: LaunchData.current.defaults,
         saveTimer: AppSaveTimer(),
-        expiryTimer: AppSaveTimer(),
+        expiryTimer: AppSaveTimer(tolerance: .zero),
         telemetry: SolvrApplicationDelegate.telemetry
     )
     @State private var isNamingFolder = false
@@ -594,11 +594,17 @@ private struct SheetEditorView: View {
 @MainActor
 private final class AppSaveTimer: SheetSaveTimer {
     private var task: Task<Void, Never>?
+    private let tolerance: Duration?
+
+    init(tolerance: Duration? = nil) {
+        self.tolerance = tolerance
+    }
 
     func schedule(afterMilliseconds delay: Int, _ action: @escaping @MainActor () -> Void) {
         cancel()
-        task = Task {
-            try? await Task.sleep(for: .milliseconds(delay))
+        let deadline = ContinuousClock.now.advanced(by: .milliseconds(delay))
+        task = Task { [tolerance] in
+            try? await Task.sleep(until: deadline, tolerance: tolerance)
             guard !Task.isCancelled else { return }
             action()
         }
