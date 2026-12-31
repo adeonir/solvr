@@ -293,7 +293,8 @@ final class SentryTelemetryTests {
         ("memory", SIGSEGV, "EXC_BAD_ACCESS", 2 ... 5),
         ("sent", SIGSEGV, "SIGSEGV", 1 ... 5),
         ("overflow", SIGSEGV, "EXC_BAD_ACCESS", 50 ... 200),
-        ("exception", SIGABRT, "Exception", 2 ... 5)
+        ("exception", SIGABRT, "Exception", 2 ... 5),
+        ("exceptionNamedLikeASignal", SIGABRT, "Exception", 2 ... 5)
     ])
     func aCrashIsReportedOnTheNextLaunch(
         kind: String, signal: Int32, failure: String, frameCount: ClosedRange<Int>

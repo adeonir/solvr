@@ -21,6 +21,7 @@ func crash(_ kind: String) {
     case "sent": kill(getpid(), SIGSEGV)
     case "overflow": print(overflow(0))
     case "exception": NSException(name: NSExceptionName(sheetText), reason: sheetText, userInfo: ["sheet": sheetText]).raise()
+    case "exceptionNamedLikeASignal": NSException(name: NSExceptionName("EXC_PRIVATE_SALARY"), reason: sheetText).raise()
     default: break
     }
 }

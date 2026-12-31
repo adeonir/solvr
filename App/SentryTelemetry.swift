@@ -123,6 +123,11 @@ final class SentryTelemetry: TelemetryService {
 /// such as an installation identifier, device details, and the message of a crash, stays on the Mac.
 struct TelemetryFilter: @unchecked Sendable {
     static let ordinal = "ordinal"
+    private static let failures = [
+        "SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGPIPE", "SIGSEGV", "SIGSYS", "SIGTRAP",
+        "EXC_ARITHMETIC", "EXC_BAD_ACCESS", "EXC_BAD_INSTRUCTION", "EXC_BREAKPOINT", "EXC_CRASH",
+        "EXC_EMULATION", "EXC_GUARD", "EXC_RESOURCE", "EXC_SOFTWARE", "EXC_SYSCALL"
+    ]
 
     let sessionID: SentryId
     let modules: [String]
@@ -161,8 +166,8 @@ struct TelemetryFilter: @unchecked Sendable {
 
     private func approved(_ exception: Exception) -> Exception {
         // The name of an exception that code raises can be any text.
-        let type = exception.type.flatMap { $0.wholeMatch(of: /(SIG|EXC_)[A-Z_]+/) == nil ? nil : $0 }
-        let report = Exception(value: nil, type: type ?? "Exception")
+        let type = Self.failures.first { $0 == exception.type } ?? "Exception"
+        let report = Exception(value: nil, type: type)
         let frames = exception.stacktrace?.frames.compactMap(approved) ?? []
         if !frames.isEmpty {
             report.stacktrace = SentryStacktrace(frames: frames, registers: [:])
