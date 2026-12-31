@@ -361,13 +361,16 @@ private struct SheetEditorView: View {
         }
     }
 
-    /// The buttons sit beside the text while it keeps a readable width, and below it in a narrow window.
+    /// The buttons sit side by side next to the text while it keeps a readable width. A narrow window
+    /// puts them below the text, one above the other.
     private func deletedSheetBanner(_ sheet: StoredSheet) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: 8) {
                 bannerText
                     .frame(minWidth: Self.minimumBannerTextWidth, idealWidth: Self.minimumBannerTextWidth, maxWidth: .infinity, alignment: .leading)
-                bannerButtons(sheet)
+                HStack(spacing: 8) {
+                    bannerButtons(sheet)
+                }
             }
             VStack(alignment: .leading, spacing: 8) {
                 bannerText
@@ -378,6 +381,8 @@ private struct SheetEditorView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .frame(minHeight: 40)
+        // The editor below takes the height that is left, so the banner keeps its own.
+        .fixedSize(horizontal: false, vertical: true)
         .background(Color(nsColor: palette.activeLine), in: RoundedRectangle(cornerRadius: 8))
         .padding(.horizontal, 16)
         .padding(.bottom, 16)
@@ -395,14 +400,13 @@ private struct SheetEditorView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    @ViewBuilder
     private func bannerButtons(_ sheet: StoredSheet) -> some View {
-        HStack(spacing: 8) {
-            bannerButton("Recover", color: palette.text, identifier: AccessibilityIdentifiers.recoverButton) {
-                window.recover(sheet)
-            }
-            bannerButton("Delete Permanently", color: palette.error, identifier: AccessibilityIdentifiers.deletePermanentlyButton) {
-                window.requestPermanentDeletion(sheet)
-            }
+        bannerButton("Recover", color: palette.text, identifier: AccessibilityIdentifiers.recoverButton) {
+            window.recover(sheet)
+        }
+        bannerButton("Delete Permanently", color: palette.error, identifier: AccessibilityIdentifiers.deletePermanentlyButton) {
+            window.requestPermanentDeletion(sheet)
         }
     }
 
