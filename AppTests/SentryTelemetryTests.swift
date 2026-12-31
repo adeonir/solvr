@@ -85,6 +85,19 @@ final class SentryTelemetryTests {
         return try #require(lines[2]["items"] as? [[String: Any]])
     }
 
+    private func expectApprovedUsageRequest(_ request: ReceivedHTTPRequest) throws {
+        #expect(request.method == "POST")
+        #expect(request.path == "/api/42/envelope/")
+        #expect(Set(request.headers.keys) == [
+            "host", "accept", "accept-encoding", "accept-language", "connection",
+            "content-encoding", "content-length", "content-type", "user-agent", "x-sentry-auth"
+        ])
+        #expect(request.headers["accept-language"] == "*")
+        #expect(request.headers["user-agent"]?.hasPrefix("sentry.cocoa/") == true)
+        #expect(try Set(lines(of: request)[0].keys).isSubset(of: ["sdk", "sent_at"]))
+        #expect(try Set(lines(of: request)[2].keys) == ["items"])
+    }
+
     private func isUUID(_ value: Any?) -> Bool {
         (value as? String)?.wholeMatch(of: /[0-9a-f]{32}/) != nil
     }
@@ -117,17 +130,7 @@ final class SentryTelemetryTests {
         quit(recorder)
         let request = try await receiver.nextRequest()
 
-        #expect(request.method == "POST")
-        #expect(request.path == "/api/42/envelope/")
-        #expect(Set(request.headers.keys) == [
-            "host", "accept", "accept-encoding", "accept-language", "connection",
-            "content-encoding", "content-length", "content-type", "user-agent", "x-sentry-auth"
-        ])
-        #expect(request.headers["accept-language"] == "*")
-        #expect(request.headers["user-agent"]?.hasPrefix("sentry.cocoa/") == true)
-        #expect(try Set(lines(of: request)[0].keys).isSubset(of: ["sdk", "sent_at"]))
-        #expect(try Set(lines(of: request)[2].keys) == ["items"])
-
+        try expectApprovedUsageRequest(request)
         let logs = try logs(in: request)
         #expect(logs.map { $0["body"] as? String } == ["launch", "openSheet"])
         for (index, log) in logs.enumerated() {
@@ -227,7 +230,11 @@ final class SentryTelemetryTests {
         defer { quit(second) }
         let retry = try await receiver.nextRequest()
 
-        #expect(try logs(in: retry) as NSArray == logs(in: failed) as NSArray)
+        try expectApprovedUsageRequest(retry)
+        // The SDK writes the time of each send in the envelope, which changes the compressed length.
+        let fixedHeaders = [failed, retry].map { $0.headers.filter { $0.key != "content-length" } }
+        #expect(fixedHeaders[0] == fixedHeaders[1])
+        #expect(try Array(lines(of: retry).dropFirst()) as NSArray == Array(lines(of: failed).dropFirst()) as NSArray)
         try await eventually { storedEnvelopeCount == 0 }
         try await expectNoRequest()
     }
