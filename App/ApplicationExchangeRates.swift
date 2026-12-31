@@ -50,7 +50,12 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     /// Static because the folder list and the window read it without a reference to the delegate.
     static let telemetry = TelemetryRecorder(
         defaults: LaunchData.current.defaults,
-        transport: makeTelemetryTransport()
+        transport: makeTelemetryTransport(),
+        pendingReports: LaunchData.current.folder.appending(path: "Telemetry", directoryHint: .isDirectory),
+        crashes: CrashDiagnostics(
+            folder: LaunchData.current.folder.appending(path: "Crashes", directoryHint: .isDirectory),
+            solvrVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        )
     )
     var telemetry: TelemetryRecorder { Self.telemetry }
 
@@ -91,6 +96,11 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
         menuBarIcon.coordinator = coordinator
         return coordinator
     }()
+
+    func applicationWillFinishLaunching(_: Notification) {
+        telemetry.startCrashReporting()
+        telemetry.start()
+    }
 
     func applicationDidFinishLaunching(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)

@@ -16,7 +16,7 @@ final class TestData {
     let sheets: SheetStore
     let folders: FolderStore
     let defaults: UserDefaults
-    private let root = FileManager.default.temporaryDirectory.appending(path: "SolvrAppTests-\(UUID().uuidString)")
+    let root = FileManager.default.temporaryDirectory.appending(path: "SolvrAppTests-\(UUID().uuidString)")
 
     init() throws {
         sheets = SheetStore(folder: root.appending(path: "Sheets"))

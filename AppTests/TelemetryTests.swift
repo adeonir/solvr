@@ -7,6 +7,7 @@ import Testing
 final class TelemetryTests {
     private let suiteName = "dev.adeonir.labs.AppTests.Telemetry.\(UUID().uuidString)"
     private let defaults: UserDefaults
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "TelemetryTests-\(UUID().uuidString)")
 
     init() throws {
         defaults = try #require(UserDefaults(suiteName: suiteName))
@@ -14,6 +15,7 @@ final class TelemetryTests {
 
     deinit {
         UserDefaults.standard.removePersistentDomain(forName: suiteName)
+        try? FileManager.default.removeItem(at: folder)
     }
 
     private func makeRecorder(sendingTo receiver: LocalSentryReceiver) async throws -> TelemetryRecorder {
@@ -22,7 +24,7 @@ final class TelemetryTests {
         let transport = try #require(SentryTelemetryTransport(dsn: "http://publickey@127.0.0.1:\(port)/42") {
             Date(timeIntervalSince1970: 1_798_640_400)
         })
-        return TelemetryRecorder(defaults: defaults, transport: transport)
+        return TelemetryRecorder(defaults: defaults, transport: transport, pendingReports: folder)
     }
 
     private func log(in request: ReceivedHTTPRequest) throws -> [String: Any] {
@@ -37,15 +39,15 @@ final class TelemetryTests {
     }
 
     @Test func telemetryIsOnWithoutASavedPreference() {
-        #expect(TelemetryRecorder(defaults: defaults, transport: nil).isEnabled)
+        #expect(TelemetryRecorder(defaults: defaults, transport: nil, pendingReports: folder).isEnabled)
     }
 
     @Test func theSelectedSettingAppliesToTheNextRun() {
-        TelemetryRecorder(defaults: defaults, transport: nil).setEnabled(false)
-        #expect(!TelemetryRecorder(defaults: defaults, transport: nil).isEnabled)
+        TelemetryRecorder(defaults: defaults, transport: nil, pendingReports: folder).setEnabled(false)
+        #expect(!TelemetryRecorder(defaults: defaults, transport: nil, pendingReports: folder).isEnabled)
 
-        TelemetryRecorder(defaults: defaults, transport: nil).setEnabled(true)
-        #expect(TelemetryRecorder(defaults: defaults, transport: nil).isEnabled)
+        TelemetryRecorder(defaults: defaults, transport: nil, pendingReports: folder).setEnabled(true)
+        #expect(TelemetryRecorder(defaults: defaults, transport: nil, pendingReports: folder).isEnabled)
     }
 
     @Test func aRequestCarriesOnlyTheApprovedHeadersAndFields() async throws {

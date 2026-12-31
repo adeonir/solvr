@@ -9,7 +9,11 @@ struct TelemetryFailureTests {
     private func makeRecorder(sendingTo receiver: LocalSentryReceiver, data: TestData) async throws -> TelemetryRecorder {
         let port = try await receiver.start()
         let transport = try #require(SentryTelemetryTransport(dsn: "http://publickey@127.0.0.1:\(port)/42"))
-        return TelemetryRecorder(defaults: data.defaults, transport: transport)
+        return TelemetryRecorder(
+            defaults: data.defaults,
+            transport: transport,
+            pendingReports: data.root.appending(path: "Telemetry", directoryHint: .isDirectory)
+        )
     }
 
     private func lines(of request: ReceivedHTTPRequest) throws -> [[String: Any]] {
