@@ -68,7 +68,6 @@ struct PrecisionSettingsView: View {
                     .foregroundStyle(.red)
             }
         }
-        .settingsRow()
     }
 
     private var telemetryRow: some View {
@@ -82,7 +81,6 @@ struct PrecisionSettingsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .settingsRow()
     }
 
     var body: some View {
@@ -92,28 +90,26 @@ struct PrecisionSettingsView: View {
                     Text("General precision")
                     Spacer()
                     TextField("", text: $generalText)
-                        .settingsField()
+                        .textFieldStyle(.roundedBorder)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 64)
                         .focused($focused, equals: .general)
                         .onSubmit(recordChanges)
                 }
                 .frame(height: AppearanceSettingsView.rowHeight)
-                .settingsRow()
                 HStack {
                     Text("Crypto precision")
                     Spacer()
                     TextField("", text: $cryptoText)
-                        .settingsField()
+                        .textFieldStyle(.roundedBorder)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 64)
                         .focused($focused, equals: .crypto)
                         .onSubmit(recordChanges)
                 }
                 .frame(height: AppearanceSettingsView.rowHeight)
-                .settingsRow()
             } header: {
-                Text("Calculation").settingsHeader()
+                Text("Calculation")
             }
             Section {
                 Toggle("Show in Menu Bar", isOn: Binding(
@@ -122,20 +118,18 @@ struct PrecisionSettingsView: View {
                 ))
                 .accessibilityIdentifier(AccessibilityIdentifiers.showInMenuBarToggle)
                 .frame(height: AppearanceSettingsView.rowHeight)
-                .settingsRow()
                 HotkeySettingsRow(access: access)
                 launchAtLoginRow
             } header: {
-                Text("Access").settingsHeader()
+                Text("Access")
             }
             Section {
                 telemetryRow
             } header: {
-                Text("Privacy").settingsHeader()
+                Text("Privacy")
             }
         }
         .formStyle(.grouped)
-        .settingsThemed()
         .frame(width: 500)
         .onAppear {
             generalText = String(generalValue)

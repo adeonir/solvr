@@ -10,9 +10,8 @@ struct ShortcutRecorder: NSViewRepresentable {
         ShortcutRecorderButton(coordinator: coordinator)
     }
 
-    func updateNSView(_ button: ShortcutRecorderButton, context: Context) {
+    func updateNSView(_ button: ShortcutRecorderButton, context _: Context) {
         button.title = title
-        button.isBordered = !context.environment.settingsFieldDrawsBorder
         button.setAccessibilityValue(title)
     }
 }

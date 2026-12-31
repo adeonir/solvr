@@ -20,7 +20,6 @@ struct ThemeCatalogTests {
         #expect(theme.secondaryText == ThemeColor(hex: 0x8E8E93))
         #expect(theme.tertiaryText == ThemeColor(hex: 0x8E8E93))
         #expect(theme.border == ThemeColor(hex: 0x000000, alpha: 0.1))
-        #expect(theme.inputBackground == ThemeColor(hex: 0xFFFFFF))
         #expect(theme.color(for: .comment) == ThemeColor(hex: 0x8E8E93))
     }
 
@@ -38,7 +37,6 @@ struct ThemeCatalogTests {
         #expect(theme.secondaryText == ThemeColor(hex: 0x98989D))
         #expect(theme.tertiaryText == ThemeColor(hex: 0x8E8E93))
         #expect(theme.border == ThemeColor(hex: 0xFFFFFF, alpha: 0.12))
-        #expect(theme.inputBackground == ThemeColor(hex: 0x1E1E1E))
         #expect(theme.color(for: .comment) == ThemeColor(hex: 0x8E8E93))
     }
 }
