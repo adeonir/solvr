@@ -265,6 +265,7 @@ private struct SheetEditorView: View {
             }
         }
         .frame(maxHeight: .infinity)
+        .background(SecondaryClickObserver { titleFocused = false })
         .background(Color(nsColor: palette.sidebar))
     }
 
