@@ -136,6 +136,7 @@ final class AccessCoordinator {
         }
         launchAtLoginStatus = loginItem.status
         if isOn, launchAtLoginStatus == .notFound {
+            telemetry?.recordFailure(of: .setLaunchAtLogin, category: .systemRefused)
             launchAtLoginFailure = .registrationFailed
         }
         if isLaunchAtLoginOn != wasOn {

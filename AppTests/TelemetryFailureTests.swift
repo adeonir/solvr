@@ -49,11 +49,12 @@ struct TelemetryFailureTests {
         #expect(service.failures == [TelemetryFailureReport(operation: .renameFolder, category: .missingFile)])
     }
 
-    @Test func aFailedLaunchAtLoginRegistrationReportsItsOperation() throws {
+    @Test(arguments: [Result<LoginItemStatus, TestLoginItemError>.failure(TestLoginItemError()), .success(.notFound)])
+    func aFailedLaunchAtLoginRegistrationReportsItsOperation(outcome: Result<LoginItemStatus, TestLoginItemError>) throws {
         let data = try TestData()
         defer { data.remove() }
         let loginItem = TestLoginItem()
-        loginItem.registrationOutcome = .failure(TestLoginItemError())
+        loginItem.registrationOutcome = outcome
         let access = AccessCoordinator(
             presentation: TestMainWindowPresentation(),
             hotkeys: TestHotkeyRegistration(),
