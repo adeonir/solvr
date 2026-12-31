@@ -208,6 +208,14 @@ struct RecentlyDeletedSheetStoreTests {
         #expect(sheet.isExpired(now: deletedAt.addingTimeInterval(720 * 3600)))
     }
 
+    @Test(arguments: [(0, 30), (1, 30), (24, 29), (18 * 24, 12), (18 * 24 + 1, 12), (29 * 24, 1), (719, 1), (720, 0), (800, 0)])
+    func theDaysLeftCountAStartedDayAndStopAtZero(hoursSinceDeletion: Int, daysLeft: Int) {
+        let deletedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        let now = deletedAt.addingTimeInterval(TimeInterval(hoursSinceDeletion) * 3600)
+
+        #expect(RecentlyDeletedRetention.daysLeft(deletedAt: deletedAt, now: now) == daysLeft)
+    }
+
     @Test(arguments: ["UTC", "America/New_York", "Europe/London", "Australia/Sydney", "Asia/Kolkata"])
     func the720HourBoundaryHoldsInEveryTimeZone(identifier: String) throws {
         let zone = try #require(TimeZone(identifier: identifier))

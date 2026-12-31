@@ -17,6 +17,28 @@ struct HeaderButton: View {
     }
 }
 
+struct HeaderMenu<Content: View>: View {
+    let title: String
+    let systemImage: String
+    let color: Color
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Menu {
+            content
+        } label: {
+            HeaderIcon(systemImage: systemImage)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .foregroundStyle(color)
+        .help(title)
+        .accessibilityLabel(title)
+    }
+}
+
 struct HeaderIcon: View {
     let systemImage: String
 

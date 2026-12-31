@@ -169,7 +169,7 @@ The referent is the Apple system palette for macOS, so the app looks native besi
 - **Silver Grey** (`text-muted`): operators, connecting words, row previews, the summary, and icons.
 - **Steel Grey** (`text-subtle`): comments, time stamps, and the number of the active line.
 - **Iron Grey** (`text-faint`): the numbers of the inactive lines.
-- **Alert Red** (`error`): the message that replaces a result.
+- **Alert Red** (`error`): the message or the icon that replaces a result.
 - **Signal Orange** (`orange`): numbers and monetary values in the text.
 - **Leaf Green** (`green`): dates in the text.
 - **Leather Brown** (`brown`): times of day in the text.
@@ -251,13 +251,13 @@ The brand mark is an S made of three separate bands, with curved outer corners a
 - **`active-line`:** a fill behind the line that holds the insertion point. The fill disappears while text is selected.
 - **`line-number`:** the number of the active line changes to `text-subtle`.
 - **`result`:** no fill, no hover state, and no label.
-- **`result-error`:** takes the place and the type of the result, and only the color changes.
+- **`result-error`:** takes the place and the type of the result, and only the color changes. A line that depends on an error shows the `exclamationmark.circle` symbol at the size of the page text, with its message in a tooltip.
 - **`caret`:** 2 by 16 px. It keeps this size when the page size changes.
 - **`list-pane`:** the scroll knob has an opacity of 0.35, with no visible track. The page uses the same scroller.
 - **`list-row`:** each line truncates instead of wrapping. The row has no hover fill.
 - **`list-row-selected`:** adds the `selection` fill. On this fill, `text-muted` has a contrast of 3.91 in dark and 2.50 in light, and `text-subtle` has 3.44 in dark and 2.50 in light.
 - **`list-row-preview`:** on the list pane, the preview has a contrast of 4.85 in dark and the stamp has 4.27. In light, both have 2.92.
-- **`list-row-stamp`:** shows `HH:mm` for the current day and `dd/MM/yy` for an earlier day.
+- **`list-row-stamp`:** shows `HH:mm` for the current day and `dd/MM/yy` for an earlier day. In Recently Deleted, it shows the days left until the permanent deletion, as in `12 days left`.
 - **`summary-bar`:** on hover, the text changes to `text` and to the 600 weight.
 - **`icon-button`:** a system symbol at 15 px, with no fill and no hover state. Icons come from SF Symbols.
 

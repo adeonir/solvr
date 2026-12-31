@@ -7,7 +7,7 @@ struct SortOrderMenu: View {
     let choose: (FolderSortOrder) -> Void
 
     var body: some View {
-        Menu {
+        HeaderMenu(title: "Sort Order", systemImage: "arrow.up.arrow.down", color: color) {
             Picker("Sort Order", selection: Binding(get: { order }, set: { choose($0) })) {
                 ForEach(FolderSortOrder.allCases, id: \.self) { order in
                     Text(Self.title(of: order)).tag(order)
@@ -15,16 +15,7 @@ struct SortOrderMenu: View {
             }
             .pickerStyle(.inline)
             .labelsHidden()
-        } label: {
-            HeaderIcon(systemImage: "arrow.up.arrow.down")
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .foregroundStyle(color)
-        .help("Sort Order")
-        .accessibilityLabel("Sort Order")
         .accessibilityValue(Self.title(of: order))
         .accessibilityIdentifier(AccessibilityIdentifiers.sortOrderMenu)
     }

@@ -28,49 +28,59 @@ final class RecentlyDeletedTests: SolvrUITestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10))
     }
 
-    func testSelectingTheDeletedSheetShowsTheReadOnlyPageWithBannerAndActions() {
+    func testSelectingTheDeletedSheetShowsTheReadOnlyPageWithItsMenuInTheToolbar() {
+        XCTAssertFalse(deletedSheetMenu.exists)
+
         openDeletedSheet("Trip")
 
-        let title = app.staticTexts[AccessibilityIdentifiers.sheetTitle]
-        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts[AccessibilityIdentifiers.sheetTitle].waitForExistence(timeout: 10))
         XCTAssertFalse(app.textFields["Title"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)[AccessibilityIdentifiers.deletedSheetBanner].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons[AccessibilityIdentifiers.recoverButton].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons[AccessibilityIdentifiers.deletePermanentlyButton].waitForExistence(timeout: 10))
+        XCTAssertTrue(deletedSheetMenu.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Recover"].exists)
     }
 
-    func testRecoverReturnsToTheActiveSheetPageInsideTheRestoredFolder() {
+    func testRecoverInTheToolbarMenuReturnsToTheActiveSheetPageInsideTheRestoredFolder() {
         openDeletedSheet("Trip")
+        openToolbarMenu()
+        assertRecoverIsAboveDeletePermanently()
 
-        let recover = app.buttons[AccessibilityIdentifiers.recoverButton]
-        XCTAssertTrue(recover.waitForExistence(timeout: 10))
-        recover.click()
+        chooseFromOpenMenu("Recover")
 
-        waitForValue(of: app.textFields["Title"], toBe: "Trip")
-        let restored = folderRow("Trips", in: app)
-        XCTAssertTrue(restored.waitForExistence(timeout: 10))
-        XCTAssertTrue(waitUntil { isSheet("Trip", between: restored, and: sheetRow("Budget", in: app)) })
-        waitForDisappearance(of: recentlyDeletedToggle)
+        assertTripIsRecovered()
     }
 
-    func testDeletePermanentlyPresentsTheConfirmationAlert() {
+    func testRecoverInTheContextMenuReturnsToTheActiveSheetPageInsideTheRestoredFolder() {
         openDeletedSheet("Trip")
+        deletedRow("Trip").rightClick()
+        assertRecoverIsAboveDeletePermanently()
 
-        let deletePermanently = app.buttons[AccessibilityIdentifiers.deletePermanentlyButton]
-        XCTAssertTrue(deletePermanently.waitForExistence(timeout: 10))
-        deletePermanently.click()
+        chooseFromOpenMenu("Recover")
 
-        let alert = app.sheets.firstMatch
-        XCTAssertTrue(alert.staticTexts["Delete \"Trip\" Permanently?"].waitForExistence(timeout: 10))
-        XCTAssertTrue(alert.buttons["Delete Permanently"].exists)
-        XCTAssertTrue(alert.buttons["Cancel"].exists)
+        assertTripIsRecovered()
+    }
+
+    func testDeletePermanentlyInTheToolbarMenuPresentsTheConfirmationAlert() {
+        openDeletedSheet("Trip")
+        openToolbarMenu()
+
+        chooseFromOpenMenu("Delete Permanently…")
+
+        assertThePermanentDeletionAsks()
+    }
+
+    func testDeletePermanentlyInTheContextMenuPresentsTheConfirmationAlert() {
+        openDeletedSheet("Trip")
+        deletedRow("Trip").rightClick()
+
+        chooseFromOpenMenu("Delete Permanently…")
+
+        assertThePermanentDeletionAsks()
     }
 
     func testCommandNCreatesNoSheetWhileThePermanentDeletionAsks() {
         openDeletedSheet("Trip")
-        let deletePermanently = app.buttons[AccessibilityIdentifiers.deletePermanentlyButton]
-        XCTAssertTrue(deletePermanently.waitForExistence(timeout: 10))
-        deletePermanently.click()
+        openToolbarMenu()
+        chooseFromOpenMenu("Delete Permanently…")
         let alert = app.sheets.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
 
@@ -94,6 +104,39 @@ final class RecentlyDeletedTests: SolvrUITestCase {
 
     private var recentlyDeletedToggle: XCUIElement {
         app.buttons[AccessibilityIdentifiers.recentlyDeletedToggle].firstMatch
+    }
+
+    private var deletedSheetMenu: XCUIElement {
+        app.descendants(matching: .any)[AccessibilityIdentifiers.deletedSheetMenu].firstMatch
+    }
+
+    private func openToolbarMenu() {
+        XCTAssertTrue(deletedSheetMenu.waitForExistence(timeout: 10))
+        deletedSheetMenu.click()
+    }
+
+    private func assertRecoverIsAboveDeletePermanently(line: UInt = #line) {
+        let recover = app.windows.menuItems["Recover"].firstMatch
+        let delete = app.windows.menuItems["Delete Permanently…"].firstMatch
+        XCTAssertTrue(recover.waitForExistence(timeout: 10), line: line)
+        XCTAssertTrue(delete.exists, line: line)
+        // The divider keeps the two items apart.
+        XCTAssertGreaterThan(delete.frame.minY, recover.frame.maxY, line: line)
+    }
+
+    private func assertTripIsRecovered(line: UInt = #line) {
+        waitForValue(of: app.textFields["Title"], toBe: "Trip", line: line)
+        let restored = folderRow("Trips", in: app)
+        XCTAssertTrue(restored.waitForExistence(timeout: 10), line: line)
+        XCTAssertTrue(waitUntil { isSheet("Trip", between: restored, and: sheetRow("Budget", in: app)) }, line: line)
+        waitForDisappearance(of: recentlyDeletedToggle, line: line)
+    }
+
+    private func assertThePermanentDeletionAsks(line: UInt = #line) {
+        let alert = app.sheets.firstMatch
+        XCTAssertTrue(alert.staticTexts["Delete \"Trip\" Permanently?"].waitForExistence(timeout: 10), line: line)
+        XCTAssertTrue(alert.buttons["Delete Permanently"].exists, line: line)
+        XCTAssertTrue(alert.buttons["Cancel"].exists, line: line)
     }
 
     private func deletedRow(_ title: String) -> XCUIElement {
