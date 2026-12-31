@@ -709,6 +709,34 @@ struct MainWindowSheetsTests {
         #expect(try data.saved(active.id).text == "")
     }
 
+    @Test(arguments: LeavingADeletedSheet.allCases)
+    private func leavingADeletedSheetAfterDeletingTheOpenSheetRenamesNoSheet(_ leaving: LeavingADeletedSheet) throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let trip = try data.deletedSheet("Trip", deletedAt: Date(timeIntervalSince1970: 1_700_050_000))
+        let taxes = try data.sheet("Taxes", day: 1)
+        let notes = try data.sheet("Notes", day: 2)
+        let budget = try data.sheet("Budget", day: 3)
+        let (window, _) = data.launch()
+        select(budget, in: window)
+        window.openDeleted(trip.id)
+        window.delete(budget)
+
+        switch leaving {
+        case .open: window.open(taxes.id)
+        case .create: window.createSheet(in: nil)
+        case .duplicate: window.duplicate(taxes)
+        }
+
+        #expect(window.selectedDeletedID == nil)
+        #expect(try data.saved(taxes.id) == taxes)
+        #expect(try data.saved(notes.id) == notes)
+    }
+
+    private enum LeavingADeletedSheet: CaseIterable {
+        case open, create, duplicate
+    }
+
     @Test func recoveringADeletedSheetReturnsItToTheActiveListAndOpensIt() throws {
         let data = try TestData()
         defer { data.remove() }

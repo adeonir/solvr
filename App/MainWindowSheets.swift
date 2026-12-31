@@ -237,8 +237,8 @@ final class MainWindowSheets {
     }
 
     func open(_ id: UUID) {
-        selectedDeletedID = nil
         renameOpenSheet()
+        selectedDeletedID = nil
         guard id != selectedID else { return }
         selectedID = id
         telemetry?.record(.openSheet)
@@ -275,8 +275,8 @@ final class MainWindowSheets {
     }
 
     func createSheet(in folderID: UUID?) {
-        selectedDeletedID = nil
         saveOpenSheet()
+        selectedDeletedID = nil
         do {
             let sheet = try store.create(title: "Untitled", folderID: folderID)
             sheets.insert(sheet, at: 0)
@@ -312,8 +312,8 @@ final class MainWindowSheets {
     }
 
     func duplicate(_ source: StoredSheet) {
-        selectedDeletedID = nil
         renameOpenSheet()
+        selectedDeletedID = nil
         do {
             let result = try SheetActions(store: store).duplicate(source.id, sheets: sheets, selectedID: selectedID)
             sheets = result.sheets
