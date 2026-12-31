@@ -52,6 +52,13 @@ final class TestData {
         try sheets.create(title: title, folderID: folder?.id, now: Date(timeIntervalSince1970: day * 86400))
     }
 
+    /// A file in place of the sheet folder makes every later write fail.
+    func blockSheetFolder() throws {
+        let folder = root.appending(path: "Sheets")
+        try FileManager.default.removeItem(at: folder)
+        try Data().write(to: folder)
+    }
+
     func saved(_ id: UUID) throws -> StoredSheet {
         try #require(sheets.list().sheets.first { $0.id == id })
     }

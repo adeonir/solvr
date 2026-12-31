@@ -18,6 +18,15 @@ struct TelemetryActionReport: Codable, Equatable, Sendable {
 enum TelemetryAction: String, Codable, Equatable, Sendable {
     case launch
     case openSheet
+    case createSheet
+    case editSheet
+    case renameSheet
+    case duplicateSheet
+    case moveSheet
+    case deleteSheet
+    case createFolder
+    case deleteFolder
+    case changeSortOrder
 }
 
 /// A failed app operation. The predefined values and a random identifier are everything a report says about it.

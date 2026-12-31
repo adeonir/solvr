@@ -141,7 +141,8 @@ private struct SheetEditorView: View {
                     text: $sheetText,
                     results: coordinator.results.map(SheetLineResult.init),
                     typography: typography,
-                    palette: palette
+                    palette: palette,
+                    onFocusLost: window.endEditing
                 ) { updatedText in
                     sheetText = updatedText
                     coordinator.sheetTextEdited(updatedText)
@@ -210,7 +211,7 @@ private struct SheetEditorView: View {
         .onChange(of: coordinator.cityNames) { _, names in
             ApplicationCityTimeZones.shared.resolve(names)
         }
-        .onDisappear { window.saveText(); coordinator.closeSheet(); access.mainWindowContentDisappeared() }
+        .onDisappear { window.saveText(); window.endEditing(); coordinator.closeSheet(); access.mainWindowContentDisappeared() }
     }
 
     private var sidebar: some View {
@@ -606,6 +607,7 @@ private struct SheetTextView: NSViewRepresentable {
     var results: [SheetLineResult]
     var typography: SheetTypography
     var palette: Palette
+    var onFocusLost: () -> Void
     var onEdit: (String) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -637,6 +639,7 @@ private struct SheetTextView: NSViewRepresentable {
         textView.isAutomaticTextReplacementEnabled = false
         textView.isAutomaticSpellingCorrectionEnabled = false
         textView.delegate = context.coordinator
+        textView.onFocusLost = onFocusLost
         textView.onCommentShortcut = { textView in
             let lineIndexes = context.coordinator.selectedLineIndexes(in: textView)
             let updated = CommentShortcut.toggle(textView.string, lines: lineIndexes)
@@ -692,7 +695,7 @@ private struct SheetTextView: NSViewRepresentable {
     }
 }
 
-private final class ShortcutTextView: NSTextView {
+private final class ShortcutTextView: FocusReportingTextView {
     var onCommentShortcut: ((ShortcutTextView) -> Void)?
     private var metrics = Metrics(typography: .default)
 

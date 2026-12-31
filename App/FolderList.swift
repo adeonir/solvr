@@ -52,8 +52,10 @@ final class FolderList {
         if order == .manual {
             storeManualPositions(FolderSortOrder.manualPositions(leaving: sortOrder, folders, sheets: sheets, positions: manualPositions))
         }
+        guard order != sortOrder else { return }
         sortOrder = order
         defaults.set(order.rawValue, forKey: Self.sortOrderKey)
+        telemetry?.record(.changeSortOrder)
     }
 
     func move(_ id: UUID, onto targetID: UUID, sheets: [StoredSheet]) {
@@ -83,6 +85,7 @@ final class FolderList {
     func create(name: String) {
         do {
             try folders.append(store.create(name: name))
+            telemetry?.record(.createFolder)
         } catch {
             logger.error("Could not create folder: \(error.localizedDescription)")
             if FolderStore.isValid(name: name) {
@@ -103,6 +106,7 @@ final class FolderList {
             folders.removeAll { $0.id == id }
             closedIDs.remove(id)
             storeClosedIDs()
+            telemetry?.record(.deleteFolder)
         }
         return deletion
     }
