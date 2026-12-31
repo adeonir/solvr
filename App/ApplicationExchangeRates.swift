@@ -49,7 +49,8 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var updateModel = UpdateModel(updater: Self.makeUpdater())
     private(set) lazy var telemetry = TelemetryRecorder(
         defaults: LaunchData.current.defaults,
-        transport: Self.makeTelemetryTransport()
+        transport: Self.makeTelemetryTransport(),
+        pendingReports: LaunchData.current.folder.appending(path: "Telemetry", directoryHint: .isDirectory)
     )
 
     private static var isDebugBuild: Bool {
@@ -92,6 +93,7 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)
         _ = updateModel
+        telemetry.start()
         telemetry.record(.launch)
         let isLoginLaunch = Self.isLoginLaunch()
         // SwiftUI attaches the content of a new launch window only after this method returns.

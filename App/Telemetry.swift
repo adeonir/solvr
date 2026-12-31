@@ -5,13 +5,13 @@ protocol TelemetryTransport: Sendable {
     func send(_ report: TelemetryActionReport) async throws
 }
 
-struct TelemetryActionReport: Equatable, Sendable {
+struct TelemetryActionReport: Codable, Equatable, Sendable {
     let sessionToken: String
     let action: TelemetryAction
     let ordinal: Int
 }
 
-enum TelemetryAction: String, Equatable, Sendable {
+enum TelemetryAction: String, Codable, Equatable, Sendable {
     case launch
     case openSheet
 }
@@ -22,38 +22,47 @@ final class TelemetryRecorder {
     static let preferenceKey = "telemetryEnabled"
 
     private let defaults: UserDefaults
-    private let transport: (any TelemetryTransport)?
+    private let delivery: TelemetryDelivery
     private let sessionToken = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
     private var nextOrdinal = 1
-    private var deliveries: [UUID: Task<Void, Never>] = [:]
 
     private(set) var isEnabled: Bool
 
-    init(defaults: UserDefaults, transport: (any TelemetryTransport)?) {
+    init(
+        defaults: UserDefaults,
+        transport: (any TelemetryTransport)?,
+        pendingReports folder: URL,
+        clock: any TelemetryClock = SystemTelemetryClock()
+    ) {
         self.defaults = defaults
-        self.transport = transport
-        isEnabled = defaults.object(forKey: Self.preferenceKey) as? Bool ?? true
+        let isEnabled = defaults.object(forKey: Self.preferenceKey) as? Bool ?? true
+        self.isEnabled = isEnabled
+        delivery = TelemetryDelivery(
+            transport: transport,
+            store: PendingTelemetryStore(folder: folder),
+            clock: clock,
+            isSending: isEnabled
+        )
+    }
+
+    /// Recovers the reports that earlier runs could not deliver. Expired ones are deleted even while telemetry is off.
+    func start() {
+        delivery.start()
     }
 
     func setEnabled(_ isOn: Bool) {
         defaults.set(isOn, forKey: Self.preferenceKey)
         isEnabled = isOn
-        guard !isOn else { return }
-        for delivery in deliveries.values {
-            delivery.cancel()
+        if isOn {
+            delivery.resume()
+        } else {
+            delivery.suspend()
         }
-        deliveries.removeAll()
     }
 
     func record(_ action: TelemetryAction) {
-        guard isEnabled, let transport else { return }
-        let report = TelemetryActionReport(sessionToken: sessionToken, action: action, ordinal: nextOrdinal)
+        guard isEnabled else { return }
+        delivery.deliver(TelemetryActionReport(sessionToken: sessionToken, action: action, ordinal: nextOrdinal))
         nextOrdinal += 1
-        let id = UUID()
-        deliveries[id] = Task { [weak self] in
-            guard !Task.isCancelled else { return }
-            try? await transport.send(report)
-            self?.deliveries[id] = nil
-        }
     }
 }

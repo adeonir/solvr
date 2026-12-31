@@ -16,7 +16,7 @@ final class LocalSentryReceiver: @unchecked Sendable {
     }
 
     private let listener: NWListener
-    private let response: Data?
+    private var response: Data?
     private let queue = DispatchQueue(label: "dev.adeonir.labs.AppTests.LocalSentryReceiver")
     private let lock = NSLock()
     private var startContinuation: CheckedContinuation<UInt16, Error>?
@@ -26,11 +26,19 @@ final class LocalSentryReceiver: @unchecked Sendable {
 
     /// A receiver with no status accepts a request and never answers it.
     init(status: String? = "200 OK", headers: [String] = []) throws {
-        response = status.map {
+        response = Self.response(status: status, headers: headers)
+        listener = try NWListener(using: .tcp, on: .any)
+    }
+
+    func answer(status: String?) {
+        lock.withLock { response = Self.response(status: status, headers: []) }
+    }
+
+    private static func response(status: String?, headers: [String]) -> Data? {
+        status.map {
             let lines = ["HTTP/1.1 \($0)", "Content-Length: 0", "Connection: close"] + headers
             return Data((lines.joined(separator: "\r\n") + "\r\n\r\n").utf8)
         }
-        listener = try NWListener(using: .tcp, on: .any)
     }
 
     func start() async throws -> UInt16 {
@@ -121,8 +129,9 @@ final class LocalSentryReceiver: @unchecked Sendable {
                     buffer.append(data)
                 }
                 if let request = Self.parse(buffer) {
+                    let response = self.lock.withLock { self.response }
                     self.record(request)
-                    guard let response = self.response else {
+                    guard let response else {
                         waitForClose()
                         return
                     }
