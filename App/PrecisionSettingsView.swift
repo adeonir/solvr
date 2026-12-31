@@ -145,9 +145,7 @@ struct PrecisionSettingsView: View {
         // A change made while Telemetry was off is never reported, also when its edit ends later.
         .onChange(of: telemetry.isEnabled) { startBaselines() }
         .onDisappear(perform: recordChanges)
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in
-            recordChanges()
-        }
+        .background(WindowCloseObserver(onClose: recordChanges))
         .onChange(of: generalText) { _, text in
             generalPrecision = PrecisionSetting.committed(text, in: PrecisionSetting.generalRange, lastValid: generalValue)
         }

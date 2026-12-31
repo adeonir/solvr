@@ -169,9 +169,7 @@ struct AppearanceSettingsView: View {
         // A change made while Telemetry was off is never reported, also when its edit ends later.
         .onChange(of: telemetry.isEnabled) { startBaselines() }
         .onDisappear(perform: recordChanges)
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in
-            recordChanges()
-        }
+        .background(WindowCloseObserver(onClose: recordChanges))
         .onChange(of: sizeText) { _, text in
             if let size = TypographySetting.validSize(of: text) {
                 storedSize = size

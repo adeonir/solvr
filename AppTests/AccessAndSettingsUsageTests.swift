@@ -213,6 +213,27 @@ final class AccessAndSettingsUsageTests {
         #expect(service.actions == [.changePreference, .changePreference])
     }
 
+    @Test func closingAnotherWindowDoesNotEndAnEdit() throws {
+        let telemetry = makeRecorder()
+        let precision = HostedView(PrecisionSettingsView(
+            access: makeCoordinator(telemetry),
+            telemetry: telemetry,
+            defaults: defaults
+        ))
+        let appearance = HostedView(AppearanceSettingsView(telemetry: telemetry, defaults: defaults), height: 600)
+
+        for (view, texts) in [(precision, ["7", "12"]), (appearance, ["18", "20"])] {
+            let field = try #require(textFields(of: view).first)
+            try type(texts[0], into: field, of: view)
+            NotificationCenter.default.post(name: NSWindow.willCloseNotification, object: NSWindow())
+            settle()
+            try type(texts[1], into: field, of: view)
+            endEditing(view)
+        }
+
+        #expect(service.actions == [.changePreference, .changePreference])
+    }
+
     @Test func aPreferenceTypedWhileTelemetryIsOffIsNeverReported() throws {
         let telemetry = makeRecorder()
         let view = HostedView(PrecisionSettingsView(
