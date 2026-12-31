@@ -2,7 +2,7 @@
 
 - Status: proposed
 - Created: 2026-10-30
-- Updated: 2026-12-24
+- Updated: 2026-12-31
 
 ## Context
 
@@ -10,7 +10,7 @@ Solvr saves each sheet locally after each change, and a sheet can be edited with
 
 ## Decision
 
-We will store each sheet as one Markdown file in the Application Support folder of Solvr. The frontmatter of the file holds the title, the creation time, the last-edit time, and, for a sheet in a folder, the folder ID. A sheet that belongs to no folder has no folder field. The file name is the UUID of the sheet.
+We will store each sheet as one Markdown file in the Application Support folder of Solvr. The frontmatter of the file holds the title, the creation time, the last-edit time, and, for a sheet in a folder, the folder ID. A sheet in the `Recently Deleted` folder also holds the deletion time in a `deleted` field, as [ADR-011](011-move-deleted-sheets-to-a-recently-deleted-folder.md) records; the field is absent from an active sheet. A sheet that belongs to no folder has no folder field. The file name is the UUID of the sheet.
 
 We will store each folder as one JSON file in a `Folders` folder next to the `Sheets` folder. The file holds the name and the creation time of the folder, and the file name is the UUID of the folder.
 

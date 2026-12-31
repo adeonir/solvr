@@ -27,6 +27,11 @@ public struct FolderStore: Sendable {
         self.folder = folder
     }
 
+    /// The hidden `Deleted Folders` folder next to the live `Folders` folder. `list()` never reads it.
+    public var deletedFolder: URL {
+        StoreLayout.sibling(StoreLayout.deletedFolders, of: folder)
+    }
+
     public static func isValid(name: String) -> Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -51,6 +56,12 @@ public struct FolderStore: Sendable {
 
     public func delete(_ id: UUID) throws {
         try FileManager.default.removeItem(at: file(for: id))
+    }
+
+    /// Moves a deleted folder's record from `Folders` to the hidden `Deleted Folders` folder.
+    public func hide(_ id: UUID) throws {
+        try FileManager.default.createDirectory(at: deletedFolder, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: file(for: id), to: deletedFile(for: id))
     }
 
     /// The folders come in alphabetical order.
@@ -78,6 +89,10 @@ public struct FolderStore: Sendable {
 
     private func file(for id: UUID) -> URL {
         folder.appending(path: "\(id.uuidString).json")
+    }
+
+    private func deletedFile(for id: UUID) -> URL {
+        deletedFolder.appending(path: "\(id.uuidString).json")
     }
 
     private func read(_ file: URL) throws -> StoredFolder {
