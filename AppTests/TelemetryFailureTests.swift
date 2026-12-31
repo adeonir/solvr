@@ -49,6 +49,19 @@ struct TelemetryFailureTests {
         #expect(service.failures == [TelemetryFailureReport(operation: .deleteSheet, category: .missingFile)])
     }
 
+    @Test func aFailedRecoveryReportsRecoverSheet() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let deleted = try data.deletedSheet("Draft", deletedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let recorder = makeRecorder(data: data)
+        let (window, _) = data.launch(telemetry: recorder)
+        try removeFiles(in: data.sheets.deletedFolder)
+
+        try window.recover(#require(window.deletedSheets.first { $0.id == deleted.id }))
+
+        #expect(service.failures == [TelemetryFailureReport(operation: .recoverSheet, category: .missingFile)])
+    }
+
     @Test func anUnreadableDeletedFileReportsAnUnreadableSheet() throws {
         let data = try TestData()
         defer { data.remove() }

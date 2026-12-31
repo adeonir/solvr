@@ -83,6 +83,13 @@ final class TestData {
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
     }
 
+    /// Removes a deleted sheet's file so recovery cannot read it.
+    func removeDeletedFile(_ id: UUID) throws {
+        try FileManager.default.removeItem(
+            at: sheets.deletedFolder.appending(path: "\(id.uuidString).md")
+        )
+    }
+
     /// Writes a file with valid UUID name but invalid frontmatter into Recently Deleted.
     func writeUnreadableDeletedFile() throws {
         let folder = sheets.deletedFolder
@@ -632,5 +639,162 @@ struct MainWindowSheetsTests {
 
         #expect(window.deletedSheets.map(\.id) == [valid.id])
         #expect(try String(contentsOf: badFile) == "not frontmatter")
+    }
+
+    @Test func selectingADeletedSheetSavesTheOpenSheetAndKeepsTheLastOpenedActiveSheet() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let active = try data.sheet("Active", day: 2)
+        let deleted = try data.deletedSheet(
+            "Deleted",
+            text: "1 + 1",
+            deletedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        let (window, _) = data.launch()
+        window.typedTitle = "Active renamed"
+        window.edit("2 + 2")
+
+        window.openDeleted(deleted.id)
+
+        #expect(window.selectedDeletedID == deleted.id)
+        #expect(window.selectedID == active.id)
+        #expect(try data.saved(active.id).title == "Active renamed")
+        #expect(try data.saved(active.id).text == "2 + 2")
+        #expect(data.defaults.string(forKey: "lastOpenedSheetID") == active.id.uuidString)
+
+        let relaunch = data.launch()
+        #expect(relaunch.window.selectedID == active.id)
+        #expect(relaunch.window.selectedDeletedID == nil)
+    }
+
+    @Test func editingOrRenamingWhileADeletedSheetIsOpenChangesNoSheet() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let active = try data.sheet("Active")
+        let deleted = try data.deletedSheet(
+            "Deleted",
+            text: "original text",
+            deletedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        let (window, _) = data.launch()
+        window.openDeleted(deleted.id)
+
+        window.edit("hacked text")
+        window.typedTitle = "Hacked title"
+        window.renameOpenSheet()
+        window.saveOpenSheet()
+
+        let storedDeleted = try #require(data.sheets.listRecentlyDeleted().sheets.first { $0.id == deleted.id })
+        #expect(storedDeleted.text == "original text")
+        #expect(storedDeleted.title == "Deleted")
+        #expect(try data.saved(active.id).title == "Active")
+        #expect(try data.saved(active.id).text == "")
+    }
+
+    @Test func recoveringADeletedSheetReturnsItToTheActiveListAndOpensIt() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let deleted = try data.deletedSheet(
+            "Draft",
+            text: "120 + 80",
+            deletedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        let (window, _) = data.launch()
+        let loaded = try #require(window.deletedSheets.first { $0.id == deleted.id })
+        window.openDeleted(deleted.id)
+
+        window.recover(loaded)
+
+        #expect(window.deletedSheets.isEmpty)
+        #expect(window.selectedDeletedID == nil)
+        #expect(window.selectedID == deleted.id)
+        let recovered = try #require(window.sheets.first { $0.id == deleted.id })
+        #expect(recovered == loaded.clearingDeletionTime())
+        #expect(try data.sheets.listRecentlyDeleted().sheets.isEmpty)
+        let stored = try data.saved(deleted.id)
+        #expect(stored.deletedAt == nil)
+        #expect(stored.text == "120 + 80")
+
+        _ = window.showSelectedSheet()
+        #expect(window.typedTitle == "Draft")
+        #expect(data.defaults.string(forKey: "lastOpenedSheetID") == deleted.id.uuidString)
+    }
+
+    @Test func recoveringASheetInALiveFolderExpandsTheFolderAndShowsTheSheetInside() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let folder = try data.folders.create(name: "Budgets")
+        let deleted = try data.deletedSheet(
+            "Rent",
+            text: "1",
+            in: folder,
+            deletedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        let (window, folderList) = data.launch()
+        folderList.toggle(folder.id)
+        #expect(folderList.closedIDs == [folder.id])
+        window.openDeleted(deleted.id)
+
+        try window.recover(#require(window.deletedSheets.first { $0.id == deleted.id }))
+
+        #expect(folderList.folders.map(\.id) == [folder.id])
+        #expect(folderList.closedIDs.isEmpty)
+        let inside = SheetActions.sheets(window.sheets, in: folder.id, of: folderList.folders)
+        #expect(inside.map(\.id) == [deleted.id])
+    }
+
+    @Test func recoveringASheetFromADeletedFolderRestoresExpandsAndContainsTheSheet() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let folder = try data.folders.create(name: "Budgets")
+        let deleted = try data.deletedSheet(
+            "Rent",
+            text: "1",
+            in: folder,
+            deletedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        try data.folders.hide(folder.id)
+        let (window, folderList) = data.launch()
+        #expect(folderList.folders.isEmpty)
+        window.openDeleted(deleted.id)
+
+        try window.recover(#require(window.deletedSheets.first { $0.id == deleted.id }))
+
+        #expect(folderList.folders.map(\.id) == [folder.id])
+        #expect(folderList.closedIDs.isEmpty)
+        #expect(try data.folders.list().folders.map(\.id) == [folder.id])
+        let hiddenRecord = data.folders.deletedFolder.appending(path: "\(folder.id.uuidString).json")
+        #expect(!FileManager.default.fileExists(atPath: hiddenRecord.path))
+        let inside = SheetActions.sheets(window.sheets, in: folder.id, of: folderList.folders)
+        #expect(inside.map(\.id) == [deleted.id])
+    }
+
+    @Test func aFailedRecoveryKeepsTheSheetDeletedAndTheFolderHidden() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let folder = try data.folders.create(name: "Budgets")
+        let deleted = try data.deletedSheet(
+            "Rent",
+            in: folder,
+            deletedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        try data.folders.hide(folder.id)
+        let (window, folderList) = data.launch()
+        let activeID = try #require(window.selectedID)
+        try data.removeDeletedFile(deleted.id)
+        window.openDeleted(deleted.id)
+
+        try window.recover(#require(window.deletedSheets.first { $0.id == deleted.id }))
+
+        #expect(window.deletedSheets.map(\.id) == [deleted.id])
+        #expect(window.selectedDeletedID == deleted.id)
+        #expect(window.selectedID == activeID)
+        #expect(folderList.folders.isEmpty)
+        #expect(try data.folders.list().folders.isEmpty)
+        let hiddenRecord = data.folders.deletedFolder.appending(path: "\(folder.id.uuidString).json")
+        #expect(FileManager.default.fileExists(atPath: hiddenRecord.path))
+        #expect(try data.sheets.list().sheets.map(\.id) == [activeID])
+        #expect(window.sheetToDelete == nil)
+        #expect(window.folderToDelete == nil)
     }
 }

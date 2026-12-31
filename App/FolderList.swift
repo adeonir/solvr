@@ -31,6 +31,11 @@ final class FolderList {
         closedIDs = Set((defaults.stringArray(forKey: Self.closedKey) ?? []).compactMap(UUID.init(uuidString:)))
         sortOrder = defaults.string(forKey: Self.sortOrderKey).flatMap(FolderSortOrder.init(rawValue:)) ?? .alphabetical
         manualPositions = defaults.stringArray(forKey: Self.manualPositionsKey)?.compactMap(UUID.init(uuidString:))
+        reload()
+    }
+
+    /// Re-reads the live folder records after an operation outside this list restores one.
+    func reload() {
         do {
             let result = try store.list()
             folders = result.folders

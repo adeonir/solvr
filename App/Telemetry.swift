@@ -30,6 +30,7 @@ enum TelemetryAction: String {
     case duplicateSheet
     case moveSheet
     case deleteSheet
+    case recoverSheet
     case createFolder
     case deleteFolder
     case changeSortOrder
@@ -58,7 +59,7 @@ struct TelemetryFailureReport: Equatable {
 }
 
 enum TelemetryOperation: String {
-    case listSheets, readSheet, createSheet, saveSheet, renameSheet, duplicateSheet, moveSheet, deleteSheet
+    case listSheets, readSheet, createSheet, saveSheet, renameSheet, duplicateSheet, moveSheet, deleteSheet, recoverSheet
     case listFolders, readFolder, createFolder, renameFolder, deleteFolder
     case setLaunchAtLogin, registerHotkey, startUpdater
 }

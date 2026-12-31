@@ -17,6 +17,14 @@ final class MainWindowSheets {
     private(set) var deletedSheets: [StoredSheet] = []
     /// Expansion lives only in memory and starts collapsed at every launch.
     var isRecentlyDeletedExpanded = false
+    /// The deleted sheet shown read-only in the main pane; nil shows the active `selectedID`.
+    private(set) var selectedDeletedID: UUID?
+
+    var selectedDeletedSheet: StoredSheet? {
+        guard let selectedDeletedID else { return nil }
+        return deletedSheets.first { $0.id == selectedDeletedID }
+    }
+
     private(set) var selectedID: UUID? {
         didSet {
             if selectedID != oldValue {
@@ -102,6 +110,40 @@ final class MainWindowSheets {
         isRecentlyDeletedExpanded.toggle()
     }
 
+    /// Opens a deleted sheet read-only. The open active sheet is saved first, while the last
+    /// opened active sheet and the active selection stay unchanged.
+    func openDeleted(_ id: UUID) {
+        guard deletedSheets.contains(where: { $0.id == id }) else { return }
+        saveOpenSheet()
+        selectedDeletedID = id
+    }
+
+    /// Moves a deleted sheet back to the active list through Core, restores and expands its
+    /// folder, and opens the recovered sheet as the selected active sheet.
+    func recover(_ sheet: StoredSheet) {
+        do {
+            let recovered = try store.recover(sheet.id)
+            deletedSheets.removeAll { $0.id == sheet.id }
+            sheets.removeAll { $0.id == recovered.id }
+            sheets.append(recovered)
+            sheets.sort { first, second in
+                if first.updated == second.updated {
+                    return first.id.uuidString < second.id.uuidString
+                }
+                return first.updated > second.updated
+            }
+            folderList.reload()
+            openFolder(of: recovered)
+            selectedDeletedID = nil
+            selectedID = recovered.id
+            typedTitle = recovered.title
+            telemetry?.record(.recoverSheet)
+        } catch {
+            logger.error("Could not recover sheet: \(error.localizedDescription)")
+            telemetry?.recordFailure(of: .recoverSheet, error: error)
+        }
+    }
+
     /// Adds sheets moved in one deletion and keeps the newest deletion first, matching the store order.
     private func rememberDeleted(_ moved: [StoredSheet], at deletedAt: Date) {
         deletedSheets.append(contentsOf: moved.map { $0.recordingDeletion(at: deletedAt) })
@@ -123,6 +165,7 @@ final class MainWindowSheets {
     }
 
     func open(_ id: UUID) {
+        selectedDeletedID = nil
         renameOpenSheet()
         guard id != selectedID else { return }
         selectedID = id
@@ -130,7 +173,7 @@ final class MainWindowSheets {
     }
 
     func edit(_ text: String) {
-        guard let id = selectedID, let index = sheets.firstIndex(where: { $0.id == id }) else { return }
+        guard selectedDeletedID == nil, let id = selectedID, let index = sheets.firstIndex(where: { $0.id == id }) else { return }
         let old = sheets.remove(at: index)
         sheets.insert(old.changing(updated: Date(), text: text), at: 0)
         autosave.edit(id, text: text)
@@ -160,6 +203,7 @@ final class MainWindowSheets {
     }
 
     func createSheet(in folderID: UUID?) {
+        selectedDeletedID = nil
         saveOpenSheet()
         do {
             let sheet = try store.create(title: "Untitled", folderID: folderID)
@@ -180,7 +224,7 @@ final class MainWindowSheets {
     }
 
     func renameOpenSheet() {
-        guard let id = selectedID, let sheet = sheets.first(where: { $0.id == id }), typedTitle != sheet.title else { return }
+        guard selectedDeletedID == nil, let id = selectedID, let sheet = sheets.first(where: { $0.id == id }), typedTitle != sheet.title else { return }
         let title = typedTitle
         do {
             sheets = try SheetActions(store: store).rename(id, title: title, sheets: sheets)
@@ -196,6 +240,7 @@ final class MainWindowSheets {
     }
 
     func duplicate(_ source: StoredSheet) {
+        selectedDeletedID = nil
         renameOpenSheet()
         do {
             let result = try SheetActions(store: store).duplicate(source.id, sheets: sheets, selectedID: selectedID)

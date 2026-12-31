@@ -254,4 +254,36 @@ struct UsageTelemetryTests {
 
         #expect(losses == 1)
     }
+
+    @Test func recoveringADeletedSheetRecordsOneRecoverSheetAction() throws {
+        let probe = try UsageProbe()
+        defer { probe.remove() }
+        let deleted = try probe.data.deletedSheet(
+            "Draft",
+            text: "1 + 1",
+            deletedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        let (window, _) = probe.launch()
+        window.openDeleted(deleted.id)
+
+        try window.recover(#require(window.deletedSheets.first { $0.id == deleted.id }))
+
+        #expect(probe.actions == [.recoverSheet])
+    }
+
+    @Test func aFailedRecoveryRecordsNoAction() throws {
+        let probe = try UsageProbe()
+        defer { probe.remove() }
+        let deleted = try probe.data.deletedSheet(
+            "Draft",
+            deletedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        let (window, _) = probe.launch()
+        try probe.data.removeDeletedFile(deleted.id)
+        window.openDeleted(deleted.id)
+
+        try window.recover(#require(window.deletedSheets.first { $0.id == deleted.id }))
+
+        #expect(probe.actions == [])
+    }
 }

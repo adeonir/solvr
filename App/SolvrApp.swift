@@ -129,25 +129,42 @@ private struct SheetEditorView: View {
                 .padding(.leading, 8)
                 .padding(.trailing, 10)
                 .frame(height: MainWindowLayout.titleBarHeight)
-                TextField("Title", text: $window.typedTitle)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 22, weight: .bold))
-                    .focused($titleFocused)
-                    .onSubmit(window.renameOpenSheet)
-                    .onExitCommand(perform: discardTypedTitle)
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 16)
+                if let deleted = window.selectedDeletedSheet {
+                    deletedSheetBanner(deleted)
+                }
+                if window.selectedDeletedSheet != nil {
+                    Text(window.selectedDeletedSheet?.title ?? "")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(Color(nsColor: palette.text))
+                        .opacity(0.5)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 16)
+                        .accessibilityIdentifier(AccessibilityIdentifiers.sheetTitle)
+                } else {
+                    TextField("Title", text: $window.typedTitle)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 22, weight: .bold))
+                        .focused($titleFocused)
+                        .onSubmit(window.renameOpenSheet)
+                        .onExitCommand(perform: discardTypedTitle)
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 16)
+                }
                 SheetTextView(
                     text: $sheetText,
                     results: coordinator.results.map(SheetLineResult.init),
                     typography: typography,
                     palette: palette,
+                    isEditable: window.selectedDeletedSheet == nil,
                     onFocusLost: window.endEditing
                 ) { updatedText in
+                    guard window.selectedDeletedID == nil else { return }
                     sheetText = updatedText
                     coordinator.sheetTextEdited(updatedText)
                     window.edit(updatedText)
                 }
+                .opacity(window.selectedDeletedSheet == nil ? 1 : 0.5)
                 if let total = coordinator.total {
                     SheetTotalView(total: total, palette: palette)
                 }
@@ -190,7 +207,8 @@ private struct SheetEditorView: View {
             showSelectedSheet()
             access.mainWindowContentAppeared(createSheet: createSheetUnlessADialogIsOpen)
         }
-        .onChange(of: window.selectedID) { showSelectedSheet() }
+        .onChange(of: window.selectedID) { showDisplayedSheet() }
+        .onChange(of: window.selectedDeletedID) { showDisplayedSheet() }
         .onChange(of: titleFocused) { _, focused in
             if !focused {
                 window.renameOpenSheet()
@@ -298,28 +316,69 @@ private struct SheetEditorView: View {
     }
 
     private func deletedSidebarRow(_ sheet: StoredSheet) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(sheet.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color(nsColor: palette.text))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                Text(SheetStamp.text(for: sheet.deletedAt ?? sheet.updated))
+        Button {
+            window.openDeleted(sheet.id)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(sheet.title)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color(nsColor: palette.text))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(SheetStamp.text(for: sheet.deletedAt ?? sheet.updated))
+                        .font(.system(size: 11))
+                        .monospacedDigit()
+                        .foregroundStyle(Color(nsColor: palette.tertiaryText))
+                }
+                Text(Self.preview(of: sheet.text))
                     .font(.system(size: 11))
-                    .monospacedDigit()
-                    .foregroundStyle(Color(nsColor: palette.tertiaryText))
+                    .foregroundStyle(Color(nsColor: palette.secondaryText))
+                    .lineLimit(1)
             }
-            Text(Self.preview(of: sheet.text))
-                .font(.system(size: 11))
-                .foregroundStyle(Color(nsColor: palette.secondaryText))
-                .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(
+                window.selectedDeletedID == sheet.id ? Color(nsColor: palette.activeLine) : Color.clear,
+                in: RoundedRectangle(cornerRadius: 8)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 8))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(AccessibilityIdentifiers.deletedSheetRow)
+    }
+
+    private func deletedSheetBanner(_ sheet: StoredSheet) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            Text("This sheet is in Recently Deleted. It is removed permanently after 30 days.")
+                .font(.system(size: 12))
+                .foregroundStyle(Color(nsColor: palette.secondaryText))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                window.recover(sheet)
+            } label: {
+                Text("Recover")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color(nsColor: palette.text))
+                    .padding(.horizontal, 12)
+                    .frame(height: 24)
+                    .background(Color(nsColor: palette.background), in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(Color(nsColor: palette.border), lineWidth: 1)
+                    )
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityIdentifiers.recoverButton)
+        }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .contentShape(RoundedRectangle(cornerRadius: 8))
-        .accessibilityIdentifier(AccessibilityIdentifiers.deletedSheetRow)
+        .frame(minHeight: 40)
+        .background(Color(nsColor: palette.activeLine), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 16)
+        .accessibilityIdentifier(AccessibilityIdentifiers.deletedSheetBanner)
     }
 
     @ViewBuilder
@@ -435,6 +494,15 @@ private struct SheetEditorView: View {
                 }
             }
         )
+    }
+
+    private func showDisplayedSheet() {
+        if let deleted = window.selectedDeletedSheet {
+            sheetText = deleted.text
+            openSheet()
+        } else {
+            showSelectedSheet()
+        }
     }
 
     private func showSelectedSheet() {
@@ -672,6 +740,7 @@ private struct SheetTextView: NSViewRepresentable {
     var results: [SheetLineResult]
     var typography: SheetTypography
     var palette: Palette
+    var isEditable: Bool = true
     var onFocusLost: () -> Void
     var onEdit: (String) -> Void
 
@@ -692,6 +761,8 @@ private struct SheetTextView: NSViewRepresentable {
         textView.palette = palette
         textView.typography = typography
         textView.isRichText = false
+        textView.isSelectable = true
+        textView.isEditable = isEditable
         textView.drawsBackground = false
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
@@ -725,6 +796,7 @@ private struct SheetTextView: NSViewRepresentable {
         guard let textView = scrollView.documentView as? ShortcutTextView else { return }
         textView.palette = palette
         textView.typography = typography
+        textView.isEditable = isEditable
         if textView.string != text {
             textView.string = text
             textView.applySheetStyle()
@@ -930,7 +1002,7 @@ private final class ShortcutTextView: FocusReportingTextView {
         let lines = lineFragments(layoutManager)
         let activeLine = activeLineIndex()
 
-        if selectedRange().length == 0, let activeLine, activeLine < lines.count {
+        if isEditable, selectedRange().length == 0, let activeLine, activeLine < lines.count {
             let rect = NSRect(
                 x: Metrics.sidePadding - Metrics.columnGap,
                 y: lines[activeLine].rect.minY,
@@ -1021,7 +1093,8 @@ private final class ShortcutTextView: FocusReportingTextView {
     }
 
     override func keyDown(with event: NSEvent) {
-        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+        if isEditable,
+           event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
            event.charactersIgnoringModifiers == "/"
         {
             onCommentShortcut?(self)
