@@ -9,6 +9,7 @@ colors:
   background: "#1E1E1E"
   sidebar: "#2C2C2E"
   highlight: "rgba(255, 255, 255, 0.06)"
+  selection: "rgba(255, 255, 255, 0.07)"
   border: "rgba(255, 255, 255, 0.12)"
   text: "rgba(255, 255, 255, 0.85)"
   text-muted: "#98989D"
@@ -118,7 +119,7 @@ components:
     typography: "{typography.row-title}"
     rounded: "{rounded.md}"
   list-row-selected:
-    backgroundColor: "{colors.highlight}"
+    backgroundColor: "{colors.selection}"
     textColor: "{colors.text}"
     typography: "{typography.row-title}"
     rounded: "{rounded.md}"
@@ -161,7 +162,8 @@ The referent is the Apple system palette for macOS, so the app looks native besi
 - **Cursor Blue** (`caret`): the insertion point, with the same value in light and dark.
 - **Deep Graphite** (`background`): the text page and the window background.
 - **Raised Graphite** (`sidebar`): the list pane, one tone apart from the page.
-- **White Veil** (`highlight`): the active line and the selected row.
+- **White Veil** (`highlight`): the active line.
+- **Text Veil** (`selection`): the selected sheet. In every theme, it is the color of `text` at 7% opacity.
 - **Hairline Veil** (`border`): the separators between rows and the edges of fields.
 - **Soft White** (`text`): the body text, headings, and row titles.
 - **Silver Grey** (`text-muted`): operators, connecting words, row previews, the summary, and icons.
@@ -182,6 +184,7 @@ The referent is the Apple system palette for macOS, so the app looks native besi
 | `background` | `#FFFFFF` |
 | `sidebar` | `#F2F2F7` |
 | `highlight` | `rgba(0, 0, 0, 0.05)` |
+| `selection` | `rgba(0, 0, 0, 0.07)` |
 | `border` | `rgba(0, 0, 0, 0.1)` |
 | `text` | `rgba(0, 0, 0, 0.85)` |
 | `text-muted` | `#8E8E93` |
@@ -252,7 +255,7 @@ The brand mark is an S made of three separate bands, with curved outer corners a
 - **`caret`:** 2 by 16 px. It keeps this size when the page size changes.
 - **`list-pane`:** the scroll knob has an opacity of 0.35, with no visible track. The page uses the same scroller.
 - **`list-row`:** each line truncates instead of wrapping. The row has no hover fill.
-- **`list-row-selected`:** adds the `highlight` fill. On this fill, `text-muted` has a contrast of 4.03 in dark and 2.62 in light, and `text-subtle` has 3.55 in dark and 2.62 in light.
+- **`list-row-selected`:** adds the `selection` fill. On this fill, `text-muted` has a contrast of 3.91 in dark and 2.50 in light, and `text-subtle` has 3.44 in dark and 2.50 in light.
 - **`list-row-preview`:** on the list pane, the preview has a contrast of 4.85 in dark and the stamp has 4.27. In light, both have 2.92.
 - **`list-row-stamp`:** shows `HH:mm` for the current day and `dd/MM/yy` for an earlier day.
 - **`summary-bar`:** on hover, the text changes to `text` and to the 600 weight.

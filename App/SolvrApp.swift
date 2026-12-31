@@ -49,6 +49,7 @@ private struct Palette: Equatable {
     let tertiaryText: NSColor
     let secondaryText: NSColor
     let activeLine: NSColor
+    let selectedSheet: NSColor
     let border: NSColor
     private let syntax: [SyntaxKind: NSColor]
 
@@ -71,6 +72,7 @@ private struct Palette: Equatable {
         tertiaryText = color(theme.tertiaryText)
         secondaryText = color(theme.secondaryText)
         activeLine = color(theme.activeLine)
+        selectedSheet = text.withAlphaComponent(0.07)
         border = color(theme.border)
         syntax = Dictionary(uniqueKeysWithValues: SyntaxKind.allCases.map { ($0, color(theme.color(for: $0))) })
     }
@@ -321,7 +323,7 @@ private struct SheetEditorView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(
-                window.selectedID == sheet.id ? Color(nsColor: palette.activeLine) : Color.clear,
+                window.selectedID == sheet.id ? Color(nsColor: palette.selectedSheet) : Color.clear,
                 in: RoundedRectangle(cornerRadius: 8)
             )
             .contentShape(RoundedRectangle(cornerRadius: 8))
