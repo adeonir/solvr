@@ -261,7 +261,7 @@ The brand mark is an S made of three separate bands, with curved outer corners a
 - **`summary-bar`:** on hover, the text changes to `text` and to the 600 weight.
 - **`icon-button`:** a system symbol at 15 px, with no fill and no hover state. Icons come from SF Symbols.
 
-The settings window uses grouped rows. It keeps the native macOS colors, fields, and accent color with every theme, and follows the mode. Help and error text use the system caption size (10 px). Error text uses the system red in every theme.
+The settings window uses grouped rows. It keeps the native macOS colors, fields, and accent color with every theme, and follows the appearance. Help and error text use the system caption size (10 px). Error text uses the system red in every theme.
 
 ## Do's and Don'ts
 
