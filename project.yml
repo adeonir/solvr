@@ -86,8 +86,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.adeonir.labs.Solvr
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: "0.1.3"
-        CURRENT_PROJECT_VERSION: "3"
+        MARKETING_VERSION: "0.1.4"
+        CURRENT_PROJECT_VERSION: "4"
 
   CrashHelper:
     type: tool
