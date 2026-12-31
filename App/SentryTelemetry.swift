@@ -1,5 +1,6 @@
 import Foundation
 import Sentry
+import Synchronization
 
 /// Only a Release build with the user's own data reports to the production project. Any other run
 /// reports to the project named in its environment, or to none.
@@ -30,6 +31,7 @@ final class SentryTelemetry: TelemetryService {
     private let capturesCrashes: Bool
     private let sessionID = SentryId()
     private let session: URLSession
+    private let gate = SendGate()
 
     init(
         dsn: String,
@@ -48,7 +50,7 @@ final class SentryTelemetry: TelemetryService {
         configuration.urlCredentialStorage = nil
         // URLSession otherwise adds the languages of the user.
         configuration.httpAdditionalHeaders = ["Accept-Language": "*"]
-        session = URLSession(configuration: configuration, delegate: RedirectRefusal(), delegateQueue: nil)
+        session = URLSession(configuration: configuration, delegate: gate, delegateQueue: nil)
     }
 
     deinit {
@@ -56,11 +58,15 @@ final class SentryTelemetry: TelemetryService {
     }
 
     func start() {
+        gate.open()
         SentrySDK.start(options: options())
     }
 
     func stop() {
         SentrySDK.close()
+        // The SDK stops waiting for a request after 2 seconds, but does not cancel it.
+        gate.close()
+        session.getAllTasks { $0.forEach { $0.cancel() } }
     }
 
     func send(_ report: TelemetryActionReport) {
@@ -196,7 +202,25 @@ struct TelemetryFilter: @unchecked Sendable {
     }
 }
 
-private final class RedirectRefusal: NSObject, URLSessionTaskDelegate {
+/// Refuses redirects, and every request that the SDK creates while telemetry is off. An invalidated session is not
+/// an option, because it raises an exception when the SDK creates a request in it.
+private final class SendGate: NSObject, URLSessionTaskDelegate {
+    private let isOpen = Mutex(false)
+
+    func open() {
+        isOpen.withLock { $0 = true }
+    }
+
+    func close() {
+        isOpen.withLock { $0 = false }
+    }
+
+    func urlSession(_: URLSession, didCreateTask task: URLSessionTask) {
+        if !isOpen.withLock({ $0 }) {
+            task.cancel()
+        }
+    }
+
     func urlSession(
         _: URLSession,
         task _: URLSessionTask,

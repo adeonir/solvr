@@ -22,6 +22,8 @@ final class LocalSentryReceiver: @unchecked Sendable {
     private let lock = NSLock()
     private var startContinuation: CheckedContinuation<UInt16, Error>?
     private var requests: [ReceivedHTTPRequest] = []
+    private var isHolding = false
+    private var closedConnections = 0
     private var waiters: [(id: UUID, continuation: CheckedContinuation<ReceivedHTTPRequest, Error>)] = []
 
     /// A receiver with no status closes the connection without an answer, as when the network fails.
@@ -32,6 +34,16 @@ final class LocalSentryReceiver: @unchecked Sendable {
 
     func answer(status: String?) {
         lock.withLock { response = Self.response(status: status, headers: []) }
+    }
+
+    /// Leaves the next requests open without an answer.
+    func hold() {
+        lock.withLock { isHolding = true }
+    }
+
+    /// Held requests that the client closed.
+    var abandonedRequestCount: Int {
+        lock.withLock { closedConnections }
     }
 
     private static func response(status: String?, headers: [String]) -> Data? {
@@ -110,14 +122,23 @@ final class LocalSentryReceiver: @unchecked Sendable {
         var buffer = Data()
         connection.start(queue: queue)
 
+        func waitForClose() {
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 1) { _, _, isComplete, error in
+                guard isComplete || error != nil else { return waitForClose() }
+                self.lock.withLock { self.closedConnections += 1 }
+                connection.cancel()
+            }
+        }
+
         func receiveMore() {
             connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
                 if let data {
                     buffer.append(data)
                 }
                 if let request = Self.parse(buffer) {
-                    let response = self.lock.withLock { self.response }
+                    let (response, isHolding) = self.lock.withLock { (self.response, self.isHolding) }
                     self.record(request)
+                    if isHolding { return waitForClose() }
                     guard let response else {
                         connection.cancel()
                         return

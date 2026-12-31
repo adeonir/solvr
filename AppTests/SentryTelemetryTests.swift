@@ -287,6 +287,20 @@ final class SentryTelemetryTests {
         }
     }
 
+    @Test func turningTelemetryOffEndsASendThatHasNoAnswer() async throws {
+        receiver.hold()
+        let recorder = try await launch()
+        recorder.recordFailure(of: .saveSheet, category: .diskFull)
+        _ = try await receiver.nextRequest()
+        #expect(receiver.abandonedRequestCount == 0)
+
+        recorder.setEnabled(false)
+
+        try await eventually { receiver.abandonedRequestCount == 1 }
+        try await expectNoRequest()
+        #expect(storedEnvelopeCount == 1)
+    }
+
     // MARK: - Crashes, in a process of their own
 
     /// Returns the signal that ended the helper, or zero after a normal exit.
