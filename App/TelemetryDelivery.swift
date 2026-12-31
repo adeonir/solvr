@@ -16,23 +16,26 @@ struct SystemTelemetryClock: TelemetryClock {
 enum TelemetryReport: Codable, Equatable, Sendable {
     case action(TelemetryActionReport)
     case crash(TelemetryCrashReport)
+    case externalFailure(TelemetryExternalFailureReport)
     case failure(TelemetryFailureReport)
 }
 
 struct PendingTelemetryReport: Codable, Equatable, Sendable {
     let id: UUID
     let report: TelemetryReport
-    let deadline: Date
+    /// Missing until a send of the report fails.
+    var deadline: Date?
 }
 
 /// Failures to read or write are dropped: a failure of telemetry is never reported.
 struct PendingTelemetryStore {
     let folder: URL
+    var fileExtension = "json"
 
-    /// A file that cannot be decoded has no deadline that could remove it later, so it is deleted.
+    /// A file that cannot be decoded can never be sent, so it is deleted.
     func load() -> [PendingTelemetryReport] {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        return files.filter { $0.pathExtension == "json" }.compactMap { file in
+        return files.filter { $0.pathExtension == fileExtension }.compactMap { file in
             guard let data = try? Data(contentsOf: file) else { return nil }
             guard let entry = try? JSONDecoder().decode(PendingTelemetryReport.self, from: data) else {
                 try? FileManager.default.removeItem(at: file)
@@ -57,8 +60,13 @@ struct PendingTelemetryStore {
         try? FileManager.default.removeItem(at: file(for: id))
     }
 
+    /// Moves a report in one step, so that it is never in both stores. Returns whether it moved.
+    func move(_ id: UUID, to other: PendingTelemetryStore) -> Bool {
+        (try? FileManager.default.moveItem(at: file(for: id), to: other.file(for: id))) != nil
+    }
+
     private func file(for id: UUID) -> URL {
-        folder.appending(path: "\(id.uuidString).json")
+        folder.appending(path: "\(id.uuidString).\(fileExtension)")
     }
 }
 
@@ -132,7 +140,21 @@ final class TelemetryDelivery {
         }
     }
 
+    /// Takes a report that is already on disk and whose first send is still to come.
+    func deliver(saved entry: PendingTelemetryReport) {
+        pending[entry.id] = entry
+        guard isSending else { return }
+        sendPending(entry)
+    }
+
     @discardableResult
+    private func sendPending(_ entry: PendingTelemetryReport) -> Task<Void, Never>? {
+        send(entry.report, id: entry.id, onFailure: { [weak self] in
+            guard entry.deadline == nil else { return }
+            self?.keep(entry.report, id: entry.id)
+        })
+    }
+
     private func send(
         _ report: TelemetryReport,
         id: UUID,
@@ -146,6 +168,7 @@ final class TelemetryDelivery {
                 switch report {
                 case let .action(action): try await transport.send(action)
                 case let .crash(crash): try await transport.send(crash)
+                case let .externalFailure(total): try await transport.send(total)
                 case let .failure(failure): try await transport.send(failure)
                 }
                 self?.delete(id)
@@ -165,6 +188,7 @@ final class TelemetryDelivery {
     }
 
     /// Returns whether the report is on disk.
+    @discardableResult
     private func keep(_ report: TelemetryReport, id: UUID) -> Bool {
         let entry = PendingTelemetryReport(id: id, report: report, deadline: clock.now.addingTimeInterval(Self.lifetime))
         pending[id] = entry
@@ -197,10 +221,10 @@ final class TelemetryDelivery {
 
     /// Returns whether another round is needed.
     private func retryPending() async -> Bool {
-        for entry in pending.values.sorted(by: { $0.deadline < $1.deadline }) {
+        for entry in pending.values.sorted(by: { ($0.deadline ?? .distantFuture) < ($1.deadline ?? .distantFuture) }) {
             deleteExpired()
-            guard pending[entry.id] != nil else { continue }
-            await send(entry.report, id: entry.id)?.value
+            guard let entry = pending[entry.id], sends[entry.id] == nil else { continue }
+            await sendPending(entry)?.value
             guard !Task.isCancelled else { return false }
         }
         guard pending.isEmpty else { return true }
@@ -211,7 +235,7 @@ final class TelemetryDelivery {
     private func scheduleExpiry() {
         expiry?.cancel()
         expiry = nil
-        guard let next = pending.values.map(\.deadline).min() else { return }
+        guard let next = pending.values.compactMap(\.deadline).min() else { return }
         let clock = clock
         expiry = Task { [weak self] in
             try? await clock.sleep(until: next)
@@ -223,7 +247,7 @@ final class TelemetryDelivery {
 
     private func deleteExpired() {
         let now = clock.now
-        for entry in pending.values where entry.deadline <= now {
+        for entry in pending.values where entry.deadline.map({ $0 <= now }) == true {
             sends.removeValue(forKey: entry.id)?.cancel()
             delete(entry.id)
         }

@@ -10,6 +10,7 @@ private struct SilentTransport: TelemetryTransport {
     func send(_: TelemetryActionReport) async throws {}
     func send(_: TelemetryCrashReport) async throws {}
     func send(_: TelemetryFailureReport) async throws {}
+    func send(_: TelemetryExternalFailureReport) async throws {}
 }
 
 @inline(never)

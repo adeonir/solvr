@@ -1,3 +1,4 @@
+import Core
 import Foundation
 import Observation
 
@@ -5,6 +6,7 @@ protocol TelemetryTransport: Sendable {
     func send(_ report: TelemetryActionReport) async throws
     func send(_ report: TelemetryFailureReport) async throws
     func send(_ report: TelemetryCrashReport) async throws
+    func send(_ report: TelemetryExternalFailureReport) async throws
 }
 
 struct TelemetryActionReport: Codable, Equatable, Sendable {
@@ -57,6 +59,7 @@ final class TelemetryRecorder {
 
     private let defaults: UserDefaults
     private let delivery: TelemetryDelivery
+    private let externalFailures: ExternalFailureTotals
     private let crashes: CrashDiagnostics?
     private let sessionToken = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
     private var nextOrdinal = 1
@@ -74,17 +77,20 @@ final class TelemetryRecorder {
         self.crashes = crashes
         let isEnabled = defaults.object(forKey: Self.preferenceKey) as? Bool ?? true
         self.isEnabled = isEnabled
-        delivery = TelemetryDelivery(
+        let delivery = TelemetryDelivery(
             transport: transport,
             store: PendingTelemetryStore(folder: folder),
             clock: clock,
             isSending: isEnabled
         )
+        self.delivery = delivery
+        externalFailures = ExternalFailureTotals(folder: folder, clock: clock, onClose: delivery.deliver(saved:))
     }
 
     /// Recovers the reports that earlier runs could not deliver. Expired ones are deleted even while telemetry is off.
     func start() {
         delivery.start()
+        externalFailures.start()
     }
 
     func setEnabled(_ isOn: Bool) {
@@ -113,6 +119,12 @@ final class TelemetryRecorder {
 
     func recordFailure(of operation: TelemetryOperation, error: any Error) {
         recordFailure(of: operation, category: TelemetryFailureCategory(error))
+    }
+
+    /// Without a destination no total would ever leave the disk, so nothing is counted.
+    func recordExternalFailure(_ failure: ExternalServiceFailure) {
+        guard isEnabled, delivery.hasDestination else { return }
+        externalFailures.add(failure)
     }
 
     /// Captures a crash of this run and reports the crashes of previous runs.

@@ -11,7 +11,8 @@ final class ApplicationExchangeRates: NSObject {
     override private init() {
         service = ExchangeRateService(
             source: CoinbaseExchangeRateSource(),
-            cache: FileExchangeRateCache(url: LaunchData.current.folder.appending(path: "exchange-rates.json"))
+            cache: FileExchangeRateCache(url: LaunchData.current.folder.appending(path: "exchange-rates.json")),
+            onFailure: { SolvrApplicationDelegate.telemetry.recordExternalFailure($0) }
         )
         super.init()
     }

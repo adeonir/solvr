@@ -62,6 +62,10 @@ final class SentryTelemetryTransport: TelemetryTransport {
         try await post(envelope(for: report))
     }
 
+    func send(_ report: TelemetryExternalFailureReport) async throws {
+        try await post(envelope(for: report))
+    }
+
     private func post(_ envelope: Data) async throws {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
@@ -113,6 +117,24 @@ final class SentryTelemetryTransport: TelemetryTransport {
             "message": "\(operation): \(category)",
             "tags": ["operation": operation, "category": category],
             "fingerprint": [operation, category],
+            "sdk": ["name": "solvr", "version": "1", "settings": ["infer_ip": "never"]]
+        ]
+        return try envelope(header: ["event_id": id], item: ["type": "event"], payload: event)
+    }
+
+    private func envelope(for report: TelemetryExternalFailureReport) throws -> Data {
+        let id = report.id.uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        let source = report.failure.source.rawValue
+        let reason = report.failure.reason.rawValue
+        let event: [String: Any] = [
+            "event_id": id,
+            // The start of the UTC hour. Without it, Sentry dates a late delivery on arrival.
+            "timestamp": Int(report.hour.timeIntervalSince1970),
+            "platform": "other",
+            "level": "error",
+            "message": "\(source): \(reason)",
+            "tags": ["source": source, "reason": reason, "count": String(report.count)],
+            "fingerprint": [source, reason],
             "sdk": ["name": "solvr", "version": "1", "settings": ["infer_ip": "never"]]
         ]
         return try envelope(header: ["event_id": id], item: ["type": "event"], payload: event)
