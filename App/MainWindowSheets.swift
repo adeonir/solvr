@@ -46,6 +46,7 @@ final class MainWindowSheets {
     private let autosave: SheetAutosave
     private let telemetry: TelemetryRecorder?
     private let now: () -> Date
+    private let expiryTimer: any SheetSaveTimer
     private let logger = Logger(subsystem: "Solvr", category: "SheetStore")
 
     init(
@@ -53,6 +54,7 @@ final class MainWindowSheets {
         folderList: FolderList,
         defaults: UserDefaults,
         saveTimer: any SheetSaveTimer,
+        expiryTimer: any SheetSaveTimer,
         notifications: NotificationCenter = .default,
         telemetry: TelemetryRecorder? = nil,
         now: @escaping () -> Date = Date.init
@@ -62,6 +64,7 @@ final class MainWindowSheets {
         self.defaults = defaults
         self.telemetry = telemetry
         self.now = now
+        self.expiryTimer = expiryTimer
         lastOpenedSheet = LastOpenedSheet(defaults: defaults)
         autosave = SheetAutosave(store: store, timer: saveTimer) { [logger] error in
             logger.error("Could not save sheet: \(error.localizedDescription)")
@@ -98,6 +101,7 @@ final class MainWindowSheets {
         do {
             let result = try store.listRecentlyDeleted()
             deletedSheets = result.sheets
+            expireDeletedSheets()
             for skipped in result.skipped {
                 logger.error("Skipped \(skipped.url.path): \(skipped.reason)")
                 telemetry?.recordFailure(of: .readSheet, category: .unreadableFile)
@@ -109,6 +113,9 @@ final class MainWindowSheets {
     }
 
     func toggleRecentlyDeleted() {
+        if !isRecentlyDeletedExpanded {
+            expireDeletedSheets()
+        }
         isRecentlyDeletedExpanded.toggle()
     }
 
@@ -127,6 +134,7 @@ final class MainWindowSheets {
         do {
             let recovered = try store.recover(sheet.id)
             deletedSheets.removeAll { $0.id == sheet.id }
+            scheduleNextExpiry()
             sheets.removeAll { $0.id == recovered.id }
             sheets.append(recovered)
             sheets.sort { first, second in
@@ -159,10 +167,39 @@ final class MainWindowSheets {
     /// one when it was last, and with no deleted sheet left the active selection shows again.
     func deletePermanently(_ sheet: StoredSheet) {
         sheetToDeletePermanently = nil
-        guard let index = deletedSheets.firstIndex(where: { $0.id == sheet.id }) else { return }
+        guard let index = deletedSheets.firstIndex(where: { $0.id == sheet.id }),
+              removePermanently(at: index) else { return }
+        scheduleNextExpiry()
+        defaults.set(true, forKey: Self.confirmedSheetDeletionKey)
+        telemetry?.record(.deleteSheetPermanently)
+    }
+
+    private func expireDeletedSheets() {
+        let current = now()
+        for index in deletedSheets.indices.reversed() where deletedSheets[index].isExpired(now: current) {
+            _ = removePermanently(at: index)
+        }
+        scheduleNextExpiry(after: current)
+    }
+
+    private func scheduleNextExpiry(after checkedAt: Date = .distantPast) {
+        expiryTimer.cancel()
+        // Skip failed removals until the next check so they cannot trigger an immediate retry loop.
+        let deadlines = deletedSheets.lazy
+            .compactMap(\.deletedAt)
+            .map { $0.addingTimeInterval(RecentlyDeletedRetention.duration) }
+            .filter { $0 > checkedAt }
+        guard let next = deadlines.min() else { return }
+        let milliseconds = max(0, next.timeIntervalSince(now()) * 1000)
+        expiryTimer.schedule(afterMilliseconds: Int(milliseconds.rounded(.up))) { [weak self] in
+            self?.expireDeletedSheets()
+        }
+    }
+
+    private func removePermanently(at index: Int) -> Bool {
+        let sheet = deletedSheets[index]
         do {
             try store.removePermanently(sheet.id)
-            defaults.set(true, forKey: Self.confirmedSheetDeletionKey)
             deletedSheets.remove(at: index)
             if selectedDeletedID == sheet.id {
                 selectedDeletedID = deletedSheets.isEmpty ? nil : deletedSheets[min(index, deletedSheets.count - 1)].id
@@ -170,10 +207,11 @@ final class MainWindowSheets {
                     discardTypedTitle()
                 }
             }
-            telemetry?.record(.deleteSheetPermanently)
+            return true
         } catch {
             logger.error("Could not delete sheet permanently: \(error.localizedDescription)")
             telemetry?.recordFailure(of: .deleteSheetPermanently, error: error)
+            return false
         }
     }
 
@@ -188,6 +226,7 @@ final class MainWindowSheets {
             }
             return firstTime > secondTime
         }
+        scheduleNextExpiry()
     }
 
     func showSelectedSheet() -> StoredSheet? {

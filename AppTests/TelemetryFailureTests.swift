@@ -172,4 +172,30 @@ struct TelemetryFailureTests {
 
         #expect(service.failures.isEmpty)
     }
+
+    @Test func failedExpiryKeepsTheSheetReportsTheFailureAndAllowsOtherExpiries() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        var now = Date(timeIntervalSince1970: 1_700_000_000)
+        let locked = try data.deletedSheet("Locked", deletedAt: now.addingTimeInterval(-2))
+        let selected = try data.deletedSheet("Selected", deletedAt: now.addingTimeInterval(-1))
+        let newest = try data.deletedSheet("Newer", deletedAt: now)
+        let timer = TestSaveTimer()
+        let (window, _) = data.launch(telemetry: makeRecorder(data: data), expiryTimer: timer, now: { now })
+        window.openDeleted(selected.id)
+        let file = data.sheets.deletedFolder.appending(path: "\(locked.id.uuidString).md")
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path) }
+
+        now.addTimeInterval(720 * 3600 - 1)
+        try timer.fire()
+
+        #expect(window.deletedSheets.map(\.id) == [newest.id, locked.id])
+        #expect(window.selectedDeletedID == locked.id)
+        #expect(window.sheetToDeletePermanently == nil)
+        #expect(try data.sheets.listRecentlyDeleted().sheets.map(\.id) == [newest.id, locked.id])
+        #expect(service.failures.map(\.operation) == [.deleteSheetPermanently])
+        #expect(service.actions.isEmpty)
+        #expect(timer.delay == 1000)
+    }
 }

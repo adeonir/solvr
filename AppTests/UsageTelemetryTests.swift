@@ -315,4 +315,24 @@ struct UsageTelemetryTests {
 
         #expect(probe.actions == [])
     }
+
+    @Test func automaticExpiryRecordsNoUsageAndLeavesTheFirstDeletionUnconfirmed() throws {
+        let probe = try UsageProbe()
+        defer { probe.remove() }
+        var now = Date(timeIntervalSince1970: 1_700_000_000)
+        try probe.data.deletedSheet("Due at launch", deletedAt: now.addingTimeInterval(-720 * 3600))
+        try probe.data.deletedSheet("Due later", deletedAt: now)
+        let timer = TestSaveTimer()
+        let (window, _) = probe.data.launch(telemetry: probe.recorder, expiryTimer: timer, now: { now })
+        #expect(window.deletedSheets.count == 1)
+
+        now.addTimeInterval(720 * 3600)
+        try timer.fire()
+
+        #expect(window.deletedSheets.isEmpty)
+        #expect(probe.actions.isEmpty)
+        let active = try #require(window.sheets.first)
+        window.requestDeletion(active)
+        #expect(window.sheetToDelete == active)
+    }
 }

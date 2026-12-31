@@ -22,6 +22,7 @@ struct UserDataTests {
             folderList: folderList,
             defaults: data.defaults,
             saveTimer: TestSaveTimer(),
+            expiryTimer: TestSaveTimer(),
             notifications: NotificationCenter()
         )
         window.load()

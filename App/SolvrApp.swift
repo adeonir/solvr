@@ -100,6 +100,7 @@ private struct SheetEditorView: View {
         folderList: .shared,
         defaults: LaunchData.current.defaults,
         saveTimer: AppSaveTimer(),
+        expiryTimer: AppSaveTimer(),
         telemetry: SolvrApplicationDelegate.telemetry
     )
     @State private var isNamingFolder = false

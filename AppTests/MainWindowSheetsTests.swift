@@ -6,8 +6,24 @@ import Testing
 
 @MainActor
 final class TestSaveTimer: SheetSaveTimer {
-    func schedule(afterMilliseconds _: Int, _: @escaping @MainActor () -> Void) {}
-    func cancel() {}
+    private(set) var delay: Int?
+    private var action: (@MainActor () -> Void)?
+
+    func schedule(afterMilliseconds delay: Int, _ action: @escaping @MainActor () -> Void) {
+        self.delay = delay
+        self.action = action
+    }
+
+    func cancel() {
+        delay = nil
+        action = nil
+    }
+
+    func fire() throws {
+        let scheduled = try #require(action)
+        cancel()
+        scheduled()
+    }
 }
 
 /// A data folder and a defaults suite of its own, which every launch of the test reads again.
@@ -32,7 +48,8 @@ final class TestData {
     func launch(
         notifications: NotificationCenter = NotificationCenter(),
         telemetry: TelemetryRecorder? = nil,
-        now: @escaping () -> Date = Date.init
+        expiryTimer: TestSaveTimer = TestSaveTimer(),
+        now: @escaping () -> Date = { Date(timeIntervalSince1970: 1_700_100_000) }
     ) -> (window: MainWindowSheets, folderList: Solvr.FolderList) {
         let folderList = Solvr.FolderList(store: folders, defaults: defaults, telemetry: telemetry)
         let window = MainWindowSheets(
@@ -40,6 +57,7 @@ final class TestData {
             folderList: folderList,
             defaults: defaults,
             saveTimer: TestSaveTimer(),
+            expiryTimer: expiryTimer,
             notifications: notifications,
             telemetry: telemetry,
             now: now
@@ -955,5 +973,117 @@ struct MainWindowSheetsTests {
         #expect(try data.saved(active.id).title == "Active renamed")
         #expect(window.selectedID == deleted.id)
         #expect(window.typedTitle == "Deleted")
+    }
+
+    @Test func launchRemovesOverdueSheetsAndKeepsThoseShortOf720Hours() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let now = Date(timeIntervalSince1970: 1_700_100_000)
+        let cutoff = now.addingTimeInterval(-720 * 3600)
+        try data.deletedSheet("Overdue", deletedAt: cutoff.addingTimeInterval(-1))
+        try data.deletedSheet("Due", deletedAt: cutoff)
+        let kept = try data.deletedSheet("Still recoverable", deletedAt: cutoff.addingTimeInterval(1))
+
+        let (window, _) = data.launch(now: { now })
+
+        #expect(window.deletedSheets.map(\.id) == [kept.id])
+        #expect(try data.sheets.listRecentlyDeleted().sheets.map(\.id) == [kept.id])
+        #expect(!window.isRecentlyDeletedExpanded)
+    }
+
+    @Test func openingRecentlyDeletedRemovesOverdueSheetsBeforeShowingTheList() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        var now = Date(timeIntervalSince1970: 1_700_000_000)
+        try data.deletedSheet("Overdue", deletedAt: now.addingTimeInterval(-2))
+        let kept = try data.deletedSheet("Newer", deletedAt: now)
+        let (window, _) = data.launch(now: { now })
+        #expect(window.deletedSheets.count == 2)
+
+        now.addTimeInterval(720 * 3600 - 1)
+        window.toggleRecentlyDeleted()
+
+        #expect(window.isRecentlyDeletedExpanded)
+        #expect(window.deletedSheets.map(\.id) == [kept.id])
+        #expect(try data.sheets.listRecentlyDeleted().sheets.map(\.id) == [kept.id])
+    }
+
+    @Test func theExpiryTimerRemovesEveryDueSheetAndSchedulesTheNextDeadline() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let ids = try threeDeletedSheets(in: data)
+        let timer = TestSaveTimer()
+        var now = Date(timeIntervalSince1970: 1_700_000_000 + 720 * 3600 - 1)
+        let (window, _) = data.launch(expiryTimer: timer, now: { now })
+
+        #expect(timer.delay == 1000)
+        try timer.fire()
+        #expect(window.deletedSheets.count == 3)
+        #expect(timer.delay == 1000)
+
+        now.addTimeInterval(101)
+        try timer.fire()
+        #expect(window.deletedSheets.map(\.id) == [ids.newest])
+        #expect(try data.sheets.listRecentlyDeleted().sheets.map(\.id) == [ids.newest])
+        #expect(timer.delay == 100_000)
+
+        now.addTimeInterval(100)
+        try timer.fire()
+        #expect(window.deletedSheets.isEmpty)
+        #expect(timer.delay == nil)
+    }
+
+    @Test func deletionsStartTheTimerAndRecoveryAndPermanentDeletionUpdateIt() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let folder = try data.folders.create(name: "Budgets")
+        let rent = try data.sheet("Rent", in: folder)
+        let draft = try data.sheet("Draft")
+        let timer = TestSaveTimer()
+        var now = Date(timeIntervalSince1970: 1_700_000_000)
+        let (window, _) = data.launch(expiryTimer: timer, now: { now })
+
+        window.delete(draft)
+        #expect(timer.delay == 720 * 3600 * 1000)
+        now.addTimeInterval(60)
+        window.delete(folder)
+        now.addTimeInterval(1)
+        try window.recover(deletedSheet(draft.id, in: window))
+        #expect(timer.delay == (720 * 3600 - 1) * 1000)
+        try window.deletePermanently(deletedSheet(rent.id, in: window))
+        #expect(timer.delay == nil)
+
+        window.delete(draft)
+        now.addTimeInterval(720 * 3600)
+        try timer.fire()
+        #expect(window.deletedSheets.isEmpty)
+        #expect(try data.sheets.listRecentlyDeleted().sheets.isEmpty)
+    }
+
+    @Test func expirySelectsThePreviousRowThenReturnsToTheLastOpenedActiveSheet() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let lastOpened = try data.sheet("Last opened", day: 1)
+        try data.sheet("Newer", day: 2)
+        var now = Date(timeIntervalSince1970: 1_700_000_000)
+        let oldest = try data.deletedSheet("Oldest", deletedAt: now.addingTimeInterval(-1))
+        let newest = try data.deletedSheet("Newest", deletedAt: now)
+        let timer = TestSaveTimer()
+        let (window, _) = data.launch(expiryTimer: timer, now: { now })
+        select(lastOpened, in: window)
+        window.toggleRecentlyDeleted()
+        window.openDeleted(oldest.id)
+
+        now.addTimeInterval(720 * 3600 - 1)
+        try timer.fire()
+        #expect(window.selectedDeletedSheet?.id == newest.id)
+        #expect(window.isRecentlyDeletedExpanded)
+
+        now.addTimeInterval(1)
+        try timer.fire()
+        #expect(window.deletedSheets.isEmpty)
+        #expect(window.selectedDeletedID == nil)
+        #expect(window.selectedID == lastOpened.id)
+        #expect(window.typedTitle == lastOpened.title)
     }
 }
