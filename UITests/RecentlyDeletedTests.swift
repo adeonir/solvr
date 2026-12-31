@@ -82,6 +82,16 @@ final class RecentlyDeletedTests: SolvrUITestCase {
         XCTAssertTrue(app.staticTexts[AccessibilityIdentifiers.sheetTitle].exists)
     }
 
+    func testDroppingASheetOnRecentlyDeletedAsksToDeleteIt() {
+        drag(sheetRow("Budget", in: app), to: recentlyDeletedToggle)
+
+        answerDeletion(of: "Budget", with: "Delete")
+
+        waitForDisappearance(of: sheetRow("Budget", in: app))
+        recentlyDeletedToggle.click()
+        XCTAssertTrue(deletedRow("Budget").waitForExistence(timeout: 10))
+    }
+
     private var recentlyDeletedToggle: XCUIElement {
         app.buttons[AccessibilityIdentifiers.recentlyDeletedToggle].firstMatch
     }

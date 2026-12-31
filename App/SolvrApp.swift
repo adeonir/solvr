@@ -319,6 +319,8 @@ private struct SheetEditorView: View {
                     }
                 }
             }
+            .contentShape(Rectangle())
+            .dropDestination(for: SidebarItem.self) { items, _ in window.dropOnRecentlyDeleted(items) }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AccessibilityIdentifiers.recentlyDeletedSection)
             .padding(.top, !folderList.folders.isEmpty || !unfiledSheets.isEmpty ? Self.sidebarSectionSpacing : 0)

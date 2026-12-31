@@ -590,6 +590,34 @@ struct MainWindowSheetsTests {
         #expect(window.sheetToDelete == notes)
     }
 
+    @Test func aSheetDroppedOnRecentlyDeletedIsDeletedAsFromItsMenu() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let trips = try data.folders.create(name: "Trips")
+        let lisbon = try data.sheet("Lisbon", in: trips)
+        let porto = try data.sheet("Porto", in: trips)
+        try data.sheet("Notes")
+        let (window, folderList) = data.launch()
+
+        window.dropOnRecentlyDeleted([.folder(trips.id)])
+        #expect(window.sheetToDelete == nil)
+        #expect(window.folderToDelete == nil)
+
+        window.dropOnRecentlyDeleted([.sheet(lisbon.id)])
+        #expect(window.sheetToDelete?.id == lisbon.id)
+        window.sheetToDelete = nil
+        #expect(try data.saved(lisbon.id) == lisbon)
+
+        window.dropOnRecentlyDeleted([.sheet(lisbon.id)])
+        try window.delete(#require(window.sheetToDelete))
+        window.dropOnRecentlyDeleted([.sheet(porto.id)])
+
+        #expect(window.sheetToDelete == nil)
+        #expect(Set(window.deletedSheets.map(\.id)) == [lisbon.id, porto.id])
+        #expect(window.deletedSheets.allSatisfy { $0.folderID == trips.id })
+        #expect(folderList.folders.map(\.id) == [trips.id])
+    }
+
     @Test func recentlyDeletedIsEmptyAndCollapsedOnLaunch() throws {
         let data = try TestData()
         defer { data.remove() }

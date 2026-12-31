@@ -344,6 +344,14 @@ final class MainWindowSheets {
         }
     }
 
+    /// A sheet dropped on Recently Deleted is deleted as from its menu.
+    func dropOnRecentlyDeleted(_ items: [SidebarItem]) {
+        for case let .sheet(id) in items {
+            guard let sheet = sheets.first(where: { $0.id == id }) else { continue }
+            requestDeletion(sheet)
+        }
+    }
+
     func requestDeletion(_ sheet: StoredSheet) {
         if defaults.bool(forKey: Self.confirmedSheetDeletionKey) {
             delete(sheet)
