@@ -249,12 +249,77 @@ private struct SheetEditorView: View {
             ForEach(SheetActions.sheets(window.sheets, in: nil, of: folderList.folders)) { sheet in
                 sidebarRow(sheet)
             }
+            recentlyDeletedSection
         }
         .frame(minHeight: max(minHeight, Self.minimumDropStripHeight), alignment: .top)
         .contentShape(Rectangle())
         .dropDestination(for: SidebarItem.self) { items, _ in window.drop(items, into: nil) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityIdentifiers.areaBelowFolders)
+    }
+
+    @ViewBuilder
+    private var recentlyDeletedSection: some View {
+        if !window.deletedSheets.isEmpty {
+            VStack(spacing: 0) {
+                Color(nsColor: palette.border)
+                    .frame(height: 1)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 12)
+                Button {
+                    window.toggleRecentlyDeleted()
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("Recently Deleted")
+                            .font(.system(size: 12, weight: .semibold))
+                            .lineLimit(1)
+                        Image(systemName: window.isRecentlyDeletedExpanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 9, weight: .semibold))
+                            .frame(width: 10, height: 10)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Color(nsColor: palette.secondaryText))
+                    .padding(.leading, 12)
+                    .padding(.trailing, 8)
+                    .frame(height: 24)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(AccessibilityIdentifiers.recentlyDeletedToggle)
+                if window.isRecentlyDeletedExpanded {
+                    ForEach(window.deletedSheets) { deleted in
+                        deletedSidebarRow(deleted)
+                    }
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(AccessibilityIdentifiers.recentlyDeletedSection)
+        }
+    }
+
+    private func deletedSidebarRow(_ sheet: StoredSheet) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(sheet.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color(nsColor: palette.text))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Text(SheetStamp.text(for: sheet.deletedAt ?? sheet.updated))
+                    .font(.system(size: 11))
+                    .monospacedDigit()
+                    .foregroundStyle(Color(nsColor: palette.tertiaryText))
+            }
+            Text(Self.preview(of: sheet.text))
+                .font(.system(size: 11))
+                .foregroundStyle(Color(nsColor: palette.secondaryText))
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .contentShape(RoundedRectangle(cornerRadius: 8))
+        .accessibilityIdentifier(AccessibilityIdentifiers.deletedSheetRow)
     }
 
     @ViewBuilder

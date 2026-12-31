@@ -8,12 +8,15 @@ import OSLog
 @MainActor
 @Observable
 final class MainWindowSheets {
-    static let sheetDeletionMessage = "This sheet will be removed permanently and cannot be recovered."
-    static let folderDeletionMessage = "This folder and its sheets will be removed permanently and cannot be recovered."
+    static let sheetDeletionMessage = "This sheet moves to Recently Deleted and can be recovered for 30 days."
+    static let folderDeletionMessage = "This folder is removed. Its sheets move to Recently Deleted and can be recovered for 30 days."
     private static let confirmedSheetDeletionKey = "confirmedFirstSheetDeletion"
     private static let confirmedFolderDeletionKey = "confirmedFirstFolderDeletion"
 
     private(set) var sheets: [StoredSheet] = []
+    private(set) var deletedSheets: [StoredSheet] = []
+    /// Expansion lives only in memory and starts collapsed at every launch.
+    var isRecentlyDeletedExpanded = false
     private(set) var selectedID: UUID? {
         didSet {
             if selectedID != oldValue {
@@ -32,6 +35,7 @@ final class MainWindowSheets {
     private let lastOpenedSheet: LastOpenedSheet
     private let autosave: SheetAutosave
     private let telemetry: TelemetryRecorder?
+    private let now: () -> Date
     private let logger = Logger(subsystem: "Solvr", category: "SheetStore")
 
     init(
@@ -40,12 +44,14 @@ final class MainWindowSheets {
         defaults: UserDefaults,
         saveTimer: any SheetSaveTimer,
         notifications: NotificationCenter = .default,
-        telemetry: TelemetryRecorder? = nil
+        telemetry: TelemetryRecorder? = nil,
+        now: @escaping () -> Date = Date.init
     ) {
         self.store = store
         self.folderList = folderList
         self.defaults = defaults
         self.telemetry = telemetry
+        self.now = now
         lastOpenedSheet = LastOpenedSheet(defaults: defaults)
         autosave = SheetAutosave(store: store, timer: saveTimer) { [logger] error in
             logger.error("Could not save sheet: \(error.localizedDescription)")
@@ -74,6 +80,38 @@ final class MainWindowSheets {
         } catch {
             logger.error("Could not list sheets: \(error.localizedDescription)")
             telemetry?.recordFailure(of: operation, error: error)
+        }
+        loadDeletedSheets()
+    }
+
+    private func loadDeletedSheets() {
+        do {
+            let result = try store.listRecentlyDeleted()
+            deletedSheets = result.sheets
+            for skipped in result.skipped {
+                logger.error("Skipped \(skipped.url.path): \(skipped.reason)")
+                telemetry?.recordFailure(of: .readSheet, category: .unreadableFile)
+            }
+        } catch {
+            logger.error("Could not list deleted sheets: \(error.localizedDescription)")
+            telemetry?.recordFailure(of: .listSheets, error: error)
+        }
+    }
+
+    func toggleRecentlyDeleted() {
+        isRecentlyDeletedExpanded.toggle()
+    }
+
+    /// Adds sheets moved in one deletion and keeps the newest deletion first, matching the store order.
+    private func rememberDeleted(_ moved: [StoredSheet], at deletedAt: Date) {
+        deletedSheets.append(contentsOf: moved.map { $0.recordingDeletion(at: deletedAt) })
+        deletedSheets.sort { first, second in
+            let firstTime = first.deletedAt ?? .distantPast
+            let secondTime = second.deletedAt ?? .distantPast
+            if firstTime == secondTime {
+                return first.id.uuidString < second.id.uuidString
+            }
+            return firstTime > secondTime
         }
     }
 
@@ -210,11 +248,13 @@ final class MainWindowSheets {
         autosave.flush()
         var operation = TelemetryOperation.deleteSheet
         do {
-            try store.delete(sheet.id)
+            let deletedAt = now()
+            try store.moveToRecentlyDeleted(sheet.id, deletedAt: deletedAt)
             telemetry?.record(.deleteSheet)
             defaults.set(true, forKey: Self.confirmedSheetDeletionKey)
             let next = SheetActions.sheetToOpen(afterDeleting: sheet.id, from: sheets, of: folderList.folders)
             sheets.remove(at: index)
+            rememberDeleted([sheet], at: deletedAt)
             if sheets.isEmpty {
                 operation = .createSheet
                 let replacement = try store.create(title: "Untitled")
@@ -242,11 +282,14 @@ final class MainWindowSheets {
     func delete(_ folder: StoredFolder) {
         folderToDelete = nil
         autosave.flush()
-        let deletion = folderList.delete(folder.id, with: SheetActions(store: store))
+        let deletedAt = now()
+        let deletion = folderList.delete(folder.id, with: SheetActions(store: store), deletedAt: deletedAt)
         if deletion.isFolderDeleted {
             defaults.set(true, forKey: Self.confirmedFolderDeletionKey)
         }
+        let moved = sheets.filter { deletion.deletedSheetIDs.contains($0.id) }
         sheets.removeAll { deletion.deletedSheetIDs.contains($0.id) }
+        rememberDeleted(moved, at: deletedAt)
         do {
             if sheets.isEmpty {
                 sheets = try [store.create(title: "Untitled")]

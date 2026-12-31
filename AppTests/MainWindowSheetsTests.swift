@@ -31,7 +31,8 @@ final class TestData {
 
     func launch(
         notifications: NotificationCenter = NotificationCenter(),
-        telemetry: TelemetryRecorder? = nil
+        telemetry: TelemetryRecorder? = nil,
+        now: @escaping () -> Date = Date.init
     ) -> (window: MainWindowSheets, folderList: Solvr.FolderList) {
         let folderList = Solvr.FolderList(store: folders, defaults: defaults, telemetry: telemetry)
         let window = MainWindowSheets(
@@ -40,7 +41,8 @@ final class TestData {
             defaults: defaults,
             saveTimer: TestSaveTimer(),
             notifications: notifications,
-            telemetry: telemetry
+            telemetry: telemetry,
+            now: now
         )
         window.load()
         _ = window.showSelectedSheet()
@@ -52,11 +54,41 @@ final class TestData {
         try sheets.create(title: title, folderID: folder?.id, now: Date(timeIntervalSince1970: day * 86400))
     }
 
+    /// Creates an active sheet with text and moves it to Recently Deleted at the supplied time.
+    @discardableResult
+    func deletedSheet(
+        _ title: String,
+        text: String = "",
+        in folder: StoredFolder? = nil,
+        deletedAt: Date
+    ) throws -> StoredSheet {
+        let sheet = try sheet(title, in: folder)
+        if !text.isEmpty {
+            try sheets.write(sheet.id, text: text)
+        }
+        try sheets.moveToRecentlyDeleted(sheet.id, deletedAt: deletedAt)
+        return sheet
+    }
+
     /// A file in place of the sheet folder makes every later write fail.
     func blockSheetFolder() throws {
         let folder = root.appending(path: "Sheets")
         try FileManager.default.removeItem(at: folder)
         try Data().write(to: folder)
+    }
+
+    /// A directory at the sheet's deleted-file path makes its move to Recently Deleted fail.
+    func blockMoveToRecentlyDeleted(for id: UUID) throws {
+        let destination = sheets.deletedFolder.appending(path: "\(id.uuidString).md")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+    }
+
+    /// Writes a file with valid UUID name but invalid frontmatter into Recently Deleted.
+    func writeUnreadableDeletedFile() throws {
+        let folder = sheets.deletedFolder
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appending(path: "\(UUID().uuidString).md")
+        try Data("not frontmatter".utf8).write(to: file)
     }
 
     func saved(_ id: UUID) throws -> StoredSheet {
@@ -321,10 +353,11 @@ struct MainWindowSheetsTests {
         #expect(folderList.folders == [budgets])
     }
 
-    @Test func theDeletionMessagesSayThatTheRemovalIsPermanent() {
+    @Test func theDeletionMessagesExplainTheMoveToRecentlyDeleted() {
+        #expect(MainWindowSheets.sheetDeletionMessage
+            == "This sheet moves to Recently Deleted and can be recovered for 30 days.")
         #expect(MainWindowSheets.folderDeletionMessage
-            == "This folder and its sheets will be removed permanently and cannot be recovered.")
-        #expect(MainWindowSheets.sheetDeletionMessage == "This sheet will be removed permanently and cannot be recovered.")
+            == "This folder is removed. Its sheets move to Recently Deleted and can be recovered for 30 days.")
     }
 
     @Test func deletingTheFolderOfTheOpenSheetOpensTheMostRecentlyEditedSheet() throws {
@@ -361,12 +394,243 @@ struct MainWindowSheetsTests {
         let data = try TestData()
         defer { data.remove() }
         let budgets = try data.folders.create(name: "Budgets")
-        try data.sheet("Rent", in: budgets)
+        let rent = try data.sheet("Rent", in: budgets)
         let (window, _) = data.launch()
 
         window.delete(budgets)
 
         #expect(openTitle(of: window) == "Untitled")
         #expect(try data.sheets.list().sheets.map(\.folderID) == [nil])
+        #expect(window.deletedSheets.map(\.id) == [rent.id])
+    }
+
+    @Test func deletingASheetMovesItToRecentlyDeletedAtTheClockTime() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let budgets = try data.folders.create(name: "Budgets")
+        let rent = try data.sheet("Rent", in: budgets, day: 2)
+        let other = try data.sheet("Other", day: 3)
+        let deletionTime = Date(timeIntervalSince1970: 1_700_000_000)
+        let (window, _) = data.launch(now: { deletionTime })
+
+        window.delete(rent)
+
+        #expect(window.sheets.map(\.id) == [other.id])
+        let deleted = try #require(window.deletedSheets.first { $0.id == rent.id })
+        #expect(deleted.deletedAt == deletionTime)
+        #expect(deleted.folderID == budgets.id)
+        #expect(deleted.title == "Rent")
+        let stored = try #require(data.sheets.listRecentlyDeleted().sheets.first { $0.id == rent.id })
+        #expect(stored.deletedAt == deletionTime)
+        #expect(stored.folderID == budgets.id)
+        #expect(try data.sheets.list().sheets.map(\.id) == [other.id])
+    }
+
+    @Test func theDeletionTimeIsReadWhenTheDeletionRunsNotWhenAsked() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let rent = try data.sheet("Rent")
+        var clock = Date(timeIntervalSince1970: 1_700_000_000)
+        let (window, _) = data.launch(now: { clock })
+
+        window.requestDeletion(rent)
+        clock = Date(timeIntervalSince1970: 1_700_000_100)
+        window.delete(rent)
+
+        #expect(window.deletedSheets.first?.deletedAt == clock)
+    }
+
+    @Test func deletingTheOnlySheetOpensANewUntitledSheetInNoFolderAndKeepsTheDeletedOne() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let rent = try data.sheet("Rent")
+        let (window, _) = data.launch()
+
+        window.delete(rent)
+
+        #expect(window.sheets.map(\.title) == ["Untitled"])
+        #expect(window.sheets.first?.folderID == nil)
+        #expect(window.selectedID == window.sheets.first?.id)
+        #expect(try data.sheets.list().sheets.map(\.folderID) == [nil])
+        #expect(window.deletedSheets.map(\.id) == [rent.id])
+    }
+
+    @Test func aSheetThatCannotMoveStaysActiveAndTheFirstDeletionStillAsks() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let budgets = try data.folders.create(name: "Budgets")
+        let rent = try data.sheet("Rent", in: budgets)
+        let (window, _) = data.launch()
+        try data.blockMoveToRecentlyDeleted(for: rent.id)
+
+        window.requestDeletion(rent)
+        #expect(window.sheetToDelete?.id == rent.id)
+        window.delete(rent)
+
+        #expect(window.sheets.contains { $0.id == rent.id })
+        #expect(window.sheets.first { $0.id == rent.id }?.folderID == budgets.id)
+        #expect(try data.saved(rent.id).folderID == budgets.id)
+        #expect(window.deletedSheets.isEmpty)
+        #expect(window.sheetToDelete == nil)
+        window.requestDeletion(rent)
+        #expect(window.sheetToDelete?.id == rent.id)
+    }
+
+    @Test func deletingAFolderMovesItsSheetsToRecentlyDeletedAndLeavesOtherFoldersUntouched() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let budgets = try data.folders.create(name: "Budgets")
+        let trips = try data.folders.create(name: "Trips")
+        let rent = try data.sheet("Rent", in: budgets, day: 2)
+        let food = try data.sheet("Food", in: budgets, day: 1)
+        let lisbon = try data.sheet("Lisbon", in: trips, day: 3)
+        let (window, folderList) = data.launch()
+
+        window.delete(budgets)
+
+        #expect(folderList.folders.map(\.id) == [trips.id])
+        #expect(try data.folders.list().folders.map(\.id) == [trips.id])
+        #expect(window.sheets.map(\.id) == [lisbon.id])
+        #expect(window.sheets.first?.folderID == trips.id)
+        let deletedIDs = Set(window.deletedSheets.map(\.id))
+        #expect(deletedIDs == [rent.id, food.id])
+        #expect(window.deletedSheets.allSatisfy { $0.folderID == budgets.id })
+        #expect(try data.sheets.list().sheets.map(\.id) == [lisbon.id])
+        #expect(try data.sheets.listRecentlyDeleted().sheets.map(\.id).sorted() == [rent.id, food.id].sorted())
+    }
+
+    @Test func aFolderWithASheetThatCannotMoveStaysWithThatSheetWhileMovedSheetsStayDeleted() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let budgets = try data.folders.create(name: "Budgets")
+        let locked = try data.sheet("Locked", in: budgets)
+        let rent = try data.sheet("Rent", in: budgets)
+        let (window, folderList) = data.launch()
+        try data.blockMoveToRecentlyDeleted(for: locked.id)
+
+        window.delete(budgets)
+
+        #expect(folderList.folders.contains { $0.id == budgets.id })
+        #expect(window.sheets.contains { $0.id == locked.id })
+        #expect(window.sheets.first { $0.id == locked.id }?.folderID == budgets.id)
+        #expect(window.deletedSheets.map(\.id) == [rent.id])
+        #expect(window.deletedSheets.first?.folderID == budgets.id)
+        window.requestDeletion(budgets)
+        #expect(window.folderToDelete?.id == budgets.id)
+    }
+
+    @Test func cancellingTheFirstSheetDeletionKeepsTheSheetAndAsksAgain() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let notes = try data.sheet("Notes")
+        let (window, _) = data.launch()
+
+        window.requestDeletion(notes)
+        #expect(window.sheetToDelete == notes)
+        window.sheetToDelete = nil
+
+        #expect(window.sheets.contains { $0.id == notes.id })
+        window.requestDeletion(notes)
+        #expect(window.sheetToDelete == notes)
+    }
+
+    @Test func afterTheFirstConfirmedSheetDeletionLaterDeletionsDoNotAskAlsoAfterRelaunch() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let notes = try data.sheet("Notes", day: 1)
+        let next = try data.sheet("Next", day: 2)
+        let (window, _) = data.launch()
+        window.requestDeletion(notes)
+        window.delete(notes)
+
+        let relaunch = data.launch()
+        relaunch.window.requestDeletion(next)
+
+        #expect(relaunch.window.sheetToDelete == nil)
+        #expect(!relaunch.window.sheets.contains { $0.id == next.id })
+        #expect(relaunch.window.deletedSheets.contains { $0.id == next.id })
+    }
+
+    @Test func aConfirmedFolderDeletionDoesNotConfirmSheetDeletion() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let budgets = try data.folders.create(name: "Budgets")
+        let notes = try data.sheet("Notes")
+        let (window, _) = data.launch()
+
+        window.requestDeletion(budgets)
+        window.delete(budgets)
+        window.requestDeletion(notes)
+
+        #expect(window.sheetToDelete == notes)
+    }
+
+    @Test func recentlyDeletedIsEmptyAndCollapsedOnLaunch() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        try data.sheet("Notes")
+        let (window, _) = data.launch()
+
+        #expect(window.deletedSheets.isEmpty)
+        #expect(window.isRecentlyDeletedExpanded == false)
+    }
+
+    @Test func expandingAndCollapsingRecentlyDeletedChangesOnlyInMemoryExpansion() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        try data.deletedSheet("Rent", deletedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let (window, _) = data.launch()
+
+        #expect(window.isRecentlyDeletedExpanded == false)
+        window.toggleRecentlyDeleted()
+        #expect(window.isRecentlyDeletedExpanded == true)
+        window.toggleRecentlyDeleted()
+        #expect(window.isRecentlyDeletedExpanded == false)
+    }
+
+    @Test func recentlyDeletedStartsCollapsedAtEveryLaunchEvenAfterExpanding() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        try data.deletedSheet("Rent", deletedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let (window, _) = data.launch()
+        window.toggleRecentlyDeleted()
+        #expect(window.isRecentlyDeletedExpanded == true)
+
+        let relaunch = data.launch()
+
+        #expect(relaunch.window.isRecentlyDeletedExpanded == false)
+    }
+
+    @Test func launchListsDeletedSheetsNewestFirstWithTheirTextAndDeletionDate() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let olderTime = Date(timeIntervalSince1970: 1_700_000_000)
+        let newerTime = Date(timeIntervalSince1970: 1_700_100_000)
+        let older = try data.deletedSheet("Older", text: "old first line", deletedAt: olderTime)
+        let newer = try data.deletedSheet("Newer", text: "new first line", deletedAt: newerTime)
+
+        let (window, _) = data.launch()
+
+        #expect(window.deletedSheets.map(\.id) == [newer.id, older.id])
+        #expect(window.deletedSheets.first?.title == "Newer")
+        #expect(window.deletedSheets.first?.deletedAt == newerTime)
+        #expect(window.deletedSheets.first?.text == "new first line")
+        #expect(window.deletedSheets.last?.deletedAt == olderTime)
+    }
+
+    @Test func anUnreadableDeletedFileIsSkippedWhileValidDeletedSheetsStillAppear() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let valid = try data.deletedSheet("Valid", deletedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        try data.writeUnreadableDeletedFile()
+        let badFile = try #require(FileManager.default.contentsOfDirectory(
+            at: data.sheets.deletedFolder,
+            includingPropertiesForKeys: nil
+        ).first { $0.pathExtension == "md" && $0.lastPathComponent != "\(valid.id.uuidString).md" })
+
+        let (window, _) = data.launch()
+
+        #expect(window.deletedSheets.map(\.id) == [valid.id])
+        #expect(try String(contentsOf: badFile) == "not frontmatter")
     }
 }

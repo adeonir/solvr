@@ -94,8 +94,8 @@ final class FolderList {
         }
     }
 
-    func delete(_ id: UUID, with actions: SheetActions) -> FolderDeletion {
-        let deletion = actions.deleteFolder(id, in: store)
+    func delete(_ id: UUID, with actions: SheetActions, deletedAt: Date) -> FolderDeletion {
+        let deletion = actions.deleteFolder(id, in: store, deletedAt: deletedAt)
         for failure in deletion.failures {
             logger.error("Could not delete folder: \(failure.localizedDescription)")
         }

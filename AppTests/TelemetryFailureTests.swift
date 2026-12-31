@@ -36,6 +36,30 @@ struct TelemetryFailureTests {
         #expect(service.failures == [TelemetryFailureReport(operation: .saveSheet, category: .missingFile)])
     }
 
+    @Test func aFailedSheetMoveToRecentlyDeletedReportsDeleteSheet() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let rent = try data.sheet("Rent")
+        let recorder = makeRecorder(data: data)
+        let (window, _) = data.launch(telemetry: recorder)
+        try removeFiles(in: data.sheets.folder)
+
+        window.delete(rent)
+
+        #expect(service.failures == [TelemetryFailureReport(operation: .deleteSheet, category: .missingFile)])
+    }
+
+    @Test func anUnreadableDeletedFileReportsAnUnreadableSheet() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        try data.writeUnreadableDeletedFile()
+        let recorder = makeRecorder(data: data)
+
+        _ = data.launch(telemetry: recorder)
+
+        #expect(service.failures == [TelemetryFailureReport(operation: .readSheet, category: .unreadableFile)])
+    }
+
     @Test func aFailedFolderRenameReportsItsOperation() throws {
         let data = try TestData()
         defer { data.remove() }
