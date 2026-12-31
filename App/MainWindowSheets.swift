@@ -49,6 +49,7 @@ final class MainWindowSheets {
     }
 
     func load() {
+        var operation = TelemetryOperation.listSheets
         do {
             let result = try store.list()
             sheets = result.sheets
@@ -57,13 +58,14 @@ final class MainWindowSheets {
                 telemetry?.recordFailure(of: .readSheet, category: .unreadableFile)
             }
             if sheets.isEmpty {
+                operation = .createSheet
                 let sheet = try store.create(title: "Untitled")
                 sheets = [sheet]
             }
             selectedID = lastOpenedSheet.selection(in: sheets.map(\.id))
         } catch {
             logger.error("Could not list sheets: \(error.localizedDescription)")
-            telemetry?.recordFailure(of: .listSheets, error: error)
+            telemetry?.recordFailure(of: operation, error: error)
         }
     }
 
@@ -183,12 +185,14 @@ final class MainWindowSheets {
     func delete(_ sheet: StoredSheet) {
         guard let index = sheets.firstIndex(where: { $0.id == sheet.id }) else { return }
         autosave.flush()
+        var operation = TelemetryOperation.deleteSheet
         do {
             try store.delete(sheet.id)
             defaults.set(true, forKey: Self.confirmedSheetDeletionKey)
             let next = SheetActions.sheetToOpen(afterDeleting: sheet.id, from: sheets, of: folderList.folders)
             sheets.remove(at: index)
             if sheets.isEmpty {
+                operation = .createSheet
                 let replacement = try store.create(title: "Untitled")
                 sheets = [replacement]
                 selectedID = replacement.id
@@ -198,7 +202,7 @@ final class MainWindowSheets {
             sheetToDelete = nil
         } catch {
             logger.error("Could not delete sheet: \(error.localizedDescription)")
-            telemetry?.recordFailure(of: .deleteSheet, error: error)
+            telemetry?.recordFailure(of: operation, error: error)
             sheetToDelete = nil
         }
     }

@@ -137,6 +137,9 @@ struct TelemetryFailureTests {
         coordinator.sheetTextEdited(expression)
         window.saveText()
 
+        let result = try #require(coordinator.results.first)
+        #expect(result.display == nil)
+
         try await expectNoRequest(on: receiver)
     }
 
