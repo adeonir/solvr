@@ -6,6 +6,7 @@ Facts about the `UITests` target that the app and the other test targets do not 
 
 - XCUITest drives the logged-in desktop session: it activates the app under test, moves the pointer and types. There is no headless mode, a locked or sleeping screen fails the run, and whoever is at the Mac loses the screen, keyboard and mouse for its duration.
 - Only one run can own the machine. Two runs at once, from another agent or another checkout, take the front away from each other and fail every assertion that needs an app frontmost.
+- An XCUITest run waiting for macOS to authorize Automation Mode requires immediate notice to the orchestrator, or directly to the user when there is no orchestrator, and stays pending while the user can authorize in the macOS prompt. If the run times out before authorization, report that the test did not run.
 - LaunchServices routes `open` and the reopen AppleEvent by bundle identifier, so any running Solvr captures them, including one left by an earlier run from `.build/DerivedData`. `scripts/test-ui.sh` and `scripts/test-all.sh` stop when one is running; ask its owner to quit it, and never quit the installed app yourself.
 
 ## Runs stay cheap
