@@ -20,11 +20,10 @@ final class TelemetryTests {
 
     private func makeRecorder(sendingTo receiver: LocalSentryReceiver) async throws -> TelemetryRecorder {
         let port = try await receiver.start()
+        let transport = try #require(SentryTelemetryTransport(dsn: "http://publickey@127.0.0.1:\(port)/42"))
         // 2026-12-30 14:20:00 UTC
-        let transport = try #require(SentryTelemetryTransport(dsn: "http://publickey@127.0.0.1:\(port)/42") {
-            Date(timeIntervalSince1970: 1_798_640_400)
-        })
-        return TelemetryRecorder(defaults: defaults, transport: transport, pendingReports: folder)
+        let clock = ManualTelemetryClock(now: Date(timeIntervalSince1970: 1_798_640_400))
+        return TelemetryRecorder(defaults: defaults, transport: transport, pendingReports: folder, clock: clock)
     }
 
     private func log(in request: ReceivedHTTPRequest) throws -> [String: Any] {
@@ -71,12 +70,11 @@ final class TelemetryTests {
 
         let token = try #require(try log(in: request)["trace_id"] as? String)
         #expect(token.wholeMatch(of: /[0-9a-f]{32}/) != nil)
-        // 1798588800 is 2026-12-30 00:00:00 UTC.
         #expect(String(decoding: request.body, as: UTF8.self) == """
         {}
         {"content_type":"application\\/vnd.sentry.items.log+json","item_count":1,"type":"log"}
         {"items":[{"attributes":{"ordinal":{"type":"integer","value":1}},"body":"launch","level":"info",\
-        "timestamp":1798588800,"trace_id":"\(token)"}],"version":2}
+        "timestamp":1798640400,"trace_id":"\(token)"}],"version":2}
         """)
     }
 
@@ -172,7 +170,7 @@ final class TelemetryTests {
         let transport = try #require(SentryTelemetryTransport(dsn: "http://publickey@127.0.0.1:\(port)/42"))
 
         await #expect(throws: TelemetryTransportError.notAcknowledged) {
-            try await transport.send(TelemetryActionReport(sessionToken: "token", action: .launch, ordinal: 1))
+            try await transport.send(TelemetryActionReport(sessionToken: "token", action: .launch, ordinal: 1, time: Date()))
         }
         #expect(receiver.pendingRequestCount == 1)
     }

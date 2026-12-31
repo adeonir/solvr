@@ -13,6 +13,7 @@ struct TelemetryActionReport: Codable, Equatable, Sendable {
     let sessionToken: String
     let action: TelemetryAction
     let ordinal: Int
+    let time: Date
 }
 
 enum TelemetryAction: String, Codable, Equatable, Sendable {
@@ -90,6 +91,7 @@ final class TelemetryRecorder {
     private let delivery: TelemetryDelivery
     private let externalFailures: ExternalFailureTotals
     private let crashes: CrashDiagnostics?
+    private let clock: any TelemetryClock
     private let sessionToken = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
     private var nextOrdinal = 1
 
@@ -104,6 +106,7 @@ final class TelemetryRecorder {
     ) {
         self.defaults = defaults
         self.crashes = crashes
+        self.clock = clock
         let isEnabled = defaults.object(forKey: Self.preferenceKey) as? Bool ?? true
         self.isEnabled = isEnabled
         let delivery = TelemetryDelivery(
@@ -137,7 +140,12 @@ final class TelemetryRecorder {
 
     func record(_ action: TelemetryAction) {
         guard isEnabled else { return }
-        delivery.deliver(.action(TelemetryActionReport(sessionToken: sessionToken, action: action, ordinal: nextOrdinal)))
+        delivery.deliver(.action(TelemetryActionReport(
+            sessionToken: sessionToken,
+            action: action,
+            ordinal: nextOrdinal,
+            time: clock.now
+        )))
         nextOrdinal += 1
     }
 

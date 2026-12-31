@@ -39,8 +39,7 @@ final class TelemetryDeliveryTests {
 
     private func launch(port: UInt16) throws -> TelemetryRecorder {
         recorder = nil
-        let clock = clock
-        let transport = try #require(SentryTelemetryTransport(dsn: "http://publickey@127.0.0.1:\(port)/42") { clock.now })
+        let transport = try #require(SentryTelemetryTransport(dsn: "http://publickey@127.0.0.1:\(port)/42"))
         let recorder = TelemetryRecorder(defaults: defaults, transport: transport, pendingReports: folder, clock: clock)
         self.recorder = recorder
         recorder.start()
@@ -82,6 +81,21 @@ final class TelemetryDeliveryTests {
         try await eventually { pendingFiles.isEmpty }
         _ = try launch(port: port)
         try await expectNoRequest()
+    }
+
+    @Test func aRetryHoursLaterKeepsTheTimeOfTheAction() async throws {
+        let port = try await receiver.start()
+        _ = try await failOnce(port: port)
+        recorder = nil
+        clock.set(to: start.addingTimeInterval(3 * 60 * 60))
+
+        _ = try launch(port: port)
+        let retry = try await receiver.nextRequest()
+
+        let line = try #require(retry.body.split(separator: 0x0A).last)
+        let payload = try #require(try JSONSerialization.jsonObject(with: line) as? [String: Any])
+        let log = try #require((payload["items"] as? [[String: Any]])?.first)
+        #expect(log["timestamp"] as? Double == start.timeIntervalSince1970)
     }
 
     @Test func aFailureReportRetriedAfterRelaunchKeepsItsEventIdentifier() async throws {

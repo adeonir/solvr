@@ -23,10 +23,9 @@ final class SentryTelemetryTransport: TelemetryTransport {
     private let endpoint: URL
     private let publicKey: String
     private let session: URLSession
-    private let now: @Sendable () -> Date
 
     /// Plain HTTP is accepted only for a receiver on this Mac.
-    init?(dsn: String, now: @escaping @Sendable () -> Date = { Date() }) {
+    init?(dsn: String) {
         guard var components = URLComponents(string: dsn),
               let publicKey = components.user, !publicKey.isEmpty,
               components.scheme == "https" || (components.scheme == "http" && components.host == "127.0.0.1"),
@@ -38,7 +37,6 @@ final class SentryTelemetryTransport: TelemetryTransport {
         guard let endpoint = components.url else { return nil }
         self.endpoint = endpoint
         self.publicKey = publicKey
-        self.now = now
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
         configuration.urlCredentialStorage = nil
@@ -85,11 +83,8 @@ final class SentryTelemetryTransport: TelemetryTransport {
     }
 
     private func envelope(for report: TelemetryActionReport) throws -> Data {
-        // Sentry drops a log without a timestamp. The start of the UTC day keeps the time of the action out.
-        let secondsPerDay = 86400.0
-        let day = (now().timeIntervalSince1970 / secondsPerDay).rounded(.down) * secondsPerDay
         let log: [String: Any] = [
-            "timestamp": Int(day),
+            "timestamp": report.time.timeIntervalSince1970,
             "trace_id": report.sessionToken,
             "level": "info",
             "body": report.action.rawValue,

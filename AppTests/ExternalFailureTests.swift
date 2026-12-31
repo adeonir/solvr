@@ -45,8 +45,7 @@ final class ExternalFailureTests {
 
     private func launch(port: UInt16) throws {
         recorder = nil
-        let clock = clock
-        let transport = try #require(SentryTelemetryTransport(dsn: "http://publickey@127.0.0.1:\(port)/42") { clock.now })
+        let transport = try #require(SentryTelemetryTransport(dsn: "http://publickey@127.0.0.1:\(port)/42"))
         recorder = TelemetryRecorder(defaults: defaults, transport: transport, pendingReports: folder, clock: clock)
         recorder?.start()
     }
