@@ -33,9 +33,9 @@ public struct SheetActions {
         return sheets.map { $0.id == id ? $0.moving(to: folderID) : $0 }
     }
 
-    /// Deletes a folder by moving its sheets to Recently Deleted. The folder record is hidden only
-    /// when every sheet moves; a folder with no sheets removes its record directly. A failure to
-    /// move the record after the sheets move is returned while the moved sheets stay deleted.
+    /// Deletes a folder by moving its sheets to Recently Deleted. Once every sheet moves, the
+    /// folder record is hidden while a deleted sheet has its folder ID, and removed otherwise. A failure
+    /// to move the record after the sheets move is returned while the moved sheets stay deleted.
     public func deleteFolder(_ id: UUID, in folders: FolderStore, deletedAt: Date = Date()) -> FolderDeletion {
         let folderSheets: [StoredSheet]
         do {
@@ -60,10 +60,10 @@ public struct SheetActions {
         }
 
         do {
-            if folderSheets.isEmpty {
-                try folders.delete(id)
-            } else {
+            if try store.listRecentlyDeleted().sheets.contains(where: { $0.folderID == id }) {
                 try folders.hide(id)
+            } else {
+                try folders.delete(id)
             }
         } catch {
             failures.append(error)

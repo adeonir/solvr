@@ -60,6 +60,21 @@ struct FolderDeletionTests {
         ))
     }
 
+    @Test func deletingAFolderWhoseSheetsWereDeletedBeforeKeepsItsRecordForRecovery() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let trips = try folders.create(name: "Trips")
+        let lisbon = try store.create(title: "Lisbon", folderID: trips.id)
+        try store.moveToRecentlyDeleted(lisbon.id, deletedAt: deletionTime)
+
+        let deletion = SheetActions(store: store).deleteFolder(trips.id, in: folders, deletedAt: deletionTime)
+
+        #expect(deletion.isFolderDeleted)
+        #expect(try folders.list().folders.isEmpty)
+        try store.recover(lisbon.id)
+        #expect(try folders.list().folders == [trips])
+        #expect(try store.list().sheets.first?.folderID == trips.id)
+    }
+
     @Test func aFolderStaysWithTheSheetsThatFailToMoveWhileMovedSheetsStayDeleted() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let budgets = try folders.create(name: "Budgets")
