@@ -85,6 +85,7 @@ final class AccessCoordinator {
     @ObservationIgnored private let loginItem: LoginItem
     @ObservationIgnored private let menuBarIcon: MenuBarIcon
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let telemetry: TelemetryRecorder?
     @ObservationIgnored private var mainWindow: (any MainWindow)?
     @ObservationIgnored var openSettings: (@MainActor () -> Void)?
     @ObservationIgnored private var createSheet: (@MainActor () -> Void)?
@@ -95,13 +96,15 @@ final class AccessCoordinator {
         hotkeys: HotkeyRegistration,
         loginItem: LoginItem,
         menuBarIcon: MenuBarIcon,
-        defaults: UserDefaults
+        defaults: UserDefaults,
+        telemetry: TelemetryRecorder? = nil
     ) {
         self.presentation = presentation
         self.hotkeys = hotkeys
         self.loginItem = loginItem
         self.menuBarIcon = menuBarIcon
         self.defaults = defaults
+        self.telemetry = telemetry
         hotkey = defaults.string(forKey: PrecisionSettingsView.globalHotkeyKey).flatMap(Shortcut.init(rawValue:))
         launchAtLoginStatus = loginItem.status
         isShowInMenuBarOn = defaults.bool(forKey: PrecisionSettingsView.showInMenuBarKey)
@@ -116,6 +119,7 @@ final class AccessCoordinator {
     }
 
     func setLaunchAtLogin(_ isOn: Bool) {
+        let wasOn = isLaunchAtLoginOn
         launchAtLoginFailure = nil
         do {
             if isOn {
@@ -132,6 +136,9 @@ final class AccessCoordinator {
         launchAtLoginStatus = loginItem.status
         if isOn, launchAtLoginStatus == .notFound {
             launchAtLoginFailure = .registrationFailed
+        }
+        if isLaunchAtLoginOn != wasOn {
+            telemetry?.record(.changePreference)
         }
     }
 
@@ -174,6 +181,17 @@ final class AccessCoordinator {
         } else {
             menuBarIcon.remove()
         }
+        telemetry?.record(.changePreference)
+    }
+
+    func openMainWindowFromHotkey() {
+        openMainWindow()
+        telemetry?.record(.openWindowFromHotkey)
+    }
+
+    func openMainWindowFromMenu() {
+        openMainWindow()
+        telemetry?.record(.openWindowFromMenu)
     }
 
     func openMainWindow() {
@@ -262,9 +280,13 @@ final class AccessCoordinator {
         isRecordingHotkey = false
         do {
             try hotkeys.replaceRegistration(shortcut, opening: self)
+            let isChange = shortcut != hotkey
             hotkey = shortcut
             defaults.set(shortcut.rawValue, forKey: PrecisionSettingsView.globalHotkeyKey)
             isHotkeyInactive = false
+            if isChange {
+                telemetry?.record(.changePreference)
+            }
         } catch {
             hotkeyRejection = .registrationFailed(shortcut)
             registerStoredHotkey()
@@ -276,13 +298,21 @@ final class AccessCoordinator {
         hotkeyRejection = nil
         isHotkeyInactive = false
         hotkeys.unregister()
+        let isChange = hotkey != nil
         hotkey = nil
         defaults.removeObject(forKey: PrecisionSettingsView.globalHotkeyKey)
+        if isChange {
+            telemetry?.record(.changePreference)
+        }
     }
 
     private func menuBarIconWasRemoved() {
+        let isChange = isShowInMenuBarOn
         isShowInMenuBarOn = false
         defaults.set(false, forKey: PrecisionSettingsView.showInMenuBarKey)
         menuBarIcon.remove()
+        if isChange {
+            telemetry?.record(.changePreference)
+        }
     }
 }

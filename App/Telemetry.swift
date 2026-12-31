@@ -14,6 +14,26 @@ struct TelemetryActionReport: Equatable, Sendable {
 enum TelemetryAction: String, Equatable, Sendable {
     case launch
     case openSheet
+    case openWindowFromHotkey
+    case openWindowFromMenu
+    case changePreference
+    case checkForUpdates
+}
+
+/// The value of a preference that a field edits, as it was last recorded. A field stores each keystroke, so
+/// the change counts once, when the edit ends.
+struct PreferenceBaseline<Value: Equatable> {
+    private var value: Value?
+
+    mutating func start(at value: Value) {
+        self.value = value
+    }
+
+    mutating func commit(_ value: Value) -> Bool {
+        guard let previous = self.value, previous != value else { return false }
+        self.value = value
+        return true
+    }
 }
 
 @MainActor

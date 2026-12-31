@@ -21,20 +21,34 @@ struct AppearanceSettingsView: View {
     static let lineHeightKey = "sheetLineHeight"
     static let rowHeight: CGFloat = 24
 
-    @AppStorage(AppearanceMode.key, store: LaunchData.current.defaults) private var modeName = AppearanceMode.auto.rawValue
-    @AppStorage(AppearanceMode.lightThemeKey, store: LaunchData.current.defaults) private var lightThemeID = Theme.defaultLight.id
-    @AppStorage(AppearanceMode.darkThemeKey, store: LaunchData.current.defaults) private var darkThemeID = Theme.defaultDark.id
+    let telemetry: TelemetryRecorder
+
     @Environment(\.colorScheme) private var colorScheme
-    @AppStorage(familyKey, store: LaunchData.current.defaults) private var family = SheetTypography.defaultFamily
-    @AppStorage(sizeKey, store: LaunchData.current.defaults) private var storedSize = TypographySetting.sizeDefault
-    @AppStorage(lineHeightKey, store: LaunchData.current.defaults) private var storedLineHeight = TypographySetting.lineHeightDefault
+    @AppStorage private var modeName: String
+    @AppStorage private var lightThemeID: String
+    @AppStorage private var darkThemeID: String
+    @AppStorage private var family: String
+    @AppStorage private var storedSize: Int
+    @AppStorage private var storedLineHeight: Double
     @State private var sizeText = ""
     @State private var lineHeightText = ""
+    @State private var sizeBaseline = PreferenceBaseline<Int>()
+    @State private var lineHeightBaseline = PreferenceBaseline<Double>()
     @FocusState private var focused: Field?
 
     private enum Field {
         case size
         case lineHeight
+    }
+
+    init(telemetry: TelemetryRecorder, defaults: UserDefaults = LaunchData.current.defaults) {
+        self.telemetry = telemetry
+        _modeName = AppStorage(wrappedValue: AppearanceMode.auto.rawValue, AppearanceMode.key, store: defaults)
+        _lightThemeID = AppStorage(wrappedValue: Theme.defaultLight.id, AppearanceMode.lightThemeKey, store: defaults)
+        _darkThemeID = AppStorage(wrappedValue: Theme.defaultDark.id, AppearanceMode.darkThemeKey, store: defaults)
+        _family = AppStorage(wrappedValue: SheetTypography.defaultFamily, Self.familyKey, store: defaults)
+        _storedSize = AppStorage(wrappedValue: TypographySetting.sizeDefault, Self.sizeKey, store: defaults)
+        _storedLineHeight = AppStorage(wrappedValue: TypographySetting.lineHeightDefault, Self.lineHeightKey, store: defaults)
     }
 
     private var size: Int {
@@ -63,10 +77,22 @@ struct AppearanceSettingsView: View {
         )
     }
 
+    /// A picker commits its choice at once. A choice of the value already shown changes nothing.
+    private func recorded(_ choice: Binding<String>) -> Binding<String> {
+        Binding(
+            get: { choice.wrappedValue },
+            set: {
+                guard $0 != choice.wrappedValue else { return }
+                choice.wrappedValue = $0
+                telemetry.record(.changePreference)
+            }
+        )
+    }
+
     var body: some View {
         Form {
             Section {
-                Picker("Mode", selection: $modeName) {
+                Picker("Mode", selection: recorded($modeName)) {
                     ForEach(AppearanceMode.allCases, id: \.rawValue) { mode in
                         Text(mode.rawValue).tag(mode.rawValue)
                     }
@@ -74,7 +100,7 @@ struct AppearanceSettingsView: View {
                 .pickerStyle(.segmented)
                 .frame(height: Self.rowHeight)
                 .settingsRow()
-                Picker("Theme", selection: themeID) {
+                Picker("Theme", selection: recorded(themeID)) {
                     Text("Default").tag(defaultTheme.id)
                     Divider()
                     ForEach(Theme.list(for: kind).dropFirst()) { theme in
@@ -87,7 +113,7 @@ struct AppearanceSettingsView: View {
                 Text("Colors").settingsHeader()
             }
             Section {
-                Picker("Font", selection: $family) {
+                Picker("Font", selection: recorded($family)) {
                     ForEach(SheetFonts.monospacedFamilies(in: InstalledFonts.faces), id: \.self) { name in
                         Text(name).tag(name)
                     }
@@ -103,6 +129,7 @@ struct AppearanceSettingsView: View {
                             .multilineTextAlignment(.trailing)
                             .frame(width: 64)
                             .focused($focused, equals: .size)
+                            .onSubmit(recordChanges)
                         Text("px")
                             .foregroundStyle(.secondary)
                             .frame(width: 20, alignment: .leading)
@@ -119,6 +146,7 @@ struct AppearanceSettingsView: View {
                             .multilineTextAlignment(.trailing)
                             .frame(width: 64)
                             .focused($focused, equals: .lineHeight)
+                            .onSubmit(recordChanges)
                         Color.clear
                             .frame(width: 20, height: 1)
                     }
@@ -136,6 +164,13 @@ struct AppearanceSettingsView: View {
             family = SheetFonts.resolvedFamily(family, in: InstalledFonts.faces)
             sizeText = String(size)
             lineHeightText = Self.format(lineHeight)
+            startBaselines()
+        }
+        // A change made while Telemetry was off is never reported, also when its edit ends later.
+        .onChange(of: telemetry.isEnabled) { startBaselines() }
+        .onDisappear(perform: recordChanges)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in
+            recordChanges()
         }
         .onChange(of: sizeText) { _, text in
             if let size = TypographySetting.validSize(of: text) {
@@ -156,6 +191,23 @@ struct AppearanceSettingsView: View {
                 storedLineHeight = TypographySetting.committedLineHeight(lineHeightText, lastValid: lineHeight)
                 lineHeightText = Self.format(lineHeight)
             }
+            if previous != nil {
+                recordChanges()
+            }
+        }
+    }
+
+    private func startBaselines() {
+        sizeBaseline.start(at: size)
+        lineHeightBaseline.start(at: lineHeight)
+    }
+
+    private func recordChanges() {
+        if sizeBaseline.commit(size) {
+            telemetry.record(.changePreference)
+        }
+        if lineHeightBaseline.commit(lineHeight) {
+            telemetry.record(.changePreference)
         }
     }
 

@@ -19,7 +19,7 @@ struct SettingsTabs: View {
             sized(PrecisionSettingsView(access: access, telemetry: telemetry), for: .general)
                 .tabItem { Label("General", systemImage: "gearshape") }
                 .tag(SettingsTab.general)
-            sized(AppearanceSettingsView(), for: .appearance)
+            sized(AppearanceSettingsView(telemetry: telemetry), for: .appearance)
                 .tabItem { Label("Appearance", systemImage: "circle.lefthalf.filled") }
                 .tag(SettingsTab.appearance)
             sized(UpdatesSettingsView(model: updateModel), for: .updates)

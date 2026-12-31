@@ -46,7 +46,7 @@ final class ApplicationExchangeRates: NSObject {
 @MainActor
 final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     let mainWindows = SceneMainWindowPresentation()
-    private(set) lazy var updateModel = UpdateModel(updater: Self.makeUpdater())
+    private(set) lazy var updateModel = UpdateModel(updater: Self.makeUpdater(), telemetry: telemetry)
     private(set) lazy var telemetry = TelemetryRecorder(
         defaults: LaunchData.current.defaults,
         transport: Self.makeTelemetryTransport()
@@ -83,7 +83,8 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
             hotkeys: CarbonHotkeyRegistration(),
             loginItem: SystemLoginItem(),
             menuBarIcon: menuBarIcon,
-            defaults: LaunchData.current.defaults
+            defaults: LaunchData.current.defaults,
+            telemetry: telemetry
         )
         menuBarIcon.coordinator = coordinator
         return coordinator
