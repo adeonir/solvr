@@ -825,9 +825,9 @@ private final class ErrorIconView: NSImageView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    /// A click beside a line places the insertion point, as it does over a result.
-    override func mouseDown(with event: NSEvent) {
-        superview?.mouseDown(with: event)
+    /// The page handles a click on the icon the same way as a click on a result.
+    override func hitTest(_: NSPoint) -> NSView? {
+        nil
     }
 }
 
