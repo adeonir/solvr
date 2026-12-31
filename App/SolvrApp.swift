@@ -257,6 +257,7 @@ private struct SheetEditorView: View {
                         LazyVStack(spacing: 4) {
                             folderRows
                         }
+                        .padding(.bottom, !folderList.folders.isEmpty && !unfiledSheets.isEmpty ? Self.sidebarSectionSpacing : 0)
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) { foldersHeight = $0 }
                         areaBelowFolders(minHeight: viewport.size.height - foldersHeight)
                     }
@@ -270,10 +271,15 @@ private struct SheetEditorView: View {
     }
 
     private static let minimumDropStripHeight: CGFloat = 40
+    private static let sidebarSectionSpacing: CGFloat = 16
+
+    private var unfiledSheets: [StoredSheet] {
+        SheetActions.sheets(window.sheets, in: nil, of: folderList.folders)
+    }
 
     private func areaBelowFolders(minHeight: CGFloat) -> some View {
         LazyVStack(spacing: 4) {
-            ForEach(SheetActions.sheets(window.sheets, in: nil, of: folderList.folders)) { sheet in
+            ForEach(unfiledSheets) { sheet in
                 sidebarRow(sheet)
             }
             recentlyDeletedSection
@@ -289,10 +295,6 @@ private struct SheetEditorView: View {
     private var recentlyDeletedSection: some View {
         if !window.deletedSheets.isEmpty {
             VStack(spacing: 0) {
-                Color(nsColor: palette.border)
-                    .frame(height: 1)
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 12)
                 Button {
                     window.toggleRecentlyDeleted()
                 } label: {
@@ -321,6 +323,7 @@ private struct SheetEditorView: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AccessibilityIdentifiers.recentlyDeletedSection)
+            .padding(.top, !folderList.folders.isEmpty || !unfiledSheets.isEmpty ? Self.sidebarSectionSpacing : 0)
         }
     }
 
@@ -461,12 +464,6 @@ private struct SheetEditorView: View {
                 sidebarRow(sheet)
                     .padding(.bottom, sheet.id == contents.last?.id ? 8 : 0)
             }
-        }
-        if !folders.isEmpty {
-            Color(nsColor: palette.border)
-                .frame(height: 1)
-                .padding(.horizontal, 12)
-                .padding(.bottom, 12)
         }
     }
 
