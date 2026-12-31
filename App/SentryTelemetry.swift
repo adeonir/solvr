@@ -44,6 +44,8 @@ final class SentryTelemetry: TelemetryService {
         self.modules = modules
         self.capturesCrashes = capturesCrashes
         let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
         // URLSession otherwise adds the languages of the user.
         configuration.httpAdditionalHeaders = ["Accept-Language": "*"]
         session = URLSession(configuration: configuration, delegate: RedirectRefusal(), delegateQueue: nil)

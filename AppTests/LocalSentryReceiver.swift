@@ -25,18 +25,19 @@ final class LocalSentryReceiver: @unchecked Sendable {
     private var waiters: [(id: UUID, continuation: CheckedContinuation<ReceivedHTTPRequest, Error>)] = []
 
     /// A receiver with no status closes the connection without an answer, as when the network fails.
-    init(status: String? = "200 OK") throws {
-        response = Self.response(status: status)
+    init(status: String? = "200 OK", headers: [String] = []) throws {
+        response = Self.response(status: status, headers: headers)
         listener = try NWListener(using: .tcp, on: .any)
     }
 
     func answer(status: String?) {
-        lock.withLock { response = Self.response(status: status) }
+        lock.withLock { response = Self.response(status: status, headers: []) }
     }
 
-    private static func response(status: String?) -> Data? {
+    private static func response(status: String?, headers: [String]) -> Data? {
         status.map {
-            Data("HTTP/1.1 \($0)\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8)
+            let lines = ["HTTP/1.1 \($0)", "Content-Length: 0", "Connection: close"] + headers
+            return Data((lines.joined(separator: "\r\n") + "\r\n\r\n").utf8)
         }
     }
 

@@ -266,6 +266,27 @@ final class SentryTelemetryTests {
         try await expectNoRequest()
     }
 
+    @Test func aCookieFromTheReceiverIsNotSentBack() async throws {
+        let receiver = try LocalSentryReceiver(headers: ["Set-Cookie: visitor=1; Path=/"])
+        defer { receiver.stop() }
+        let telemetry = try await SentryTelemetry(
+            dsn: "http://publickey@127.0.0.1:\(receiver.start())/42",
+            folder: folder,
+            solvrVersion: "0.1.2",
+            capturesCrashes: false
+        )
+        telemetry.start()
+        defer { telemetry.stop() }
+
+        for _ in 0 ..< 2 {
+            telemetry.send(TelemetryFailureReport(operation: .saveSheet, category: .diskFull))
+            let request = try await receiver.nextRequest()
+            #expect(request.headers["cookie"] == nil)
+            // The SDK sends the next report only after the answer to this one.
+            try await eventually { storedEnvelopeCount == 0 }
+        }
+    }
+
     // MARK: - Crashes, in a process of their own
 
     /// Returns the signal that ended the helper, or zero after a normal exit.
