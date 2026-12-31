@@ -26,6 +26,16 @@ struct TelemetryFailureTests {
         try lines(of: request).last?["message"] as? String
     }
 
+    /// Usage logs share the receiver and can arrive before the failure report.
+    private func nextFailureReport(on receiver: LocalSentryReceiver) async throws -> ReceivedHTTPRequest {
+        while true {
+            let request = try await receiver.nextRequest()
+            if try lines(of: request).dropFirst().first?["type"] as? String == "event" {
+                return request
+            }
+        }
+    }
+
     private func expectNoRequest(on receiver: LocalSentryReceiver) async throws {
         try await Task.sleep(for: .milliseconds(300))
         #expect(receiver.pendingRequestCount == 0)
@@ -50,7 +60,7 @@ struct TelemetryFailureTests {
 
         window.edit("salary = 5000")
         window.saveText()
-        let lines = try await lines(of: receiver.nextRequest())
+        let lines = try await lines(of: nextFailureReport(on: receiver))
 
         try #require(lines.count == 3)
         let eventID = try #require(lines[0]["event_id"] as? String)
@@ -144,6 +154,9 @@ struct TelemetryFailureTests {
         let result = try #require(coordinator.results.first)
         #expect(result.display == nil)
 
+        // The edit itself is usage, so its log is the only request.
+        let usage = try await lines(of: receiver.nextRequest())
+        #expect(usage.dropFirst().first?["type"] as? String == "log")
         try await expectNoRequest(on: receiver)
     }
 
