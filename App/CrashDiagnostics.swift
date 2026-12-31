@@ -1,12 +1,12 @@
 import Foundation
 
-struct TelemetryCrashReport: Equatable {
-    struct Frame: Equatable {
+struct TelemetryCrashReport: Codable, Equatable, Sendable {
+    struct Frame: Codable, Equatable, Sendable {
         let module: String
         let offset: UInt64
     }
 
-    enum Failure: String {
+    enum Failure: String, Codable, Sendable {
         case abort = "SIGABRT"
         case busError = "SIGBUS"
         case arithmeticError = "SIGFPE"

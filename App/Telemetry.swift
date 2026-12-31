@@ -6,13 +6,13 @@ protocol TelemetryTransport: Sendable {
     func send(_ report: TelemetryCrashReport) async throws
 }
 
-struct TelemetryActionReport: Equatable, Sendable {
+struct TelemetryActionReport: Codable, Equatable, Sendable {
     let sessionToken: String
     let action: TelemetryAction
     let ordinal: Int
 }
 
-enum TelemetryAction: String, Equatable, Sendable {
+enum TelemetryAction: String, Codable, Equatable, Sendable {
     case launch
     case openSheet
 }
@@ -23,63 +23,63 @@ final class TelemetryRecorder {
     static let preferenceKey = "telemetryEnabled"
 
     private let defaults: UserDefaults
-    private let transport: (any TelemetryTransport)?
+    private let delivery: TelemetryDelivery
     private let crashes: CrashDiagnostics?
     private let sessionToken = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
     private var nextOrdinal = 1
-    private var deliveries: [UUID: Task<Void, Never>] = [:]
 
     private(set) var isEnabled: Bool
 
-    init(defaults: UserDefaults, transport: (any TelemetryTransport)?, crashes: CrashDiagnostics? = nil) {
+    init(
+        defaults: UserDefaults,
+        transport: (any TelemetryTransport)?,
+        pendingReports folder: URL,
+        crashes: CrashDiagnostics? = nil,
+        clock: any TelemetryClock = SystemTelemetryClock()
+    ) {
         self.defaults = defaults
-        self.transport = transport
         self.crashes = crashes
-        isEnabled = defaults.object(forKey: Self.preferenceKey) as? Bool ?? true
+        let isEnabled = defaults.object(forKey: Self.preferenceKey) as? Bool ?? true
+        self.isEnabled = isEnabled
+        delivery = TelemetryDelivery(
+            transport: transport,
+            store: PendingTelemetryStore(folder: folder),
+            clock: clock,
+            isSending: isEnabled
+        )
+    }
+
+    /// Recovers the reports that earlier runs could not deliver. Expired ones are deleted even while telemetry is off.
+    func start() {
+        delivery.start()
     }
 
     func setEnabled(_ isOn: Bool) {
         guard isOn != isEnabled else { return }
         defaults.set(isOn, forKey: Self.preferenceKey)
         isEnabled = isOn
-        guard !isOn else {
+        if isOn {
+            delivery.resume()
             startCrashReporting()
-            return
+        } else {
+            crashes?.stopCapture()
+            delivery.suspend()
         }
-        crashes?.stopCapture()
-        for delivery in deliveries.values {
-            delivery.cancel()
-        }
-        deliveries.removeAll()
     }
 
     func record(_ action: TelemetryAction) {
-        guard isEnabled, let transport else { return }
-        let report = TelemetryActionReport(sessionToken: sessionToken, action: action, ordinal: nextOrdinal)
+        guard isEnabled else { return }
+        delivery.deliver(.action(TelemetryActionReport(sessionToken: sessionToken, action: action, ordinal: nextOrdinal)))
         nextOrdinal += 1
-        deliver { try? await transport.send(report) }
     }
 
     /// Captures a crash of this run and reports the crashes of previous runs.
     func startCrashReporting() {
-        guard isEnabled, let transport, let crashes else { return }
+        guard isEnabled, delivery.hasDestination, let crashes else { return }
         crashes.startCapture()
         for record in crashes.records() {
-            deliver {
-                try? await transport.send(record.report)
-                // Turning telemetry off cancels the send, and the record waits for telemetry to be on again.
-                guard !Task.isCancelled else { return }
-                crashes.delete(record)
-            }
-        }
-    }
-
-    private func deliver(_ send: @escaping @MainActor () async -> Void) {
-        let id = UUID()
-        deliveries[id] = Task { [weak self] in
-            guard !Task.isCancelled else { return }
-            await send()
-            self?.deliveries[id] = nil
+            // Turning telemetry off cancels the send, and the record waits for telemetry to be on again.
+            delivery.deliver(.crash(record.report)) { crashes.delete(record) }
         }
     }
 }

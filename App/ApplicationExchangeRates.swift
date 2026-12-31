@@ -50,6 +50,7 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var telemetry = TelemetryRecorder(
         defaults: LaunchData.current.defaults,
         transport: Self.makeTelemetryTransport(),
+        pendingReports: LaunchData.current.folder.appending(path: "Telemetry", directoryHint: .isDirectory),
         crashes: CrashDiagnostics(
             folder: LaunchData.current.folder.appending(path: "Crashes", directoryHint: .isDirectory),
             solvrVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
@@ -95,6 +96,7 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_: Notification) {
         telemetry.startCrashReporting()
+        telemetry.start()
     }
 
     func applicationDidFinishLaunching(_: Notification) {

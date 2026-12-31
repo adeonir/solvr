@@ -32,6 +32,7 @@ func crash(_ kind: String) {
 let telemetry = TelemetryRecorder(
     defaults: UserDefaults(suiteName: arguments[2])!,
     transport: SilentTransport(),
+    pendingReports: URL(filePath: arguments[1] + "-Pending", directoryHint: .isDirectory),
     crashes: CrashDiagnostics(
         folder: URL(filePath: arguments[1], directoryHint: .isDirectory),
         solvrVersion: "0.0.7",

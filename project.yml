@@ -92,6 +92,7 @@ targets:
     sources:
       - AppTests/CrashHelper
       - App/Telemetry.swift
+      - App/TelemetryDelivery.swift
       - App/CrashDiagnostics.swift
       - App/CrashSignals.h
       - App/CrashSignals.c

@@ -8,6 +8,8 @@ final class CrashReportTests {
     private let suiteName = "dev.adeonir.labs.AppTests.CrashReport.\(UUID().uuidString)"
     private let defaults: UserDefaults
     private let folder = FileManager.default.temporaryDirectory.appending(path: "SolvrCrashes-\(UUID().uuidString)")
+    private let pendingFolder = FileManager.default.temporaryDirectory
+        .appending(path: "SolvrCrashes-Pending-\(UUID().uuidString)")
     private let receiver: LocalSentryReceiver
 
     init() throws {
@@ -20,6 +22,7 @@ final class CrashReportTests {
         receiver.stop()
         UserDefaults.standard.removePersistentDomain(forName: suiteName)
         try? FileManager.default.removeItem(at: folder)
+        try? FileManager.default.removeItem(at: pendingFolder)
     }
 
     /// Stands in for the next launch: crash reporting is ready to start, and nothing was sent yet.
@@ -27,11 +30,18 @@ final class CrashReportTests {
         sendingTo receiver: LocalSentryReceiver,
         modules: [String] = CrashDiagnostics.solvrModules
     ) async throws -> TelemetryRecorder {
-        let port = try await receiver.start()
+        try await makeRecorder(port: receiver.start(), modules: modules)
+    }
+
+    private func makeRecorder(
+        port: UInt16,
+        modules: [String] = CrashDiagnostics.solvrModules
+    ) throws -> TelemetryRecorder {
         let transport = try #require(SentryTelemetryTransport(dsn: "http://publickey@127.0.0.1:\(port)/42"))
         return TelemetryRecorder(
             defaults: defaults,
             transport: transport,
+            pendingReports: pendingFolder,
             crashes: CrashDiagnostics(folder: folder, solvrVersion: "9.9.9", modules: modules)
         )
     }
@@ -47,6 +57,10 @@ final class CrashReportTests {
 
     private var recordCount: Int {
         get throws { try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)).count }
+    }
+
+    private var pendingCount: Int {
+        (try? FileManager.default.contentsOfDirectory(atPath: pendingFolder.path(percentEncoded: false)).count) ?? 0
     }
 
     private func waitForNoRecords() async throws {
@@ -234,6 +248,48 @@ final class CrashReportTests {
         try await Task.sleep(for: .milliseconds(100))
 
         #expect(silentReceiver.abandonedRequestCount == 1)
+        #expect(try recordCount == 1)
+    }
+
+    @Test func aFailedCrashReportIsRetriedAfterRelaunch() async throws {
+        receiver.answer(status: "500 Internal Server Error")
+        try addRecord("0.1.2\n26.1.0\nSIGTRAP\nCore 4660\nSolvr 17\n")
+        let port = try await receiver.start()
+        let failing = try makeRecorder(port: port)
+        failing.startCrashReporting()
+        failing.start()
+        let first = try await receiver.nextRequest()
+        try await waitForNoRecords()
+        #expect(pendingCount == 1)
+        finish(failing)
+        defaults.set(true, forKey: TelemetryRecorder.preferenceKey)
+
+        receiver.answer(status: "200 OK")
+        let relaunched = try makeRecorder(port: port)
+        defer { finish(relaunched) }
+        relaunched.startCrashReporting()
+        relaunched.start()
+        let retry = try await receiver.nextRequest()
+
+        #expect(retry.body == first.body)
+        for _ in 0 ..< 100 where pendingCount > 0 {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(pendingCount == 0)
+        #expect(receiver.pendingRequestCount == 0)
+    }
+
+    @Test func aCrashRecordStaysWhenTheFailedReportCannotBeSaved() async throws {
+        receiver.answer(status: "500 Internal Server Error")
+        try addRecord("0.1.2\n26.1.0\nSIGTRAP\nCore 1\n")
+        try Data().write(to: pendingFolder)
+        let recorder = try await makeRecorder(sendingTo: receiver)
+        defer { finish(recorder) }
+
+        recorder.startCrashReporting()
+        _ = try await receiver.nextRequest()
+        try await Task.sleep(for: .milliseconds(300))
+
         #expect(try recordCount == 1)
     }
 }
