@@ -17,11 +17,9 @@ struct ThemeCatalogTests {
         #expect(theme.caret == ThemeColor(hex: 0x007AFF))
         #expect(theme.activeLine == ThemeColor(hex: 0x000000, alpha: 0.05))
         #expect(theme.sidebar == ThemeColor(hex: 0xF2F2F7))
-        #expect(theme.sidebarSelection == ThemeColor(hex: 0xE5E5EA))
         #expect(theme.secondaryText == ThemeColor(hex: 0x8E8E93))
         #expect(theme.tertiaryText == ThemeColor(hex: 0x8E8E93))
         #expect(theme.border == ThemeColor(hex: 0x000000, alpha: 0.1))
-        #expect(theme.inputBackground == ThemeColor(hex: 0xFFFFFF))
         #expect(theme.color(for: .comment) == ThemeColor(hex: 0x8E8E93))
     }
 
@@ -36,11 +34,9 @@ struct ThemeCatalogTests {
         #expect(theme.caret == ThemeColor(hex: 0x007AFF))
         #expect(theme.activeLine == ThemeColor(hex: 0xFFFFFF, alpha: 0.06))
         #expect(theme.sidebar == ThemeColor(hex: 0x2C2C2E))
-        #expect(theme.sidebarSelection == ThemeColor(hex: 0x2C2C2E))
         #expect(theme.secondaryText == ThemeColor(hex: 0x98989D))
         #expect(theme.tertiaryText == ThemeColor(hex: 0x8E8E93))
         #expect(theme.border == ThemeColor(hex: 0xFFFFFF, alpha: 0.12))
-        #expect(theme.inputBackground == ThemeColor(hex: 0x1E1E1E))
         #expect(theme.color(for: .comment) == ThemeColor(hex: 0x8E8E93))
     }
 }

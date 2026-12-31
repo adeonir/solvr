@@ -6,9 +6,11 @@ description: Two flat tones, a monospaced page of text, and a blue result for ea
 colors:
   primary: "#0091FF"
   caret: "#007AFF"
-  surface: "#2C2C2E"
-  surface-list: "#1E1E1E"
+  background: "#1E1E1E"
+  sidebar: "#2C2C2E"
   highlight: "rgba(255, 255, 255, 0.06)"
+  selection: "rgba(255, 255, 255, 0.07)"
+  border: "rgba(255, 255, 255, 0.12)"
   text: "rgba(255, 255, 255, 0.85)"
   text-muted: "#98989D"
   text-subtle: "#8E8E93"
@@ -77,11 +79,11 @@ spacing:
 
 components:
   page:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.background}"
     textColor: "{colors.text}"
     typography: "{typography.body}"
   page-title:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.background}"
     textColor: "{colors.text}"
     typography: "{typography.title}"
   active-line:
@@ -90,7 +92,7 @@ components:
     typography: "{typography.body}"
     rounded: "{rounded.sm}"
   line-number:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.background}"
     textColor: "{colors.text-faint}"
     typography: "{typography.line-number}"
   line-number-active:
@@ -98,11 +100,11 @@ components:
     textColor: "{colors.text-subtle}"
     typography: "{typography.line-number}"
   result:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.background}"
     textColor: "{colors.primary}"
     typography: "{typography.body}"
   result-error:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.background}"
     textColor: "{colors.error}"
     typography: "{typography.body}"
   caret:
@@ -110,35 +112,35 @@ components:
     width: 2px
     height: 16px
   list-pane:
-    backgroundColor: "{colors.surface-list}"
+    backgroundColor: "{colors.sidebar}"
   list-row:
-    backgroundColor: "{colors.surface-list}"
+    backgroundColor: "{colors.sidebar}"
     textColor: "{colors.text}"
     typography: "{typography.row-title}"
     rounded: "{rounded.md}"
   list-row-selected:
-    backgroundColor: "{colors.highlight}"
+    backgroundColor: "{colors.selection}"
     textColor: "{colors.text}"
     typography: "{typography.row-title}"
     rounded: "{rounded.md}"
   list-row-preview:
-    backgroundColor: "{colors.surface-list}"
+    backgroundColor: "{colors.sidebar}"
     textColor: "{colors.text-muted}"
     typography: "{typography.caption}"
   list-row-stamp:
-    backgroundColor: "{colors.surface-list}"
+    backgroundColor: "{colors.sidebar}"
     textColor: "{colors.text-subtle}"
     typography: "{typography.caption-numeric}"
   summary-bar:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.background}"
     textColor: "{colors.text-muted}"
     typography: "{typography.summary}"
   summary-bar-hover:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.background}"
     textColor: "{colors.text}"
     typography: "{typography.summary-emphasis}"
   icon-button:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.background}"
     textColor: "{colors.text-muted}"
 ---
 
@@ -158,9 +160,11 @@ The referent is the Apple system palette for macOS, so the app looks native besi
 
 - **Signal Blue** (`primary`): the result of a line. The interface uses it for no other text.
 - **Cursor Blue** (`caret`): the insertion point, with the same value in light and dark.
-- **Raised Graphite** (`surface`): the text page and the window background.
-- **Deep Graphite** (`surface-list`): the list pane, one tone darker than the page.
-- **White Veil** (`highlight`): the active line and the selected row.
+- **Deep Graphite** (`background`): the text page and the window background.
+- **Raised Graphite** (`sidebar`): the list pane, one tone apart from the page.
+- **White Veil** (`highlight`): the active line.
+- **Text Veil** (`selection`): the selected sheet. In every theme, it is the color of `text` at 7% opacity.
+- **Hairline Veil** (`border`): the separators between rows and the edges of fields.
 - **Soft White** (`text`): the body text, headings, and row titles.
 - **Silver Grey** (`text-muted`): operators, connecting words, row previews, the summary, and icons.
 - **Steel Grey** (`text-subtle`): comments, time stamps, and the number of the active line.
@@ -177,9 +181,11 @@ The referent is the Apple system palette for macOS, so the app looks native besi
 |---|---|
 | `primary` | `#0088FF` |
 | `caret` | `#007AFF` |
-| `surface` | `#F2F2F7` |
-| `surface-list` | `#FFFFFF` |
+| `background` | `#FFFFFF` |
+| `sidebar` | `#F2F2F7` |
 | `highlight` | `rgba(0, 0, 0, 0.05)` |
+| `selection` | `rgba(0, 0, 0, 0.07)` |
+| `border` | `rgba(0, 0, 0, 0.1)` |
 | `text` | `rgba(0, 0, 0, 0.85)` |
 | `text-muted` | `#8E8E93` |
 | `text-subtle` | `#8E8E93` |
@@ -191,26 +197,26 @@ The referent is the Apple system palette for macOS, so the app looks native besi
 | `cyan` | `#00C3D0` |
 | `indigo` | `#6155F5` |
 
-In light, `text-muted` and `text-subtle` are the same grey. In dark, `text-muted` is one step lighter. The page is the darker surface in light and the lighter surface in dark.
+In light, `text-muted` and `text-subtle` are the same grey. In dark, `text-muted` is one step lighter. In the default theme, the sidebar is the lighter surface in dark and the darker surface in light.
 
-The user can choose another light or dark theme for the whole window. The roles stay the same, but another theme can give headings an accent color.
+The user can choose another light or dark theme for the whole main window. The roles stay the same, but another theme can give headings an accent color.
 
 Some pairs stay below a contrast of 4.5:1 because the palette keeps the platform values:
 
-| Token on `surface` | Dark | Light |
+| Token on `background` | Dark | Light |
 |---|---|---|
-| `primary` | 4.31 | 3.15 |
-| `error` | 4.06 | 3.20 |
-| `text-muted` | 4.85 | 2.92 |
-| `text-subtle` | 4.27 | 2.92 |
-| `text-faint` | 1.53 | 1.51 |
-| `orange` | 6.24 | 2.07 |
-| `green` | 6.89 | 1.99 |
-| `brown` | 4.54 | 3.16 |
-| `cyan` | 7.50 | 1.94 |
-| `indigo` | 3.97 | 4.56 |
+| `primary` | 5.16 | 3.52 |
+| `error` | 4.86 | 3.57 |
+| `text-muted` | 5.81 | 3.26 |
+| `text-subtle` | 5.11 | 3.26 |
+| `text-faint` | 1.83 | 1.68 |
+| `orange` | 7.47 | 2.31 |
+| `green` | 8.25 | 2.22 |
+| `brown` | 5.43 | 3.53 |
+| `cyan` | 8.97 | 2.16 |
+| `indigo` | 4.75 | 5.09 |
 
-The `highlight` fill lowers each of these ratios on the active line. For example, `primary` falls to 3.58 in dark and to 2.83 in light.
+The `highlight` fill lowers each of these ratios on the active line. For example, `primary` falls to 4.35 in dark and to 3.15 in light.
 
 ## Typography
 
@@ -249,13 +255,13 @@ The brand mark is an S made of three separate bands, with curved outer corners a
 - **`caret`:** 2 by 16 px. It keeps this size when the page size changes.
 - **`list-pane`:** the scroll knob has an opacity of 0.35, with no visible track. The page uses the same scroller.
 - **`list-row`:** each line truncates instead of wrapping. The row has no hover fill.
-- **`list-row-selected`:** adds the `highlight` fill. On this fill, `text-muted` has a contrast of 4.90 in dark and 2.92 in light, and `text-subtle` has 4.31 in dark and 2.92 in light.
-- **`list-row-preview`:** in light, the preview and the stamp have a contrast of 3.26 on the list pane.
+- **`list-row-selected`:** adds the `selection` fill. On this fill, `text-muted` has a contrast of 3.91 in dark and 2.50 in light, and `text-subtle` has 3.44 in dark and 2.50 in light.
+- **`list-row-preview`:** on the list pane, the preview has a contrast of 4.85 in dark and the stamp has 4.27. In light, both have 2.92.
 - **`list-row-stamp`:** shows `HH:mm` for the current day and `dd/MM/yy` for an earlier day.
 - **`summary-bar`:** on hover, the text changes to `text` and to the 600 weight.
 - **`icon-button`:** a system symbol at 15 px, with no fill and no hover state. Icons come from SF Symbols.
 
-The settings window uses grouped rows. The default theme keeps the native fills, fields, and accent color. Another theme colors the window with `surface-list`, the rows with `surface`, and the controls with `primary`. Its fields have a corner of 6 px and a border of 1 px. Help and error text use the system caption size (10 px). Error text uses the system red in every theme.
+The settings window uses grouped rows. It keeps the native macOS colors, fields, and accent color with every theme, and follows the appearance. Help and error text use the system caption size (10 px). Error text uses the system red in every theme.
 
 ## Do's and Don'ts
 

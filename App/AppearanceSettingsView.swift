@@ -99,7 +99,6 @@ struct AppearanceSettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 .frame(height: Self.rowHeight)
-                .settingsRow()
                 Picker("Theme", selection: recorded(themeID)) {
                     Text("Default").tag(defaultTheme.id)
                     Divider()
@@ -108,9 +107,8 @@ struct AppearanceSettingsView: View {
                     }
                 }
                 .frame(height: Self.rowHeight)
-                .settingsRow()
             } header: {
-                Text("Colors").settingsHeader()
+                Text("Colors")
             }
             Section {
                 Picker("Font", selection: recorded($family)) {
@@ -119,13 +117,12 @@ struct AppearanceSettingsView: View {
                     }
                 }
                 .frame(height: Self.rowHeight)
-                .settingsRow()
                 HStack {
                     Text("Size")
                     Spacer()
                     HStack(spacing: 8) {
                         TextField("", text: $sizeText)
-                            .settingsField()
+                            .textFieldStyle(.roundedBorder)
                             .multilineTextAlignment(.trailing)
                             .frame(width: 64)
                             .focused($focused, equals: .size)
@@ -136,13 +133,12 @@ struct AppearanceSettingsView: View {
                     }
                 }
                 .frame(height: AppearanceSettingsView.rowHeight)
-                .settingsRow()
                 HStack {
                     Text("Line Height")
                     Spacer()
                     HStack(spacing: 8) {
                         TextField("", text: $lineHeightText)
-                            .settingsField()
+                            .textFieldStyle(.roundedBorder)
                             .multilineTextAlignment(.trailing)
                             .frame(width: 64)
                             .focused($focused, equals: .lineHeight)
@@ -152,13 +148,11 @@ struct AppearanceSettingsView: View {
                     }
                 }
                 .frame(height: AppearanceSettingsView.rowHeight)
-                .settingsRow()
             } header: {
-                Text("Typography").settingsHeader()
+                Text("Typography")
             }
         }
         .formStyle(.grouped)
-        .settingsThemed()
         .frame(width: 500)
         .onAppear {
             family = SheetFonts.resolvedFamily(family, in: InstalledFonts.faces)
