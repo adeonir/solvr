@@ -194,7 +194,7 @@ The referent is the Apple system palette for macOS, so the app looks native besi
 | `cyan` | `#00C3D0` |
 | `indigo` | `#6155F5` |
 
-In light, `text-muted` and `text-subtle` are the same grey. In dark, `text-muted` is one step lighter. The sidebar is the lighter surface in dark and the darker surface in light.
+In light, `text-muted` and `text-subtle` are the same grey. In dark, `text-muted` is one step lighter. In the default theme, the sidebar is the lighter surface in dark and the darker surface in light.
 
 The user can choose another light or dark theme for the whole window. The roles stay the same, but another theme can give headings an accent color.
 
