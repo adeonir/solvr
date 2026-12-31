@@ -493,7 +493,11 @@ private struct SheetEditorView: View {
     }
 
     private func createSheetUnlessADialogIsOpen() {
-        guard window.sheetToDelete == nil, window.folderToDelete == nil, !isNamingFolder else { return }
+        guard window.sheetToDelete == nil,
+              window.folderToDelete == nil,
+              window.sheetToDeletePermanently == nil,
+              !isNamingFolder
+        else { return }
         window.createSheetBesideOpenSheet()
     }
 

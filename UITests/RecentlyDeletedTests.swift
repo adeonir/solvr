@@ -66,6 +66,22 @@ final class RecentlyDeletedTests: SolvrUITestCase {
         XCTAssertTrue(alert.buttons["Cancel"].exists)
     }
 
+    func testCommandNCreatesNoSheetWhileThePermanentDeletionAsks() {
+        openDeletedSheet("Trip")
+        let deletePermanently = app.buttons[AccessibilityIdentifiers.deletePermanentlyButton]
+        XCTAssertTrue(deletePermanently.waitForExistence(timeout: 10))
+        deletePermanently.click()
+        let alert = app.sheets.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+
+        app.typeKey("n", modifierFlags: .command)
+        alert.buttons["Cancel"].click()
+
+        waitForDisappearance(of: alert)
+        XCTAssertEqual(sheetRows(in: app).count, 1)
+        XCTAssertTrue(app.staticTexts[AccessibilityIdentifiers.sheetTitle].exists)
+    }
+
     private var recentlyDeletedToggle: XCUIElement {
         app.buttons[AccessibilityIdentifiers.recentlyDeletedToggle].firstMatch
     }
