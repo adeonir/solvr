@@ -271,6 +271,35 @@ struct UsageTelemetryTests {
         #expect(probe.actions == [.recoverSheet])
     }
 
+    @Test func aPermanentDeletionRecordsOneActionAndACancelledOneRecordsNone() throws {
+        let probe = try UsageProbe()
+        defer { probe.remove() }
+        let deleted = try probe.data.deletedSheet("Draft", deletedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let (window, _) = probe.launch()
+        let sheet = try #require(window.deletedSheets.first { $0.id == deleted.id })
+
+        window.requestPermanentDeletion(sheet)
+        window.sheetToDeletePermanently = nil
+        #expect(probe.actions == [])
+
+        window.requestPermanentDeletion(sheet)
+        window.deletePermanently(sheet)
+
+        #expect(probe.actions == [.deleteSheetPermanently])
+    }
+
+    @Test func aFailedPermanentDeletionRecordsNoAction() throws {
+        let probe = try UsageProbe()
+        defer { probe.remove() }
+        let deleted = try probe.data.deletedSheet("Draft", deletedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let (window, _) = probe.launch()
+        try probe.data.removeDeletedFile(deleted.id)
+
+        try window.deletePermanently(#require(window.deletedSheets.first { $0.id == deleted.id }))
+
+        #expect(probe.actions == [])
+    }
+
     @Test func aFailedRecoveryRecordsNoAction() throws {
         let probe = try UsageProbe()
         defer { probe.remove() }

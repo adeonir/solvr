@@ -10,6 +10,7 @@ import OSLog
 final class MainWindowSheets {
     static let sheetDeletionMessage = "This sheet moves to Recently Deleted and can be recovered for 30 days."
     static let folderDeletionMessage = "This folder is removed. Its sheets move to Recently Deleted and can be recovered for 30 days."
+    static let permanentDeletionMessage = "This sheet will be removed permanently and cannot be recovered."
     private static let confirmedSheetDeletionKey = "confirmedFirstSheetDeletion"
     private static let confirmedFolderDeletionKey = "confirmedFirstFolderDeletion"
 
@@ -36,6 +37,7 @@ final class MainWindowSheets {
     var typedTitle = ""
     var sheetToDelete: StoredSheet?
     var folderToDelete: StoredFolder?
+    var sheetToDeletePermanently: StoredSheet?
     @ObservationIgnored private var hasRecordedEdit = false
     private let store: SheetStore
     private let folderList: FolderList
@@ -121,6 +123,7 @@ final class MainWindowSheets {
     /// Moves a deleted sheet back to the active list through Core, restores and expands its
     /// folder, and opens the recovered sheet as the selected active sheet.
     func recover(_ sheet: StoredSheet) {
+        saveOpenSheet()
         do {
             let recovered = try store.recover(sheet.id)
             deletedSheets.removeAll { $0.id == sheet.id }
@@ -141,6 +144,36 @@ final class MainWindowSheets {
         } catch {
             logger.error("Could not recover sheet: \(error.localizedDescription)")
             telemetry?.recordFailure(of: .recoverSheet, error: error)
+        }
+    }
+
+    func requestPermanentDeletion(_ sheet: StoredSheet) {
+        if defaults.bool(forKey: Self.confirmedSheetDeletionKey) {
+            deletePermanently(sheet)
+        } else {
+            sheetToDeletePermanently = sheet
+        }
+    }
+
+    /// Removes a deleted sheet for good. When it is the one open, the next row opens, or the previous
+    /// one when it was last, and with no deleted sheet left the active selection shows again.
+    func deletePermanently(_ sheet: StoredSheet) {
+        sheetToDeletePermanently = nil
+        guard let index = deletedSheets.firstIndex(where: { $0.id == sheet.id }) else { return }
+        do {
+            try store.removePermanently(sheet.id)
+            defaults.set(true, forKey: Self.confirmedSheetDeletionKey)
+            deletedSheets.remove(at: index)
+            if selectedDeletedID == sheet.id {
+                selectedDeletedID = deletedSheets.isEmpty ? nil : deletedSheets[min(index, deletedSheets.count - 1)].id
+                if selectedDeletedID == nil {
+                    discardTypedTitle()
+                }
+            }
+            telemetry?.record(.deleteSheetPermanently)
+        } catch {
+            logger.error("Could not delete sheet permanently: \(error.localizedDescription)")
+            telemetry?.recordFailure(of: .deleteSheetPermanently, error: error)
         }
     }
 

@@ -156,6 +156,37 @@ struct RecentlyDeletedFolderTests {
         #expect(!FileManager.default.fileExists(atPath: hiddenRecord(folder.id).path))
     }
 
+    @Test func aHiddenFolderRecordThatCannotBeRemovedKeepsTheSheetDeleted() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try folders.create(name: "Budgets")
+        let sheet = try store.create(title: "Rent", folderID: folder.id)
+        try deleteSheetAndHideFolder(folder, sheet, at: deletionTime)
+        let record = hiddenRecord(folder.id)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: record.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: record.path) }
+
+        #expect(throws: (any Error).self) { try store.removePermanently(sheet.id) }
+
+        #expect(try store.listRecentlyDeleted().sheets.map(\.id) == [sheet.id])
+        #expect(FileManager.default.fileExists(atPath: record.path))
+    }
+
+    @Test func aSheetThatCannotBeRemovedKeepsItsHiddenFolderRecord() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try folders.create(name: "Budgets")
+        let sheet = try store.create(title: "Rent", folderID: folder.id)
+        try deleteSheetAndHideFolder(folder, sheet, at: deletionTime)
+        let record = try Data(contentsOf: hiddenRecord(folder.id))
+        let deletedFile = store.deletedFolder.appending(path: "\(sheet.id.uuidString).md")
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: deletedFile.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: deletedFile.path) }
+
+        #expect(throws: (any Error).self) { try store.removePermanently(sheet.id) }
+
+        #expect(try store.listRecentlyDeleted().sheets.map(\.id) == [sheet.id])
+        #expect(try Data(contentsOf: hiddenRecord(folder.id)) == record)
+    }
+
     @Test func permanentRemovalKeepsTheHiddenFolderWhenALiveFolderHasTheSameID() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let folderID = UUID()

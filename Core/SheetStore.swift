@@ -141,8 +141,20 @@ public struct SheetStore: Sendable {
     public func removePermanently(_ id: UUID) throws {
         let source = sheetFile(for: id, in: deletedFolder)
         let sheet = try readDeleted(source)
-        try FileManager.default.removeItem(at: source)
-        try removeHiddenFolderIfUnreferenced(sheet.folderID)
+        // The record goes first and comes back if the sheet stays, so a failure changes nothing.
+        let record = try unreferencedHiddenRecord(leftBy: sheet)
+        let contents = try record.map { try Data(contentsOf: $0) }
+        if let record {
+            try FileManager.default.removeItem(at: record)
+        }
+        do {
+            try FileManager.default.removeItem(at: source)
+        } catch {
+            if let record, let contents {
+                try? contents.write(to: record, options: .atomic)
+            }
+            throw error
+        }
     }
 
     public func listRecentlyDeleted() throws -> SheetList {
@@ -276,17 +288,16 @@ public struct SheetStore: Sendable {
         return true
     }
 
-    /// Removes the hidden folder record once no remaining deleted sheet and no live folder use it.
-    private func removeHiddenFolderIfUnreferenced(_ folderID: UUID?) throws {
-        guard let folderID else { return }
+    /// The hidden folder record that no live folder and no other deleted sheet uses once this
+    /// sheet is gone.
+    private func unreferencedHiddenRecord(leftBy sheet: StoredSheet) throws -> URL? {
+        guard let folderID = sheet.folderID else { return nil }
         let live = folderRecord(folderID, in: foldersFolder)
-        if FileManager.default.fileExists(atPath: live.path) { return }
-        let stillReferenced = try listRecentlyDeleted().sheets.contains { $0.folderID == folderID }
-        if stillReferenced { return }
+        if FileManager.default.fileExists(atPath: live.path) { return nil }
+        let others = try listRecentlyDeleted().sheets
+        if others.contains(where: { $0.id != sheet.id && $0.folderID == folderID }) { return nil }
         let hidden = folderRecord(folderID, in: hiddenFoldersFolder)
-        if FileManager.default.fileExists(atPath: hidden.path) {
-            try FileManager.default.removeItem(at: hidden)
-        }
+        return FileManager.default.fileExists(atPath: hidden.path) ? hidden : nil
     }
 
     private func readDeleted(_ file: URL) throws -> StoredSheet {

@@ -797,4 +797,163 @@ struct MainWindowSheetsTests {
         #expect(window.sheetToDelete == nil)
         #expect(window.folderToDelete == nil)
     }
+
+    @Test func thePermanentDeletionMessageSaysTheSheetCannotBeRecovered() {
+        #expect(MainWindowSheets.permanentDeletionMessage
+            == "This sheet will be removed permanently and cannot be recovered.")
+    }
+
+    /// Three deleted sheets, listed newest first as Newest, Middle, Oldest.
+    private func threeDeletedSheets(in data: TestData) throws -> (newest: UUID, middle: UUID, oldest: UUID) {
+        let oldest = try data.deletedSheet("Oldest", deletedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let middle = try data.deletedSheet("Middle", deletedAt: Date(timeIntervalSince1970: 1_700_000_100))
+        let newest = try data.deletedSheet("Newest", deletedAt: Date(timeIntervalSince1970: 1_700_000_200))
+        return (newest.id, middle.id, oldest.id)
+    }
+
+    private func deletedSheet(_ id: UUID, in window: MainWindowSheets) throws -> StoredSheet {
+        try #require(window.deletedSheets.first { $0.id == id })
+    }
+
+    @Test func theFirstPermanentDeletionAsksAndCancellingKeepsTheSheetAndAsksAgain() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let ids = try threeDeletedSheets(in: data)
+        let (window, _) = data.launch()
+        let middle = try deletedSheet(ids.middle, in: window)
+
+        window.requestPermanentDeletion(middle)
+        #expect(window.sheetToDeletePermanently == middle)
+        window.sheetToDeletePermanently = nil
+
+        #expect(window.deletedSheets.map(\.id) == [ids.newest, ids.middle, ids.oldest])
+        #expect(try data.sheets.listRecentlyDeleted().sheets.count == 3)
+        window.requestPermanentDeletion(middle)
+        #expect(window.sheetToDeletePermanently == middle)
+    }
+
+    @Test func confirmingAPermanentDeletionRemovesTheSheetAndStopsLaterQuestionsAlsoAfterRelaunch() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let ids = try threeDeletedSheets(in: data)
+        let active = try data.sheet("Active")
+        let (window, _) = data.launch()
+
+        try window.requestPermanentDeletion(deletedSheet(ids.middle, in: window))
+        try window.deletePermanently(#require(window.sheetToDeletePermanently))
+
+        #expect(window.sheetToDeletePermanently == nil)
+        #expect(window.deletedSheets.map(\.id) == [ids.newest, ids.oldest])
+        #expect(try data.sheets.listRecentlyDeleted().sheets.map(\.id) == [ids.newest, ids.oldest])
+        #expect(try data.sheets.list().sheets.map(\.id) == [active.id])
+
+        let relaunch = data.launch()
+        try relaunch.window.requestPermanentDeletion(deletedSheet(ids.oldest, in: relaunch.window))
+        #expect(relaunch.window.sheetToDeletePermanently == nil)
+        #expect(relaunch.window.deletedSheets.map(\.id) == [ids.newest])
+        relaunch.window.requestDeletion(active)
+        #expect(relaunch.window.sheetToDelete == nil)
+        #expect(relaunch.window.deletedSheets.contains { $0.id == active.id })
+    }
+
+    @Test func aConfirmedSheetDeletionMakesPermanentDeletionSkipTheQuestion() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let notes = try data.sheet("Notes")
+        let (window, _) = data.launch()
+        window.requestDeletion(notes)
+        window.delete(notes)
+
+        try window.requestPermanentDeletion(deletedSheet(notes.id, in: window))
+
+        #expect(window.sheetToDeletePermanently == nil)
+        #expect(window.deletedSheets.isEmpty)
+        #expect(try data.sheets.listRecentlyDeleted().sheets.isEmpty)
+    }
+
+    @Test func deletingTheOpenDeletedSheetSelectsTheNextRowOrThePreviousWhenItWasLast() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let ids = try threeDeletedSheets(in: data)
+        let (window, _) = data.launch()
+        window.openDeleted(ids.middle)
+
+        try window.deletePermanently(deletedSheet(ids.middle, in: window))
+        #expect(window.selectedDeletedID == ids.oldest)
+
+        try window.deletePermanently(deletedSheet(ids.oldest, in: window))
+        #expect(window.selectedDeletedID == ids.newest)
+    }
+
+    @Test func deletingAnotherDeletedSheetKeepsThePageThatIsOpen() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let ids = try threeDeletedSheets(in: data)
+        let (window, _) = data.launch()
+        let activeID = window.selectedID
+
+        try window.deletePermanently(deletedSheet(ids.newest, in: window))
+        #expect(window.selectedDeletedID == nil)
+        #expect(window.selectedID == activeID)
+
+        window.openDeleted(ids.oldest)
+        try window.deletePermanently(deletedSheet(ids.middle, in: window))
+        #expect(window.selectedDeletedID == ids.oldest)
+    }
+
+    @Test func deletingTheLastDeletedSheetOpensTheLastOpenedActiveSheet() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let lastOpened = try data.sheet("Last opened", day: 1)
+        try data.sheet("Newer", day: 2)
+        let deleted = try data.deletedSheet("Gone", deletedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let (window, _) = data.launch()
+        select(lastOpened, in: window)
+        window.openDeleted(deleted.id)
+
+        try window.deletePermanently(deletedSheet(deleted.id, in: window))
+
+        #expect(window.deletedSheets.isEmpty)
+        #expect(window.selectedDeletedID == nil)
+        #expect(window.selectedID == lastOpened.id)
+        #expect(window.showSelectedSheet()?.id == lastOpened.id)
+        #expect(window.typedTitle == "Last opened")
+    }
+
+    @Test func aFailedPermanentDeletionKeepsTheSheetAndItsSelectionAndStillAsks() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let ids = try threeDeletedSheets(in: data)
+        let (window, _) = data.launch()
+        window.openDeleted(ids.middle)
+        let file = data.sheets.deletedFolder.appending(path: "\(ids.middle.uuidString).md")
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path) }
+        let middle = try deletedSheet(ids.middle, in: window)
+
+        window.requestPermanentDeletion(middle)
+        window.deletePermanently(middle)
+
+        #expect(window.deletedSheets.map(\.id) == [ids.newest, ids.middle, ids.oldest])
+        #expect(window.selectedDeletedID == ids.middle)
+        #expect(window.sheetToDeletePermanently == nil)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        window.requestPermanentDeletion(middle)
+        #expect(window.sheetToDeletePermanently == middle)
+    }
+
+    @Test func recoveringWithoutOpeningTheDeletedSheetSavesTheTitleTypedInTheOpenSheet() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let active = try data.sheet("Active", day: 2)
+        let deleted = try data.deletedSheet("Deleted", deletedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let (window, _) = data.launch()
+        window.typedTitle = "Active renamed"
+
+        try window.recover(deletedSheet(deleted.id, in: window))
+
+        #expect(try data.saved(active.id).title == "Active renamed")
+        #expect(window.selectedID == deleted.id)
+        #expect(window.typedTitle == "Deleted")
+    }
 }

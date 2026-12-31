@@ -192,6 +192,14 @@ private struct SheetEditorView: View {
         } message: { _ in
             Text(MainWindowSheets.folderDeletionMessage)
         }
+        .alert("Delete \"\(window.sheetToDeletePermanently?.title ?? "")\" Permanently?", isPresented: isPresented($window.sheetToDeletePermanently), presenting: window.sheetToDeletePermanently) { sheet in
+            Button("Delete Permanently", role: .destructive) {
+                window.deletePermanently(sheet)
+            }
+            Button("Cancel", role: .cancel) { window.sheetToDeletePermanently = nil }
+        } message: { _ in
+            Text(MainWindowSheets.permanentDeletionMessage)
+        }
         .sheet(isPresented: $isNamingFolder) {
             NewFolderDialog(create: folderList.create)
         }
@@ -347,6 +355,10 @@ private struct SheetEditorView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(AccessibilityIdentifiers.deletedSheetRow)
+        .contextMenu {
+            Button("Recover") { window.recover(sheet) }
+            Button("Delete Permanently", role: .destructive) { window.requestPermanentDeletion(sheet) }
+        }
     }
 
     private func deletedSheetBanner(_ sheet: StoredSheet) -> some View {
@@ -355,22 +367,12 @@ private struct SheetEditorView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Color(nsColor: palette.secondaryText))
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
+            bannerButton("Recover", color: palette.text, identifier: AccessibilityIdentifiers.recoverButton) {
                 window.recover(sheet)
-            } label: {
-                Text("Recover")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Color(nsColor: palette.text))
-                    .padding(.horizontal, 12)
-                    .frame(height: 24)
-                    .background(Color(nsColor: palette.background), in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6)
-                            .stroke(Color(nsColor: palette.border), lineWidth: 1)
-                    )
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier(AccessibilityIdentifiers.recoverButton)
+            bannerButton("Delete Permanently", color: palette.error, identifier: AccessibilityIdentifiers.deletePermanentlyButton) {
+                window.requestPermanentDeletion(sheet)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -378,7 +380,26 @@ private struct SheetEditorView: View {
         .background(Color(nsColor: palette.activeLine), in: RoundedRectangle(cornerRadius: 8))
         .padding(.horizontal, 16)
         .padding(.bottom, 16)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityIdentifiers.deletedSheetBanner)
+    }
+
+    private func bannerButton(_ title: String, color: NSColor, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundStyle(Color(nsColor: color))
+                .fixedSize()
+                .padding(.horizontal, 12)
+                .frame(height: 24)
+                .background(Color(nsColor: palette.background), in: RoundedRectangle(cornerRadius: 6))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(Color(nsColor: palette.border), lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
     }
 
     @ViewBuilder

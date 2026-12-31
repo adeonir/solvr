@@ -24,6 +24,7 @@ enum AccessibilityIdentifiers {
     static let deletedSheetRow = "deletedSheetRow"
     static let deletedSheetBanner = "deletedSheetBanner"
     static let recoverButton = "recoverButton"
+    static let deletePermanentlyButton = "deletePermanentlyButton"
     static let updatesTab = "updatesTab"
     static let updatesInstalledVersion = "updatesInstalledVersion"
     static let updatesCheckForUpdatesButton = "updatesCheckForUpdatesButton"
