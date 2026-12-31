@@ -13,7 +13,13 @@ struct TelemetryDestination {
 
     var dsn: String? {
         let isProduction = !isDebugBuild && environment[LaunchData.folderVariable] == nil
-        return isProduction ? Self.productionDSN : environment[Self.dsnVariable]
+        return isProduction ? Self.productionDSN : environment[Self.dsnVariable].flatMap(Self.secure)
+    }
+
+    /// Plain HTTP is accepted only for a receiver on this Mac.
+    private static func secure(_ dsn: String) -> String? {
+        let url = URL(string: dsn)
+        return url?.scheme == "https" || (url?.scheme == "http" && url?.host() == "127.0.0.1") ? dsn : nil
     }
 }
 

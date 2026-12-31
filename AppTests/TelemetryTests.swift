@@ -95,4 +95,14 @@ final class TelemetryTests {
         #expect(TelemetryDestination(isDebugBuild: true, environment: [:]).dsn == nil)
         #expect(TelemetryDestination(isDebugBuild: true, environment: override).dsn == receiver)
     }
+
+    @Test(arguments: [
+        ("http://publickey@sentry.example/42", false),
+        ("https://publickey@sentry.example/42", true)
+    ])
+    func plainHTTPIsRefusedOutsideThisMac(dsn: String, isAccepted: Bool) {
+        let environment = [TelemetryDestination.dsnVariable: dsn]
+
+        #expect(TelemetryDestination(isDebugBuild: true, environment: environment).dsn == (isAccepted ? dsn : nil))
+    }
 }
