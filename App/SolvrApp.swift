@@ -31,7 +31,7 @@ struct SolvrApp: App {
         .commands { MainWindowCommands(access: appDelegate.access, updateModel: appDelegate.updateModel) }
 
         Settings {
-            SettingsTabs(access: appDelegate.access, updateModel: appDelegate.updateModel)
+            SettingsTabs(access: appDelegate.access, updateModel: appDelegate.updateModel, telemetry: appDelegate.telemetry)
                 .onChange(of: modeName, initial: true) { applyAppearance() }
         }
     }

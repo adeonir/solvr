@@ -8,6 +8,7 @@ struct PrecisionSettingsView: View {
     static let globalHotkeyKey = "globalHotkey"
 
     let access: AccessCoordinator
+    let telemetry: TelemetryRecorder
 
     @AppStorage(generalKey, store: LaunchData.current.defaults) private var generalPrecision = PrecisionSetting.generalDefault
     @AppStorage(cryptoKey, store: LaunchData.current.defaults) private var cryptoPrecision = PrecisionSetting.cryptoDefault
@@ -61,6 +62,20 @@ struct PrecisionSettingsView: View {
         .settingsRow()
     }
 
+    private var telemetryRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle("Telemetry", isOn: Binding(
+                get: { telemetry.isEnabled },
+                set: { telemetry.setEnabled($0) }
+            ))
+            .accessibilityIdentifier(AccessibilityIdentifiers.telemetryToggle)
+            Text("Sends crash reports, errors, and usage data.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .settingsRow()
+    }
+
     var body: some View {
         Form {
             Section {
@@ -101,6 +116,11 @@ struct PrecisionSettingsView: View {
                 launchAtLoginRow
             } header: {
                 Text("Access").settingsHeader()
+            }
+            Section {
+                telemetryRow
+            } header: {
+                Text("Privacy").settingsHeader()
             }
         }
         .formStyle(.grouped)

@@ -45,6 +45,19 @@ final class SettingsWindowTests: SolvrUITestCase {
         XCTAssertTrue(version.waitForExistence(timeout: 10))
     }
 
+    func testTelemetryDefaultsOnAndTheSelectionSurvivesRelaunch() {
+        let toggle = telemetryToggle(of: app)
+        XCTAssertTrue(isOn(toggle))
+
+        toggle.click()
+        XCTAssertFalse(isOn(toggle))
+        isolated.relaunch()
+        XCTAssertTrue(mainWindows(of: app).firstMatch.waitForExistence(timeout: 10))
+        openSettings(of: app)
+
+        XCTAssertFalse(isOn(telemetryToggle(of: app)))
+    }
+
     func testTogglingShowInMenuBarShowsAndRemovesTheIconAndKeepsTheWindowTheDockIconAndTheAppMenu() {
         let toggle = showInMenuBarToggle(of: app)
         let icon = app.statusItems.firstMatch

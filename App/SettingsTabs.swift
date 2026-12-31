@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsTabs: View {
     let access: AccessCoordinator
     let updateModel: UpdateModel
+    let telemetry: TelemetryRecorder
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var contentHeights: [SettingsTab: CGFloat] = [:]
@@ -15,7 +16,7 @@ struct SettingsTabs: View {
             get: { access.selectedSettingsTab },
             set: { access.selectedSettingsTab = $0 }
         )) {
-            sized(PrecisionSettingsView(access: access), for: .general)
+            sized(PrecisionSettingsView(access: access, telemetry: telemetry), for: .general)
                 .tabItem { Label("General", systemImage: "gearshape") }
                 .tag(SettingsTab.general)
             sized(AppearanceSettingsView(), for: .appearance)
