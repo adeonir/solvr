@@ -14,6 +14,15 @@ struct TelemetryActionReport: Equatable, Sendable {
 enum TelemetryAction: String, Equatable, Sendable {
     case launch
     case openSheet
+    case createSheet
+    case editSheet
+    case renameSheet
+    case duplicateSheet
+    case moveSheet
+    case deleteSheet
+    case createFolder
+    case deleteFolder
+    case changeSortOrder
 }
 
 @MainActor

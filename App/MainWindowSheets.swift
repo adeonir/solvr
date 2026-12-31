@@ -14,10 +14,19 @@ final class MainWindowSheets {
     private static let confirmedFolderDeletionKey = "confirmedFirstFolderDeletion"
 
     private(set) var sheets: [StoredSheet] = []
-    private(set) var selectedID: UUID?
+    private(set) var selectedID: UUID? {
+        didSet {
+            if selectedID != oldValue {
+                endEditing()
+            }
+        }
+    }
+
     var typedTitle = ""
     var sheetToDelete: StoredSheet?
     var folderToDelete: StoredFolder?
+    @ObservationIgnored var telemetry: TelemetryRecorder?
+    @ObservationIgnored private var hasRecordedEdit = false
     private let store: SheetStore
     private let folderList: FolderList
     private let defaults: UserDefaults
@@ -70,7 +79,9 @@ final class MainWindowSheets {
 
     func open(_ id: UUID) {
         renameOpenSheet()
+        guard id != selectedID else { return }
         selectedID = id
+        telemetry?.record(.openSheet)
     }
 
     func edit(_ text: String) {
@@ -78,11 +89,20 @@ final class MainWindowSheets {
         let old = sheets.remove(at: index)
         sheets.insert(old.changing(updated: Date(), text: text), at: 0)
         autosave.edit(id, text: text)
+        if !hasRecordedEdit, text != old.text {
+            hasRecordedEdit = true
+            telemetry?.record(.editSheet)
+        }
     }
 
     @objc func saveOpenSheet() {
         renameOpenSheet()
         saveText()
+    }
+
+    /// The next change to the text counts as a new edit.
+    func endEditing() {
+        hasRecordedEdit = false
     }
 
     func saveText() {
@@ -101,6 +121,7 @@ final class MainWindowSheets {
             sheets.insert(sheet, at: 0)
             openFolder(of: sheet)
             selectedID = sheet.id
+            telemetry?.record(.createSheet)
         } catch {
             logger.error("Could not create sheet: \(error.localizedDescription)")
         }
@@ -116,6 +137,7 @@ final class MainWindowSheets {
         guard let id = selectedID, let sheet = sheets.first(where: { $0.id == id }), typedTitle != sheet.title else { return }
         do {
             sheets = try SheetActions(store: store).rename(id, title: typedTitle, sheets: sheets)
+            telemetry?.record(.renameSheet)
         } catch {
             typedTitle = sheet.title
             logger.error("Could not rename sheet: \(error.localizedDescription)")
@@ -129,6 +151,7 @@ final class MainWindowSheets {
             sheets = result.sheets
             openFolder(of: result.copy)
             selectedID = result.copy.id
+            telemetry?.record(.duplicateSheet)
         } catch {
             logger.error("Could not duplicate sheet: \(error.localizedDescription)")
         }
@@ -144,6 +167,7 @@ final class MainWindowSheets {
         autosave.flush()
         do {
             sheets = try SheetActions(store: store).move(id, to: folderID, sheets: sheets)
+            telemetry?.record(.moveSheet)
         } catch {
             logger.error("Could not move sheet: \(error.localizedDescription)")
         }
@@ -171,6 +195,7 @@ final class MainWindowSheets {
         autosave.flush()
         do {
             try store.delete(sheet.id)
+            telemetry?.record(.deleteSheet)
             defaults.set(true, forKey: Self.confirmedSheetDeletionKey)
             let next = SheetActions.sheetToOpen(afterDeleting: sheet.id, from: sheets, of: folderList.folders)
             sheets.remove(at: index)
