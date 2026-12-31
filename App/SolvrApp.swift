@@ -46,7 +46,6 @@ private struct Palette: Equatable {
     let error: NSColor
     let caret: NSColor
     let sidebar: NSColor
-    let sidebarSelection: NSColor
     let tertiaryText: NSColor
     let secondaryText: NSColor
     let activeLine: NSColor
@@ -69,7 +68,6 @@ private struct Palette: Equatable {
         error = color(theme.error)
         caret = color(theme.caret)
         sidebar = color(theme.sidebar)
-        sidebarSelection = color(theme.sidebarSelection)
         tertiaryText = color(theme.tertiaryText)
         secondaryText = color(theme.secondaryText)
         activeLine = color(theme.activeLine)
@@ -154,8 +152,8 @@ private struct SheetEditorView: View {
             }
         }
         .frame(minWidth: 500, minHeight: 300)
-        .background(Color(nsColor: palette.sidebar).ignoresSafeArea())
-        .background(WindowChrome(background: palette.sidebar))
+        .background(Color(nsColor: palette.background).ignoresSafeArea())
+        .background(WindowChrome(background: palette.background))
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .toolbar(removing: .title)
         .ignoresSafeArea(.container, edges: .top)
@@ -239,7 +237,7 @@ private struct SheetEditorView: View {
             }
         }
         .frame(maxHeight: .infinity)
-        .background(Color(nsColor: palette.background))
+        .background(Color(nsColor: palette.sidebar))
     }
 
     private static let minimumDropStripHeight: CGFloat = 40
@@ -268,7 +266,7 @@ private struct SheetEditorView: View {
                 color: Color(nsColor: palette.secondaryText),
                 fieldColors: FolderNameField.Colors(
                     text: Color(nsColor: palette.text),
-                    background: Color(nsColor: palette.sidebar),
+                    background: Color(nsColor: palette.background),
                     border: Color(nsColor: palette.border)
                 ),
                 isOpen: isOpen,
