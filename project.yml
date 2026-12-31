@@ -82,16 +82,36 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.adeonir.labs.Solvr
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_OBJC_BRIDGING_HEADER: App/CrashSignals.h
         MARKETING_VERSION: "0.1.2"
         CURRENT_PROJECT_VERSION: "2"
+
+  CrashHelper:
+    type: tool
+    platform: macOS
+    sources:
+      - AppTests/CrashHelper
+      - App/Telemetry.swift
+      - App/CrashDiagnostics.swift
+      - App/CrashSignals.h
+      - App/CrashSignals.c
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.adeonir.labs.CrashHelper
+        SWIFT_OBJC_BRIDGING_HEADER: App/CrashSignals.h
 
   AppTests:
     type: bundle.unit-test
     platform: macOS
     sources:
-      - AppTests
+      - path: AppTests
+        excludes:
+          - CrashHelper
     dependencies:
       - target: Solvr
+      - target: CrashHelper
+        embed: false
+        link: false
       - target: Core
         embed: false
     settings:

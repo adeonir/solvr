@@ -49,7 +49,11 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var updateModel = UpdateModel(updater: Self.makeUpdater())
     private(set) lazy var telemetry = TelemetryRecorder(
         defaults: LaunchData.current.defaults,
-        transport: Self.makeTelemetryTransport()
+        transport: Self.makeTelemetryTransport(),
+        crashes: CrashDiagnostics(
+            folder: LaunchData.current.folder.appending(path: "Crashes", directoryHint: .isDirectory),
+            solvrVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        )
     )
 
     private static var isDebugBuild: Bool {
@@ -88,6 +92,10 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
         menuBarIcon.coordinator = coordinator
         return coordinator
     }()
+
+    func applicationWillFinishLaunching(_: Notification) {
+        telemetry.startCrashReporting()
+    }
 
     func applicationDidFinishLaunching(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)

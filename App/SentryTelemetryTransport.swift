@@ -51,9 +51,17 @@ final class SentryTelemetryTransport: TelemetryTransport {
     }
 
     func send(_ report: TelemetryActionReport) async throws {
+        try await post(envelope(for: report))
+    }
+
+    func send(_ report: TelemetryCrashReport) async throws {
+        try await post(envelope(for: report))
+    }
+
+    private func post(_ envelope: Data) async throws {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
-        request.httpBody = try envelope(for: report)
+        request.httpBody = envelope
         request.setValue("application/x-sentry-envelope", forHTTPHeaderField: "Content-Type")
         request.setValue(
             "Sentry sentry_version=7,sentry_client=solvr/1,sentry_key=\(publicKey)",
@@ -86,6 +94,30 @@ final class SentryTelemetryTransport: TelemetryTransport {
             "item_count": 1,
             "content_type": "application/vnd.sentry.items.log+json"
         ]
+        return try envelope(item: item, payload: payload)
+    }
+
+    private func envelope(for report: TelemetryCrashReport) throws -> Data {
+        var exception: [String: Any] = ["type": report.failure.rawValue]
+        if !report.frames.isEmpty {
+            // Sentry reads frames from the outermost call to the crash. The offset takes the place of the
+            // function name because Sentry requires one and groups crashes by it.
+            exception["stacktrace"] = ["frames": report.frames.reversed().map {
+                ["module": $0.module, "function": "0x" + String($0.offset, radix: 16)]
+            }]
+        }
+        let payload: [String: Any] = [
+            "level": "fatal",
+            "release": report.solvrVersion,
+            "contexts": ["os": ["name": "macOS", "version": report.macOSVersion]],
+            "exception": ["values": [exception]],
+            // Tells Sentry not to infer the IP address of the user from the connection.
+            "sdk": ["name": "solvr", "version": "1", "settings": ["infer_ip": "never"]]
+        ]
+        return try envelope(item: ["type": "event"], payload: payload)
+    }
+
+    private func envelope(item: [String: Any], payload: [String: Any]) throws -> Data {
         let lines = try [[:], item, payload].map {
             try JSONSerialization.data(withJSONObject: $0, options: .sortedKeys)
         }
