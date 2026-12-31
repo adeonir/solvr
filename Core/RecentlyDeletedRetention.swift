@@ -8,4 +8,11 @@ public enum RecentlyDeletedRetention {
     public static func isExpired(deletedAt: Date, now: Date) -> Bool {
         now >= deletedAt.addingTimeInterval(duration)
     }
+
+    /// The days until the deadline, with a started day counted whole. A sheet past its deadline, which
+    /// stays only when its removal failed, has none.
+    public static func daysLeft(deletedAt: Date, now: Date) -> Int {
+        let remaining = deletedAt.addingTimeInterval(duration).timeIntervalSince(now)
+        return max(0, Int((remaining / (24 * 60 * 60)).rounded(.up)))
+    }
 }

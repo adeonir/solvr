@@ -23,4 +23,12 @@ struct SheetStampTests {
 
         #expect(SheetStamp.text(for: noon) == "12:34")
     }
+
+    @Test(arguments: [(0, "30 days left"), (18, "12 days left"), (29, "1 day left")])
+    func aDeletedSheetShowsTheTimeUntilItsPermanentDeletion(daysSinceDeletion: Int, stamp: String) {
+        let deletedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        let now = deletedAt.addingTimeInterval(TimeInterval(daysSinceDeletion) * 24 * 3600)
+
+        #expect(SheetStamp.timeLeft(deletedAt: deletedAt, now: now) == stamp)
+    }
 }

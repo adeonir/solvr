@@ -126,12 +126,17 @@ private struct SheetEditorView: View {
                     }
                     .accessibilityIdentifier(AccessibilityIdentifiers.newFolderButton)
                     HeaderButton(title: "New Sheet", systemImage: "square.and.pencil", color: Color(nsColor: palette.secondaryText), action: window.createSheetBesideOpenSheet)
+                    if let deleted = window.selectedDeletedSheet {
+                        HeaderMenu(title: "More", systemImage: "ellipsis.circle", color: Color(nsColor: palette.secondaryText)) {
+                            deletedSheetActions(deleted)
+                        }
+                        .accessibilityIdentifier(AccessibilityIdentifiers.deletedSheetMenu)
+                    }
                 }
                 .padding(.leading, 8)
                 .padding(.trailing, 10)
                 .frame(height: MainWindowLayout.titleBarHeight)
                 if let deleted = window.selectedDeletedSheet {
-                    deletedSheetBanner(deleted)
                     Text(deleted.title)
                         .font(.system(size: 22, weight: .bold))
                         .foregroundStyle(Color(nsColor: palette.text))
@@ -332,81 +337,28 @@ private struct SheetEditorView: View {
         Button {
             window.openDeleted(sheet.id)
         } label: {
-            sheetRowLabel(sheet, date: sheet.deletedAt ?? sheet.updated, isSelected: window.selectedDeletedID == sheet.id)
+            let deletedAt = sheet.deletedAt ?? sheet.updated
+            // One second past each full day, so rounding never leaves the previous count on the row.
+            TimelineView(.periodic(from: deletedAt.addingTimeInterval(1), by: 24 * 60 * 60)) { timeline in
+                sheetRowLabel(
+                    sheet,
+                    stamp: SheetStamp.timeLeft(deletedAt: deletedAt, now: timeline.date),
+                    isSelected: window.selectedDeletedID == sheet.id
+                )
+            }
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(AccessibilityIdentifiers.deletedSheetRow)
         .contextMenu {
-            Button("Recover") { window.recover(sheet) }
-            Button("Delete Permanently", role: .destructive) { window.requestPermanentDeletion(sheet) }
+            deletedSheetActions(sheet)
         }
-    }
-
-    /// The buttons sit side by side next to the text while it keeps a readable width. A narrow window
-    /// puts them below the text, one above the other.
-    private func deletedSheetBanner(_ sheet: StoredSheet) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: 8) {
-                bannerText
-                    .frame(minWidth: Self.minimumBannerTextWidth, idealWidth: Self.minimumBannerTextWidth, maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 8) {
-                    bannerButtons(sheet)
-                }
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                bannerText
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                bannerButtons(sheet)
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .frame(minHeight: 40)
-        // The editor below takes the height that is left, so the banner keeps its own.
-        .fixedSize(horizontal: false, vertical: true)
-        .background(Color(nsColor: palette.activeLine), in: RoundedRectangle(cornerRadius: 8))
-        .padding(.horizontal, 16)
-        .padding(.bottom, 16)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityIdentifiers.deletedSheetBanner)
-    }
-
-    /// The narrowest column in which the banner text still reads beside the buttons.
-    private static let minimumBannerTextWidth: CGFloat = 100
-
-    private var bannerText: some View {
-        Text("This sheet is in Recently Deleted. It is removed permanently after 30 days.")
-            .font(.system(size: 12))
-            .foregroundStyle(Color(nsColor: palette.secondaryText))
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder
-    private func bannerButtons(_ sheet: StoredSheet) -> some View {
-        bannerButton("Recover", color: palette.text, identifier: AccessibilityIdentifiers.recoverButton) {
-            window.recover(sheet)
-        }
-        bannerButton("Delete Permanently", color: palette.error, identifier: AccessibilityIdentifiers.deletePermanentlyButton) {
-            window.requestPermanentDeletion(sheet)
-        }
-    }
-
-    private func bannerButton(_ title: String, color: NSColor, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 12))
-                .foregroundStyle(Color(nsColor: color))
-                .fixedSize()
-                .padding(.horizontal, 12)
-                .frame(height: 24)
-                .background(Color(nsColor: palette.background), in: RoundedRectangle(cornerRadius: 6))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(Color(nsColor: palette.border), lineWidth: 1)
-                )
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(identifier)
+    private func deletedSheetActions(_ sheet: StoredSheet) -> some View {
+        Button("Recover") { window.recover(sheet) }
+        Divider()
+        Button("Delete Permanently…", role: .destructive) { window.requestPermanentDeletion(sheet) }
     }
 
     @ViewBuilder
@@ -448,7 +400,7 @@ private struct SheetEditorView: View {
         Button {
             window.open(sheet.id)
         } label: {
-            sheetRowLabel(sheet, date: sheet.updated, isSelected: window.selectedDeletedID == nil && window.selectedID == sheet.id)
+            sheetRowLabel(sheet, stamp: SheetStamp.text(for: sheet.updated), isSelected: window.selectedDeletedID == nil && window.selectedID == sheet.id)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(AccessibilityIdentifiers.sheetRow)
@@ -461,7 +413,7 @@ private struct SheetEditorView: View {
         }
     }
 
-    private func sheetRowLabel(_ sheet: StoredSheet, date: Date, isSelected: Bool) -> some View {
+    private func sheetRowLabel(_ sheet: StoredSheet, stamp: String, isSelected: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(sheet.title)
@@ -469,9 +421,11 @@ private struct SheetEditorView: View {
                     .foregroundStyle(Color(nsColor: palette.text))
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                Text(SheetStamp.text(for: date))
+                Text(stamp)
                     .font(.system(size: 11))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize()
                     .foregroundStyle(Color(nsColor: palette.tertiaryText))
             }
             Text(Self.preview(of: sheet.text))
@@ -726,21 +680,6 @@ private struct SheetTotalView: View {
     }
 }
 
-private struct SheetLineResult: Equatable {
-    let text: String
-    let isError: Bool
-
-    init(_ result: ExpressionResult) {
-        if let diagnostic = result.diagnostic {
-            text = diagnostic.message
-            isError = true
-        } else {
-            text = result.display ?? ""
-            isError = false
-        }
-    }
-}
-
 private struct Metrics {
     static let sidePadding: CGFloat = 24
     static let columnGap: CGFloat = 16
@@ -752,6 +691,7 @@ private struct Metrics {
     let headingIsSynthetic: Bool
     let lineHeight: CGFloat
     let numberColumn: CGFloat
+    let errorIcon: NSImage
 
     init(typography: SheetTypography) {
         let selection = SheetFonts.selection(for: typography.family, in: InstalledFonts.faces)
@@ -761,6 +701,8 @@ private struct Metrics {
         headingIsSynthetic = selection?.isHeadingSynthetic ?? false
         lineHeight = typography.lineHeightInPixels
         numberColumn = ("000" as NSString).size(withAttributes: [.font: font]).width
+        errorIcon = NSImage(systemSymbolName: "exclamationmark.circle", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: typography.textSize, weight: .regular)) ?? NSImage()
     }
 
     private static func font(_ name: String?, size: Double, weight: NSFont.Weight) -> NSFont {
@@ -868,6 +810,27 @@ private struct SheetTextView: NSViewRepresentable {
     }
 }
 
+/// Stands in the results column beside a line that depends on an error.
+private final class ErrorIconView: NSImageView {
+    init() {
+        super.init(frame: .zero)
+        let message = Diagnostic.dependsOnError.message
+        toolTip = message
+        setAccessibilityLabel(message)
+        setAccessibilityIdentifier(AccessibilityIdentifiers.dependentErrorIcon)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    /// The page handles a click on the icon the same way as a click on a result.
+    override func hitTest(_: NSPoint) -> NSView? {
+        nil
+    }
+}
+
 private final class ShortcutTextView: FocusReportingTextView {
     var onCommentShortcut: ((ShortcutTextView) -> Void)?
     private var metrics = Metrics(typography: .default)
@@ -903,7 +866,13 @@ private final class ShortcutTextView: FocusReportingTextView {
 
     private var resultsReserve: CGFloat {
         let widest = lineResults
-            .map { ($0.text as NSString).size(withAttributes: [.font: metrics.font]).width }
+            .map { result in
+                switch result {
+                case .none: 0
+                case let .value(text), let .error(text): (text as NSString).size(withAttributes: [.font: metrics.font]).width
+                case .dependsOnError: metrics.errorIcon.size.width
+                }
+            }
             .max() ?? 0
         return widest > 0 ? widest + Metrics.columnGap : 0
     }
@@ -989,6 +958,40 @@ private final class ShortcutTextView: FocusReportingTextView {
         if textContainer?.size.width != width {
             textContainer?.size = NSSize(width: width, height: .greatestFiniteMagnitude)
         }
+        placeErrorIcons()
+    }
+
+    private var errorIcons: [ErrorIconView] = []
+
+    /// A text view reports only its text to assistive apps, so the icons are added here.
+    override func accessibilityChildren() -> [Any]? {
+        (super.accessibilityChildren() ?? []) + NSAccessibility.unignoredChildren(from: errorIcons)
+    }
+
+    private func placeErrorIcons() {
+        let indexes = lineResults.indices.filter { lineResults[$0] == .dependsOnError }
+        guard !indexes.isEmpty || !errorIcons.isEmpty, let layoutManager else { return }
+        let lines = lineFragments(layoutManager)
+        let rects = indexes.filter { $0 < lines.count }.map { lines[$0].rect }
+        while errorIcons.count > rects.count {
+            errorIcons.removeLast().removeFromSuperview()
+        }
+        while errorIcons.count < rects.count {
+            let icon = ErrorIconView()
+            addSubview(icon)
+            errorIcons.append(icon)
+        }
+        let size = metrics.errorIcon.size
+        for (icon, rect) in zip(errorIcons, rects) {
+            icon.image = metrics.errorIcon
+            icon.contentTintColor = palette.error
+            icon.frame = NSRect(
+                x: bounds.width - Metrics.sidePadding - size.width,
+                y: rect.minY + (metrics.lineHeight - size.height) / 2,
+                width: size.width,
+                height: size.height
+            )
+        }
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -1068,13 +1071,23 @@ private final class ShortcutTextView: FocusReportingTextView {
             )
             let baseline = line.rect.minY + Self.centeredBaseline(for: metrics.font, lineHeight: metrics.lineHeight)
 
-            guard index < lineResults.count, !lineResults[index].text.isEmpty else { continue }
-            let result = lineResults[index]
+            guard index < lineResults.count else { continue }
+            let resultText: NSString
+            let resultColor: NSColor
+            switch lineResults[index] {
+            case .none, .dependsOnError:
+                continue
+            case let .value(text):
+                resultText = text as NSString
+                resultColor = palette.result
+            case let .error(text):
+                resultText = text as NSString
+                resultColor = palette.error
+            }
             let resultAttributes: [NSAttributedString.Key: Any] = [
                 .font: metrics.font,
-                .foregroundColor: result.isError ? palette.error : palette.result
+                .foregroundColor: resultColor
             ]
-            let resultText = result.text as NSString
             let resultSize = resultText.size(withAttributes: resultAttributes)
             resultText.draw(
                 with: NSRect(
