@@ -17,7 +17,11 @@ private final class UsageProbe {
         receiver = try LocalSentryReceiver()
         let port = try await receiver.start()
         let transport = try #require(SentryTelemetryTransport(dsn: "http://publickey@127.0.0.1:\(port)/42"))
-        recorder = TelemetryRecorder(defaults: data.defaults, transport: transport)
+        recorder = TelemetryRecorder(
+            defaults: data.defaults,
+            transport: transport,
+            pendingReports: data.root.appending(path: "Telemetry", directoryHint: .isDirectory)
+        )
     }
 
     func remove() {
@@ -26,19 +30,24 @@ private final class UsageProbe {
     }
 
     func launch() -> (window: MainWindowSheets, folderList: Solvr.FolderList) {
-        let launched = data.launch()
-        launched.window.telemetry = recorder
-        launched.folderList.telemetry = recorder
-        return launched
+        data.launch(telemetry: recorder)
+    }
+
+    private func isFailureReport(_ request: ReceivedHTTPRequest) throws -> Bool {
+        let header = try #require(request.body.split(separator: 0x0A).dropFirst().first)
+        let item = try #require(try JSONSerialization.jsonObject(with: header) as? [String: Any])
+        return item["type"] as? String == "event"
     }
 
     /// The actions recorded so far, in session order. A last action of its own shows that no other one precedes it.
     func actions(_ count: Int) async throws -> [String] {
         recorder.record(.launch)
         var logs: [(ordinal: Int, body: String)] = []
-        for _ in 0 ... count {
+        while logs.count <= count {
             let request = try await receiver.nextRequest()
             bodies += String(decoding: request.body, as: UTF8.self)
+            // Failure reports share the receiver and are not usage.
+            if try isFailureReport(request) { continue }
             let line = try #require(request.body.split(separator: 0x0A).last)
             let payload = try #require(try JSONSerialization.jsonObject(with: line) as? [String: Any])
             let log = try #require((payload["items"] as? [[String: Any]])?.first)

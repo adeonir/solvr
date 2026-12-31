@@ -11,7 +11,7 @@ Solvr is a beautiful text calculator for Mac. It combines a calculation language
 - `App/` — the `Solvr` app target: SwiftUI views, AppKit wrappers, and app-owned coordination
 - `Core/` — the `Core` framework target: evaluator, sheet model, and app-independent services
 - `CoreTests/` — tests for `Core`
-- `AppTests/` — app-hosted tests for `Solvr`
+- `AppTests/` — app-hosted tests for `Solvr`; `AppTests/CrashHelper/` is a command-line tool that crashes on request for the crash report tests
 - `UITests/` — UI tests for `Solvr`, run against the built app with XCUITest
 - `PRODUCT.md` — the product register: purpose, users, brand personality, design principles
 - `DESIGN.md` — the visual identity: colors, type, shapes, and component looks

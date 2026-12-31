@@ -26,7 +26,7 @@ final class UpdateModel: UpdaterDelegate {
     @ObservationIgnored private var pendingCheck = false
     @ObservationIgnored private var isRestarting = false
 
-    init(updater: Updater) {
+    init(updater: Updater, telemetry: TelemetryRecorder? = nil) {
         self.updater = updater
         installedVersion = updater.installedVersion
         isAutomaticUpdatesOn = updater.isAutomaticUpdatesOn
@@ -37,6 +37,7 @@ final class UpdateModel: UpdaterDelegate {
             try updater.start()
         } catch {
             logger.error("Could not start the updater: \(error.localizedDescription, privacy: .public)")
+            telemetry?.recordFailure(of: .startUpdater, category: .systemRefused)
             isEnabled = false
         }
     }

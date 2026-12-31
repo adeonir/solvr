@@ -23,7 +23,7 @@ struct SolvrApp: App {
         let _ = appDelegate.access.openSettings = { openSettings() }
 
         Window("Solvr", id: SceneMainWindowPresentation.sceneID) {
-            SheetEditorView(access: appDelegate.access, telemetry: appDelegate.telemetry)
+            SheetEditorView(access: appDelegate.access)
                 .background(MainWindowTracker(coordinator: appDelegate.access))
                 .onChange(of: modeName, initial: true) { applyAppearance() }
         }
@@ -81,7 +81,6 @@ private struct Palette: Equatable {
 @MainActor
 private struct SheetEditorView: View {
     let access: AccessCoordinator
-    let telemetry: TelemetryRecorder
     private let exchangeRates = ApplicationExchangeRates.shared.service
     private let cityTimeZones = ApplicationCityTimeZones.shared.service
     @State private var coordinator = SheetRefreshCoordinator()
@@ -100,7 +99,8 @@ private struct SheetEditorView: View {
         store: SheetStore(folder: LaunchData.current.folder.appending(path: "Sheets", directoryHint: .isDirectory)),
         folderList: .shared,
         defaults: LaunchData.current.defaults,
-        saveTimer: AppSaveTimer()
+        saveTimer: AppSaveTimer(),
+        telemetry: SolvrApplicationDelegate.telemetry
     )
     @State private var isNamingFolder = false
     @State private var foldersHeight: CGFloat = 0
@@ -186,8 +186,6 @@ private struct SheetEditorView: View {
             if family != fontFamily {
                 fontFamily = family
             }
-            window.telemetry = telemetry
-            folderList.telemetry = telemetry
             window.load()
             showSelectedSheet()
             access.mainWindowContentAppeared(createSheet: createSheetUnlessADialogIsOpen)
