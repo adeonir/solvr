@@ -4,28 +4,23 @@ import Foundation
 @testable import Solvr
 import Testing
 
-/// A window whose usage reaches a local receiver through the production transport.
+/// A window whose usage is recorded in memory.
 @MainActor
 private final class UsageProbe {
     let data: TestData
-    let receiver: LocalSentryReceiver
     let recorder: TelemetryRecorder
-    private(set) var bodies = ""
+    private let service = RecordedTelemetry()
 
-    init() async throws {
+    init() throws {
         data = try TestData()
-        receiver = try LocalSentryReceiver()
-        let port = try await receiver.start()
-        let transport = try #require(SentryTelemetryTransport(dsn: "http://publickey@127.0.0.1:\(port)/42"))
         recorder = TelemetryRecorder(
             defaults: data.defaults,
-            transport: transport,
-            pendingReports: data.root.appending(path: "Telemetry", directoryHint: .isDirectory)
+            service: service,
+            externalFailures: data.root.appending(path: "Telemetry", directoryHint: .isDirectory)
         )
     }
 
     func remove() {
-        receiver.stop()
         data.remove()
     }
 
@@ -33,44 +28,21 @@ private final class UsageProbe {
         data.launch(telemetry: recorder)
     }
 
-    private func isFailureReport(_ request: ReceivedHTTPRequest) throws -> Bool {
-        let header = try #require(request.body.split(separator: 0x0A).dropFirst().first)
-        let item = try #require(try JSONSerialization.jsonObject(with: header) as? [String: Any])
-        return item["type"] as? String == "event"
-    }
-
-    /// The actions recorded so far, in session order. A last action of its own shows that no other one precedes it.
-    func actions(_ count: Int) async throws -> [String] {
-        recorder.record(.launch)
-        var logs: [(ordinal: Int, body: String)] = []
-        while logs.count <= count {
-            let request = try await receiver.nextRequest()
-            bodies += String(decoding: request.body, as: UTF8.self)
-            // Failure reports share the receiver and are not usage.
-            if try isFailureReport(request) { continue }
-            let line = try #require(request.body.split(separator: 0x0A).last)
-            let payload = try #require(try JSONSerialization.jsonObject(with: line) as? [String: Any])
-            let log = try #require((payload["items"] as? [[String: Any]])?.first)
-            let attributes = try #require(log["attributes"] as? [String: [String: Any]])
-            try logs.append((#require(attributes["ordinal"]?["value"] as? Int), #require(log["body"] as? String)))
-        }
-        logs.sort { $0.ordinal < $1.ordinal }
-        #expect(logs.map(\.ordinal) == Array(1 ... count + 1))
-        #expect(logs.last?.body == "launch")
-        return logs.dropLast().map(\.body)
+    var actions: [TelemetryAction] {
+        #expect(service.actionReports.map(\.ordinal) == Array(1 ..< service.actionReports.count + 1))
+        return service.actions
     }
 }
 
 @MainActor
-@Suite(.serialized)
 struct UsageTelemetryTests {
     private func select(_ id: UUID, in window: MainWindowSheets) {
         window.open(id)
         _ = window.showSelectedSheet()
     }
 
-    @Test func eachSheetActionIsRecordedOnceInOrder() async throws {
-        let probe = try await UsageProbe()
+    @Test func eachSheetActionIsRecordedOnceInOrder() throws {
+        let probe = try UsageProbe()
         defer { probe.remove() }
         let budgets = try probe.data.folders.create(name: "Budgets")
         let rent = try probe.data.sheet("Rent", day: 1)
@@ -93,18 +65,14 @@ struct UsageTelemetryTests {
         window.typedTitle = "July"
         select(notes.id, in: window)
 
-        let actions = try await probe.actions(9)
-        #expect(actions == [
-            "openSheet", "createSheet", "renameSheet", "duplicateSheet", "moveSheet", "deleteSheet",
-            "openSheet", "renameSheet", "openSheet"
+        #expect(probe.actions == [
+            .openSheet, .createSheet, .renameSheet, .duplicateSheet, .moveSheet, .deleteSheet,
+            .openSheet, .renameSheet, .openSheet
         ])
-        for name in ["Budgets", "Rent", "Notes", "June", "July"] {
-            #expect(!probe.bodies.contains(name))
-        }
     }
 
-    @Test func droppingASheetOnAFolderRecordsOneMove() async throws {
-        let probe = try await UsageProbe()
+    @Test func droppingASheetOnAFolderRecordsOneMove() throws {
+        let probe = try UsageProbe()
         defer { probe.remove() }
         let budgets = try probe.data.folders.create(name: "Budgets")
         let rent = try probe.data.sheet("Rent")
@@ -113,22 +81,22 @@ struct UsageTelemetryTests {
         window.drop([.sheet(rent.id)], into: budgets.id)
         window.drop([.sheet(rent.id)], into: budgets.id)
 
-        #expect(try await probe.actions(1) == ["moveSheet"])
+        #expect(probe.actions == [.moveSheet])
     }
 
-    @Test func deletingTheOnlySheetRecordsNothingForItsReplacement() async throws {
-        let probe = try await UsageProbe()
+    @Test func deletingTheOnlySheetRecordsNothingForItsReplacement() throws {
+        let probe = try UsageProbe()
         defer { probe.remove() }
         let rent = try probe.data.sheet("Rent")
         let (window, _) = probe.launch()
 
         window.delete(rent)
 
-        #expect(try await probe.actions(1) == ["deleteSheet"])
+        #expect(probe.actions == [.deleteSheet])
     }
 
-    @Test func creatingAndDeletingAFolderAreRecordedOnceEachWithoutItsSheets() async throws {
-        let probe = try await UsageProbe()
+    @Test func creatingAndDeletingAFolderAreRecordedOnceEachWithoutItsSheets() throws {
+        let probe = try UsageProbe()
         defer { probe.remove() }
         let budgets = try probe.data.folders.create(name: "Budgets")
         try probe.data.sheet("Rent", in: budgets, day: 1)
@@ -138,11 +106,11 @@ struct UsageTelemetryTests {
         folderList.create(name: "Trips")
         window.delete(budgets)
 
-        #expect(try await probe.actions(2) == ["createFolder", "deleteFolder"])
+        #expect(probe.actions == [.createFolder, .deleteFolder])
     }
 
-    @Test func eachChangeOfSortOrderIsRecordedOnce() async throws {
-        let probe = try await UsageProbe()
+    @Test func eachChangeOfSortOrderIsRecordedOnce() throws {
+        let probe = try UsageProbe()
         defer { probe.remove() }
         let (window, folderList) = probe.launch()
 
@@ -151,11 +119,11 @@ struct UsageTelemetryTests {
         folderList.choose(.lastEdited, sheets: window.sheets)
         folderList.choose(.alphabetical, sheets: window.sheets)
 
-        #expect(try await probe.actions(2) == ["changeSortOrder", "changeSortOrder"])
+        #expect(probe.actions == [.changeSortOrder, .changeSortOrder])
     }
 
-    @Test func continuousEditingCountsOnce() async throws {
-        let probe = try await UsageProbe()
+    @Test func continuousEditingCountsOnce() throws {
+        let probe = try UsageProbe()
         defer { probe.remove() }
         try probe.data.sheet("Rent")
         let (window, _) = probe.launch()
@@ -167,12 +135,11 @@ struct UsageTelemetryTests {
         window.saveOpenSheet()
         window.edit("1234")
 
-        #expect(try await probe.actions(1) == ["editSheet"])
-        #expect(!probe.bodies.contains("1234"))
+        #expect(probe.actions == [.editSheet])
     }
 
-    @Test func editingCountsAgainAfterTheEditorLosesFocusOrTheSelectedSheetChanges() async throws {
-        let probe = try await UsageProbe()
+    @Test func editingCountsAgainAfterTheEditorLosesFocusOrTheSelectedSheetChanges() throws {
+        let probe = try UsageProbe()
         defer { probe.remove() }
         let rent = try probe.data.sheet("Rent", day: 1)
         let notes = try probe.data.sheet("Notes", day: 2)
@@ -185,22 +152,22 @@ struct UsageTelemetryTests {
         select(notes.id, in: window)
         window.edit("3")
 
-        #expect(try await probe.actions(5) == ["editSheet", "editSheet", "openSheet", "openSheet", "editSheet"])
+        #expect(probe.actions == [.editSheet, .editSheet, .openSheet, .openSheet, .editSheet])
     }
 
-    @Test func anEditThatChangesNoTextCountsNothing() async throws {
-        let probe = try await UsageProbe()
+    @Test func anEditThatChangesNoTextCountsNothing() throws {
+        let probe = try UsageProbe()
         defer { probe.remove() }
         try probe.data.sheet("Rent")
         let (window, _) = probe.launch()
 
         window.edit("")
 
-        #expect(try await probe.actions(0) == [])
+        #expect(probe.actions == [])
     }
 
-    @Test func automaticSelectionCancelledActionsAndRecalculationRecordNothing() async throws {
-        let probe = try await UsageProbe()
+    @Test func automaticSelectionCancelledActionsAndRecalculationRecordNothing() throws {
+        let probe = try UsageProbe()
         defer { probe.remove() }
         let budgets = try probe.data.folders.create(name: "Budgets")
         let rent = try probe.data.sheet("Rent", in: budgets)
@@ -217,11 +184,11 @@ struct UsageTelemetryTests {
         window.drop([.sheet(rent.id)], into: budgets.id)
         folderList.toggle(budgets.id)
 
-        #expect(try await probe.actions(0) == [])
+        #expect(probe.actions == [])
     }
 
-    @Test func failedSheetActionsRecordNothing() async throws {
-        let probe = try await UsageProbe()
+    @Test func failedSheetActionsRecordNothing() throws {
+        let probe = try UsageProbe()
         defer { probe.remove() }
         let rent = try probe.data.sheet("Rent")
         let (window, _) = probe.launch()
@@ -235,11 +202,11 @@ struct UsageTelemetryTests {
         window.move(rent.id, to: UUID())
         window.delete(rent)
 
-        #expect(try await probe.actions(0) == [])
+        #expect(probe.actions == [])
     }
 
-    @Test func failedCreationsAndFolderDeletionRecordNothing() async throws {
-        let probe = try await UsageProbe()
+    @Test func failedCreationsAndFolderDeletionRecordNothing() throws {
+        let probe = try UsageProbe()
         defer { probe.remove() }
         try probe.data.sheet("Rent")
         let budgets = try probe.data.folders.create(name: "Budgets")
@@ -251,11 +218,11 @@ struct UsageTelemetryTests {
         try probe.data.blockSheetFolder()
         window.createSheet(in: nil)
 
-        #expect(try await probe.actions(0) == [])
+        #expect(probe.actions == [])
     }
 
-    @Test func actionsWhileDisabledNeverAppearAfterReactivation() async throws {
-        let probe = try await UsageProbe()
+    @Test func actionsWhileDisabledNeverAppearAfterReactivation() throws {
+        let probe = try UsageProbe()
         defer { probe.remove() }
         try probe.data.sheet("Rent")
         let (window, folderList) = probe.launch()
@@ -270,7 +237,7 @@ struct UsageTelemetryTests {
         window.edit("23")
         folderList.create(name: "Trips")
 
-        #expect(try await probe.actions(1) == ["createFolder"])
+        #expect(probe.actions == [.createFolder])
     }
 
     @Test func theEditorReportsThatItLostFocus() {

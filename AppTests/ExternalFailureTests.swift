@@ -6,8 +6,6 @@ import Testing
 @MainActor
 @Suite(.serialized)
 final class ExternalFailureTests {
-    private static let failure = "500 Internal Server Error"
-
     private let suiteName = "dev.adeonir.labs.AppTests.ExternalFailure.\(UUID().uuidString)"
     private let defaults: UserDefaults
     private let folder = FileManager.default.temporaryDirectory
@@ -17,25 +15,23 @@ final class ExternalFailureTests {
     /// 2026-12-30 15:00:00 UTC
     private let hourEnd = Date(timeIntervalSince1970: 1_798_642_800)
     private let clock: ManualTelemetryClock
-    private let receiver: LocalSentryReceiver
+    private let service = RecordedTelemetry()
     private var recorder: TelemetryRecorder?
 
     init() throws {
         defaults = try #require(UserDefaults(suiteName: suiteName))
         clock = ManualTelemetryClock(now: start)
-        receiver = try LocalSentryReceiver()
     }
 
     deinit {
-        receiver.stop()
         UserDefaults.standard.removePersistentDomain(forName: suiteName)
         try? FileManager.default.removeItem(at: folder)
     }
 
     private struct Total: Hashable {
-        let source: String
-        let reason: String
-        let count: String
+        let source: ExternalServiceFailure.Source
+        let reason: ExternalServiceFailure.Reason
+        let count: Int
         let hour: Date
     }
 
@@ -43,28 +39,15 @@ final class ExternalFailureTests {
         (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
     }
 
-    private func launch(port: UInt16) throws {
+    private func launch() {
         recorder = nil
-        let transport = try #require(SentryTelemetryTransport(dsn: "http://publickey@127.0.0.1:\(port)/42"))
-        recorder = TelemetryRecorder(defaults: defaults, transport: transport, pendingReports: folder, clock: clock)
-        recorder?.start()
+        recorder = TelemetryRecorder(defaults: defaults, service: service, externalFailures: folder, clock: clock)
     }
 
-    private func lines(of request: ReceivedHTTPRequest) throws -> [[String: Any]] {
-        try request.body.split(separator: 0x0A).map {
-            try #require(try JSONSerialization.jsonObject(with: $0) as? [String: Any])
+    private var totals: [Total] {
+        service.totals.map {
+            Total(source: $0.failure.source, reason: $0.failure.reason, count: $0.count, hour: $0.hour)
         }
-    }
-
-    private func nextTotal() async throws -> Total {
-        let event = try #require(try await lines(of: receiver.nextRequest()).last)
-        let tags = try #require(event["tags"] as? [String: String])
-        return try Total(
-            source: #require(tags["source"]),
-            reason: #require(tags["reason"]),
-            count: #require(tags["count"]),
-            hour: Date(timeIntervalSince1970: #require(event["timestamp"] as? Double))
-        )
     }
 
     private func eventually(
@@ -75,11 +58,6 @@ final class ExternalFailureTests {
             try await Task.sleep(for: .milliseconds(20))
         }
         try #require(condition(), sourceLocation: sourceLocation)
-    }
-
-    private func expectNoRequest(sourceLocation: SourceLocation = #_sourceLocation) async throws {
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(receiver.pendingRequestCount == 0, sourceLocation: sourceLocation)
     }
 
     private var exchangeRates: ExchangeRateService {
@@ -109,114 +87,72 @@ final class ExternalFailureTests {
     }
 
     @Test func repeatedFailuresOfOneHourBecomeOneTotalWhenTheHourEnds() async throws {
-        try await launch(port: receiver.start())
+        launch()
         await failExchangeRates(times: 3)
         clock.set(to: hourEnd.addingTimeInterval(-1))
         await failExchangeRates()
-        try await expectNoRequest()
+        #expect(totals.isEmpty)
 
         clock.set(to: hourEnd)
 
-        #expect(try await nextTotal() == Total(
-            source: "exchangeRates", reason: "requestFailed", count: "4", hour: hourEnd.addingTimeInterval(-3600)
-        ))
-        try await expectNoRequest()
+        try await eventually { !totals.isEmpty }
+        #expect(totals == [Total(
+            source: .exchangeRates, reason: .requestFailed, count: 4, hour: hourEnd.addingTimeInterval(-3600)
+        )])
         #expect(files.isEmpty)
     }
 
     @Test func eachSourceReasonAndHourHasItsOwnTotal() async throws {
-        try await launch(port: receiver.start())
+        launch()
         await failExchangeRates(times: 2)
         await exchangeRates { _ in (Data("{}".utf8), 200) }.setForeground(true, now: clock.now)
         await cityTimeZones { _ in (Data(), 500) }.resolve(["London", "Berlin", "Lisbon"], now: clock.now)
         clock.set(to: hourEnd)
-        let first = try await [nextTotal(), nextTotal(), nextTotal()]
+        try await eventually { totals.count == 3 }
         await failExchangeRates()
         clock.set(to: hourEnd.addingTimeInterval(3600))
+        try await eventually { totals.count == 4 }
 
         let hour = hourEnd.addingTimeInterval(-3600)
-        #expect(Set(first) == [
-            Total(source: "exchangeRates", reason: "requestFailed", count: "2", hour: hour),
-            Total(source: "exchangeRates", reason: "invalidResponse", count: "1", hour: hour),
-            Total(source: "cityTimeZones", reason: "requestFailed", count: "3", hour: hour)
+        #expect(Set(totals.prefix(3)) == [
+            Total(source: .exchangeRates, reason: .requestFailed, count: 2, hour: hour),
+            Total(source: .exchangeRates, reason: .invalidResponse, count: 1, hour: hour),
+            Total(source: .cityTimeZones, reason: .requestFailed, count: 3, hour: hour)
         ])
-        #expect(try await nextTotal() == Total(
-            source: "exchangeRates", reason: "requestFailed", count: "1", hour: hourEnd
-        ))
-        try await expectNoRequest()
+        #expect(totals.last == Total(source: .exchangeRates, reason: .requestFailed, count: 1, hour: hourEnd))
     }
 
     @Test func aRelaunchWithinTheHourContinuesTheTotal() async throws {
-        let port = try await receiver.start()
-        try launch(port: port)
+        launch()
         await failExchangeRates(times: 2)
 
-        try launch(port: port)
+        launch()
         await failExchangeRates()
-        try await expectNoRequest()
+        #expect(totals.isEmpty)
         clock.set(to: hourEnd)
 
-        #expect(try await nextTotal().count == "3")
-        try await expectNoRequest()
+        try await eventually { !totals.isEmpty }
+        #expect(totals.map(\.count) == [3])
     }
 
-    @Test func aTotalWhoseHourEndedBetweenRunsIsSentOnce() async throws {
-        let port = try await receiver.start()
-        try launch(port: port)
+    @Test func aTotalWhoseHourEndedBetweenRunsIsHandedOverOnce() async {
+        launch()
         await failExchangeRates(times: 2)
         recorder = nil
         clock.set(to: hourEnd.addingTimeInterval(7200))
 
-        try launch(port: port)
+        launch()
 
-        #expect(try await nextTotal() == Total(
-            source: "exchangeRates", reason: "requestFailed", count: "2", hour: hourEnd.addingTimeInterval(-3600)
-        ))
-        try await eventually { files.isEmpty }
-        try launch(port: port)
-        try await expectNoRequest()
-    }
-
-    @Test func aRelaunchAfterAFailedSendRepeatsTheSameTotal() async throws {
-        let port = try await receiver.start()
-        receiver.answer(status: Self.failure)
-        try launch(port: port)
-        await failExchangeRates(times: 2)
-        clock.set(to: hourEnd)
-        let first = try await receiver.nextRequest()
-        try await eventually { clock.nextWake == hourEnd.addingTimeInterval(60) }
-        receiver.answer(status: "200 OK")
-
-        try launch(port: port)
-
-        #expect(try await receiver.nextRequest().body == first.body)
-        try await eventually { files.isEmpty }
-        try await expectNoRequest()
-    }
-
-    @Test func aTotalExpiresADayAfterItsFirstFailedSend() async throws {
-        let port = try await receiver.start()
-        receiver.answer(status: Self.failure)
-        try launch(port: port)
-        await failExchangeRates()
-        recorder = nil
-        let firstSend = hourEnd.addingTimeInterval(30 * 3600)
-        clock.set(to: firstSend)
-        try launch(port: port)
-        _ = try await receiver.nextRequest()
-        try await eventually { clock.nextWake == firstSend.addingTimeInterval(60) }
-        recorder?.setEnabled(false)
-
-        clock.set(to: firstSend.addingTimeInterval(24 * 3600 - 1))
-        try await expectNoRequest()
-        #expect(files.count == 1)
-        clock.set(to: firstSend.addingTimeInterval(24 * 3600))
-
-        try await eventually { files.isEmpty }
+        #expect(totals == [Total(
+            source: .exchangeRates, reason: .requestFailed, count: 2, hour: hourEnd.addingTimeInterval(-3600)
+        )])
+        #expect(files.isEmpty)
+        launch()
+        #expect(totals.count == 1)
     }
 
     @Test func failuresWhileDisabledAreNotCounted() async throws {
-        try await launch(port: receiver.start())
+        launch()
         await failExchangeRates()
         recorder?.setEnabled(false)
         await failExchangeRates(times: 5)
@@ -224,59 +160,31 @@ final class ExternalFailureTests {
         await failExchangeRates()
         clock.set(to: hourEnd)
 
-        #expect(try await nextTotal().count == "2")
-        try await expectNoRequest()
+        try await eventually { !totals.isEmpty }
+        #expect(totals.map(\.count) == [2])
     }
 
-    @Test func aTotalWhoseHourEndsWhileDisabledWaitsForTelemetryToBeOn() async throws {
-        try await launch(port: receiver.start())
+    @Test func aTotalWhoseHourEndsWhileDisabledWaitsForTelemetryToBeOn() async {
+        launch()
         await failExchangeRates()
         recorder?.setEnabled(false)
         clock.set(to: hourEnd)
-        try await expectNoRequest()
+        #expect(clock.nextWake == nil)
+        #expect(files.count == 1)
 
         recorder?.setEnabled(true)
 
-        #expect(try await nextTotal().count == "1")
-        try await eventually { files.isEmpty }
+        #expect(totals.map(\.count) == [1])
+        #expect(files.isEmpty)
     }
 
-    @Test func aTotalThatCannotBeSavedIsStillSent() async throws {
+    @Test func aTotalThatCannotBeSavedIsStillHandedOver() async throws {
         try Data().write(to: folder)
-        try await launch(port: receiver.start())
+        launch()
         await failExchangeRates(times: 2)
         clock.set(to: hourEnd)
 
-        #expect(try await nextTotal().count == "2")
-        try await expectNoRequest()
-    }
-
-    @Test func aReportHoldsOnlyTheSourceTheReasonTheHourAndTheCount() async throws {
-        try await launch(port: receiver.start())
-        let body = "PrivateBody"
-        await cityTimeZones { _ in (Data(body.utf8), 200) }.resolve(["PrivateCity"], now: clock.now)
-        clock.set(to: hourEnd)
-        let request = try await receiver.nextRequest()
-
-        let lines = try lines(of: request)
-        try #require(lines.count == 3)
-        let eventID = try #require(lines[0]["event_id"] as? String)
-        #expect(eventID.wholeMatch(of: /[0-9a-f]{32}/) != nil)
-        #expect(lines[0].count == 1)
-        #expect(lines[1] as NSDictionary == ["type": "event"])
-        #expect(lines[2] as NSDictionary == [
-            "event_id": eventID,
-            "timestamp": 1_798_639_200,
-            "platform": "other",
-            "level": "error",
-            "message": "cityTimeZones: invalidResponse",
-            "tags": ["source": "cityTimeZones", "reason": "invalidResponse", "count": "1"],
-            "fingerprint": ["cityTimeZones", "invalidResponse"],
-            "sdk": ["name": "solvr", "version": "1", "settings": ["infer_ip": "never"]]
-        ])
-        let sent = "\(request.path) \(request.headers) \(String(decoding: request.body, as: UTF8.self))"
-        for text in ["PrivateCity", body, "open-meteo"] {
-            #expect(!sent.contains(text))
-        }
+        try await eventually { !totals.isEmpty }
+        #expect(totals.map(\.count) == [2])
     }
 }

@@ -5,6 +5,7 @@ struct ReceivedHTTPRequest: Sendable {
     let method: String
     let path: String
     let headers: [String: String]
+    /// Without the compression that the Sentry SDK applies.
     let body: Data
 }
 
@@ -21,23 +22,21 @@ final class LocalSentryReceiver: @unchecked Sendable {
     private let lock = NSLock()
     private var startContinuation: CheckedContinuation<UInt16, Error>?
     private var requests: [ReceivedHTTPRequest] = []
-    private var closedConnections = 0
     private var waiters: [(id: UUID, continuation: CheckedContinuation<ReceivedHTTPRequest, Error>)] = []
 
-    /// A receiver with no status accepts a request and never answers it.
-    init(status: String? = "200 OK", headers: [String] = []) throws {
-        response = Self.response(status: status, headers: headers)
+    /// A receiver with no status closes the connection without an answer, as when the network fails.
+    init(status: String? = "200 OK") throws {
+        response = Self.response(status: status)
         listener = try NWListener(using: .tcp, on: .any)
     }
 
     func answer(status: String?) {
-        lock.withLock { response = Self.response(status: status, headers: []) }
+        lock.withLock { response = Self.response(status: status) }
     }
 
-    private static func response(status: String?, headers: [String]) -> Data? {
+    private static func response(status: String?) -> Data? {
         status.map {
-            let lines = ["HTTP/1.1 \($0)", "Content-Length: 0", "Connection: close"] + headers
-            return Data((lines.joined(separator: "\r\n") + "\r\n\r\n").utf8)
+            Data("HTTP/1.1 \($0)\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8)
         }
     }
 
@@ -98,11 +97,6 @@ final class LocalSentryReceiver: @unchecked Sendable {
         }
     }
 
-    /// Unanswered connections that the client closed.
-    var abandonedRequestCount: Int {
-        lock.withLock { closedConnections }
-    }
-
     var pendingRequestCount: Int {
         lock.withLock { requests.count }
     }
@@ -115,14 +109,6 @@ final class LocalSentryReceiver: @unchecked Sendable {
         var buffer = Data()
         connection.start(queue: queue)
 
-        func waitForClose() {
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 1) { _, _, isComplete, error in
-                guard isComplete || error != nil else { return waitForClose() }
-                self.lock.withLock { self.closedConnections += 1 }
-                connection.cancel()
-            }
-        }
-
         func receiveMore() {
             connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
                 if let data {
@@ -132,7 +118,7 @@ final class LocalSentryReceiver: @unchecked Sendable {
                     let response = self.lock.withLock { self.response }
                     self.record(request)
                     guard let response else {
-                        waitForClose()
+                        connection.cancel()
                         return
                     }
                     connection.send(content: response, completion: .contentProcessed { _ in
@@ -177,11 +163,17 @@ final class LocalSentryReceiver: @unchecked Sendable {
         let contentLength = headers["content-length"].flatMap(Int.init) ?? 0
         let bodyStart = headerRange.upperBound
         guard data.count >= bodyStart + contentLength else { return nil }
+        var body = data.subdata(in: bodyStart ..< bodyStart + contentLength)
+        if headers["content-encoding"] == "gzip" {
+            // Foundation reads the compressed data without the 10-byte header and the 8-byte trailer of gzip.
+            guard let plain = try? (body.dropFirst(10).dropLast(8) as NSData).decompressed(using: .zlib) else { return nil }
+            body = plain as Data
+        }
         return ReceivedHTTPRequest(
             method: requestLine[0],
             path: requestLine[1],
             headers: headers,
-            body: data.subdata(in: bodyStart ..< bodyStart + contentLength)
+            body: body
         )
     }
 }

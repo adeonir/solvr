@@ -1,9 +1,22 @@
 import Core
 import Foundation
 
+protocol TelemetryClock: Sendable {
+    var now: Date { get }
+    func sleep(until date: Date) async throws
+}
+
+struct SystemTelemetryClock: TelemetryClock {
+    var now: Date { Date() }
+
+    func sleep(until date: Date) async throws {
+        try await Task.sleep(for: .seconds(max(0, date.timeIntervalSince(now))))
+    }
+}
+
 /// The number of failures of one source for one reason during one UTC hour.
 struct TelemetryExternalFailureReport: Codable, Equatable, Sendable {
-    /// A retry keeps the identifier, so Sentry does not count a total that arrives twice as two.
+    /// Saved with the total, so Sentry does not count a total that is handed over twice as two.
     var id = UUID()
     let failure: ExternalServiceFailure
     /// The start of the hour.
@@ -11,28 +24,27 @@ struct TelemetryExternalFailureReport: Codable, Equatable, Sendable {
     var count = 1
 }
 
-/// Counts the failures of external services on disk until their UTC hour ends, then hands each total over once.
+/// Counts the failures of external services on disk until their UTC hour ends, then hands each total over.
 @MainActor
 final class ExternalFailureTotals {
     private static let hourLength: TimeInterval = 60 * 60
 
-    private let openStore: PendingTelemetryStore
-    private let pendingStore: PendingTelemetryStore
+    private let store: ExternalFailureStore
     private let clock: any TelemetryClock
-    private let onClose: @MainActor (PendingTelemetryReport) -> Void
+    private let onClose: @MainActor (TelemetryExternalFailureReport) -> Void
     private var open: [TelemetryExternalFailureReport]
+    private var isRunning = false
     private var closing: Task<Void, Never>?
 
-    /// `onClose` receives a total that is already saved as a pending report in `folder`.
-    init(folder: URL, clock: any TelemetryClock, onClose: @escaping @MainActor (PendingTelemetryReport) -> Void) {
-        openStore = PendingTelemetryStore(folder: folder, fileExtension: "open")
-        pendingStore = PendingTelemetryStore(folder: folder)
+    init(
+        folder: URL,
+        clock: any TelemetryClock,
+        onClose: @escaping @MainActor (TelemetryExternalFailureReport) -> Void
+    ) {
+        store = ExternalFailureStore(folder: folder)
         self.clock = clock
         self.onClose = onClose
-        open = openStore.load().compactMap {
-            guard case let .externalFailure(total) = $0.report else { return nil }
-            return total
-        }
+        open = store.load()
     }
 
     deinit {
@@ -40,7 +52,15 @@ final class ExternalFailureTotals {
     }
 
     func start() {
+        isRunning = true
         closeEndedHours()
+    }
+
+    /// The totals stay on disk until the next start.
+    func stop() {
+        isRunning = false
+        closing?.cancel()
+        closing = nil
     }
 
     func add(_ failure: ExternalServiceFailure) {
@@ -52,7 +72,7 @@ final class ExternalFailureTotals {
         } else {
             open.append(TelemetryExternalFailureReport(failure: failure, hour: hour))
         }
-        _ = openStore.save(entry(for: open[index ?? open.endIndex - 1]))
+        store.save(open[index ?? open.endIndex - 1])
         scheduleClosing()
     }
 
@@ -61,20 +81,14 @@ final class ExternalFailureTotals {
         return Date(timeIntervalSince1970: hours * Self.hourLength)
     }
 
-    private func entry(for total: TelemetryExternalFailureReport) -> PendingTelemetryReport {
-        PendingTelemetryReport(id: total.id, report: .externalFailure(total))
-    }
-
     private func closeEndedHours() {
+        guard isRunning else { return }
         let hour = currentHour
         let ended = open.filter { $0.hour < hour }
         open.removeAll { $0.hour < hour }
         for total in ended {
-            // A total that could not be saved, as on a full disk, is still sent from memory.
-            if !openStore.move(total.id, to: pendingStore) {
-                openStore.delete(total.id)
-            }
-            onClose(entry(for: total))
+            onClose(total)
+            store.delete(total.id)
         }
         scheduleClosing()
     }
@@ -82,12 +96,43 @@ final class ExternalFailureTotals {
     private func scheduleClosing() {
         closing?.cancel()
         closing = nil
-        guard let hour = open.map(\.hour).min() else { return }
+        guard isRunning, let hour = open.map(\.hour).min() else { return }
         let clock = clock
         closing = Task { [weak self] in
             try? await clock.sleep(until: hour.addingTimeInterval(Self.hourLength))
             guard !Task.isCancelled else { return }
             self?.closeEndedHours()
         }
+    }
+}
+
+/// Failures to read or write are dropped: a failure of telemetry is never reported.
+private struct ExternalFailureStore {
+    let folder: URL
+
+    /// A file that cannot be decoded can never be sent, so it is deleted.
+    func load() -> [TelemetryExternalFailureReport] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "json" }.compactMap { file in
+            guard let data = try? Data(contentsOf: file) else { return nil }
+            guard let total = try? JSONDecoder().decode(TelemetryExternalFailureReport.self, from: data) else {
+                try? FileManager.default.removeItem(at: file)
+                return nil
+            }
+            return total
+        }
+    }
+
+    func save(_ total: TelemetryExternalFailureReport) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(total).write(to: file(for: total.id), options: .atomic)
+    }
+
+    func delete(_ id: UUID) {
+        try? FileManager.default.removeItem(at: file(for: id))
+    }
+
+    private func file(for id: UUID) -> URL {
+        folder.appending(path: "\(id.uuidString).json")
     }
 }

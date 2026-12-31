@@ -51,12 +51,8 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     /// Static because the folder list and the window read it without a reference to the delegate.
     static let telemetry = TelemetryRecorder(
         defaults: LaunchData.current.defaults,
-        transport: makeTelemetryTransport(),
-        pendingReports: LaunchData.current.folder.appending(path: "Telemetry", directoryHint: .isDirectory),
-        crashes: CrashDiagnostics(
-            folder: LaunchData.current.folder.appending(path: "Crashes", directoryHint: .isDirectory),
-            solvrVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        )
+        service: makeTelemetryService(),
+        externalFailures: LaunchData.current.folder.appending(path: "Telemetry", directoryHint: .isDirectory)
     )
     var telemetry: TelemetryRecorder { Self.telemetry }
 
@@ -68,12 +64,18 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
-    private static func makeTelemetryTransport() -> (any TelemetryTransport)? {
+    private static func makeTelemetryService() -> (any TelemetryService)? {
         let selection = TelemetryDestination(
             isDebugBuild: isDebugBuild,
             environment: ProcessInfo.processInfo.environment
         )
-        return selection.dsn.flatMap { SentryTelemetryTransport(dsn: $0) }
+        return selection.dsn.map {
+            SentryTelemetry(
+                dsn: $0,
+                folder: LaunchData.current.folder.appending(path: "Sentry", directoryHint: .isDirectory),
+                solvrVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+            )
+        }
     }
 
     private static func makeUpdater() -> Updater {
@@ -99,8 +101,8 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     }()
 
     func applicationWillFinishLaunching(_: Notification) {
-        telemetry.startCrashReporting()
-        telemetry.start()
+        // Creating the recorder starts it, so a crash during the rest of the launch is captured.
+        _ = telemetry
     }
 
     func applicationDidFinishLaunching(_: Notification) {

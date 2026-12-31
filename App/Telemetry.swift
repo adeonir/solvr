@@ -2,21 +2,22 @@ import Core
 import Foundation
 import Observation
 
-protocol TelemetryTransport: Sendable {
-    func send(_ report: TelemetryActionReport) async throws
-    func send(_ report: TelemetryFailureReport) async throws
-    func send(_ report: TelemetryCrashReport) async throws
-    func send(_ report: TelemetryExternalFailureReport) async throws
+/// Reports sent between `start` and `stop` are delivered in the background.
+@MainActor
+protocol TelemetryService {
+    func start()
+    func stop()
+    func send(_ report: TelemetryActionReport)
+    func send(_ report: TelemetryFailureReport)
+    func send(_ report: TelemetryExternalFailureReport)
 }
 
-struct TelemetryActionReport: Codable, Equatable, Sendable {
-    let sessionToken: String
+struct TelemetryActionReport: Equatable {
     let action: TelemetryAction
     let ordinal: Int
-    let time: Date
 }
 
-enum TelemetryAction: String, Codable, Equatable, Sendable {
+enum TelemetryAction: String {
     case launch
     case openSheet
     case openWindowFromHotkey
@@ -50,21 +51,19 @@ struct PreferenceBaseline<Value: Equatable> {
     }
 }
 
-/// A failed app operation. The predefined values and a random identifier are everything a report says about it.
-struct TelemetryFailureReport: Codable, Equatable, Sendable {
-    /// A retry keeps the identifier, so Sentry does not count a report that arrives twice as two failures.
-    var id = UUID()
+/// A failed app operation. The predefined values are everything a report says about it.
+struct TelemetryFailureReport: Equatable {
     let operation: TelemetryOperation
     let category: TelemetryFailureCategory
 }
 
-enum TelemetryOperation: String, Codable, Equatable, Sendable {
+enum TelemetryOperation: String {
     case listSheets, readSheet, createSheet, saveSheet, renameSheet, duplicateSheet, moveSheet, deleteSheet
     case listFolders, readFolder, createFolder, renameFolder, deleteFolder
     case setLaunchAtLogin, registerHotkey, startUpdater
 }
 
-enum TelemetryFailureCategory: String, Codable, Equatable, Sendable {
+enum TelemetryFailureCategory: String {
     case missingFile, accessDenied, diskFull, invalidData, unreadableFile, systemRefused, unknown
 
     init(_ error: any Error) {
@@ -88,41 +87,26 @@ final class TelemetryRecorder {
     static let preferenceKey = "telemetryEnabled"
 
     private let defaults: UserDefaults
-    private let delivery: TelemetryDelivery
+    private let service: (any TelemetryService)?
     private let externalFailures: ExternalFailureTotals
-    private let crashes: CrashDiagnostics?
-    private let clock: any TelemetryClock
-    private let sessionToken = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
     private var nextOrdinal = 1
 
     private(set) var isEnabled: Bool
 
+    /// Without a service nothing is recorded.
     init(
         defaults: UserDefaults,
-        transport: (any TelemetryTransport)?,
-        pendingReports folder: URL,
-        crashes: CrashDiagnostics? = nil,
+        service: (any TelemetryService)?,
+        externalFailures folder: URL,
         clock: any TelemetryClock = SystemTelemetryClock()
     ) {
         self.defaults = defaults
-        self.crashes = crashes
-        self.clock = clock
-        let isEnabled = defaults.object(forKey: Self.preferenceKey) as? Bool ?? true
-        self.isEnabled = isEnabled
-        let delivery = TelemetryDelivery(
-            transport: transport,
-            store: PendingTelemetryStore(folder: folder),
-            clock: clock,
-            isSending: isEnabled
-        )
-        self.delivery = delivery
-        externalFailures = ExternalFailureTotals(folder: folder, clock: clock, onClose: delivery.deliver(saved:))
-    }
-
-    /// Recovers the reports that earlier runs could not deliver. Expired ones are deleted even while telemetry is off.
-    func start() {
-        delivery.start()
-        externalFailures.start()
+        self.service = service
+        isEnabled = defaults.object(forKey: Self.preferenceKey) as? Bool ?? true
+        externalFailures = ExternalFailureTotals(folder: folder, clock: clock) { service?.send($0) }
+        if isEnabled {
+            start()
+        }
     }
 
     func setEnabled(_ isOn: Bool) {
@@ -130,47 +114,36 @@ final class TelemetryRecorder {
         defaults.set(isOn, forKey: Self.preferenceKey)
         isEnabled = isOn
         if isOn {
-            delivery.resume()
-            startCrashReporting()
+            start()
         } else {
-            crashes?.stopCapture()
-            delivery.suspend()
+            externalFailures.stop()
+            service?.stop()
         }
+    }
+
+    private func start() {
+        guard let service else { return }
+        service.start()
+        externalFailures.start()
     }
 
     func record(_ action: TelemetryAction) {
         guard isEnabled else { return }
-        delivery.deliver(.action(TelemetryActionReport(
-            sessionToken: sessionToken,
-            action: action,
-            ordinal: nextOrdinal,
-            time: clock.now
-        )))
+        service?.send(TelemetryActionReport(action: action, ordinal: nextOrdinal))
         nextOrdinal += 1
     }
 
     func recordFailure(of operation: TelemetryOperation, category: TelemetryFailureCategory) {
         guard isEnabled else { return }
-        delivery.deliver(.failure(TelemetryFailureReport(operation: operation, category: category)))
+        service?.send(TelemetryFailureReport(operation: operation, category: category))
     }
 
     func recordFailure(of operation: TelemetryOperation, error: any Error) {
         recordFailure(of: operation, category: TelemetryFailureCategory(error))
     }
 
-    /// Without a destination no total would ever leave the disk, so nothing is counted.
     func recordExternalFailure(_ failure: ExternalServiceFailure) {
-        guard isEnabled, delivery.hasDestination else { return }
+        guard isEnabled, service != nil else { return }
         externalFailures.add(failure)
-    }
-
-    /// Captures a crash of this run and reports the crashes of previous runs.
-    func startCrashReporting() {
-        guard isEnabled, delivery.hasDestination, let crashes else { return }
-        crashes.startCapture()
-        for record in crashes.records() {
-            // Turning telemetry off cancels the send, and the record waits for telemetry to be on again.
-            delivery.deliver(.crash(record.report)) { crashes.delete(record) }
-        }
     }
 }

@@ -1,17 +1,10 @@
 import Foundation
 
-/// Crashes on request, so a test can observe the capture without ending its own process.
+/// Crashes on request, or sends the crash of an earlier run, so a test can observe both without ending its own process.
 ///
-/// Arguments: the folder for crash records, the defaults suite, the kind of crash, and then any of
-/// `off` and `on` to switch telemetry in that order and `background` to crash outside the main thread.
+/// Arguments: the folder for telemetry data, the defaults suite, the DSN, `send` or the kind of crash, and then any
+/// of `off` and `on` to switch telemetry in that order and `background` to crash outside the main thread.
 let arguments = CommandLine.arguments
-
-private struct SilentTransport: TelemetryTransport {
-    func send(_: TelemetryActionReport) async throws {}
-    func send(_: TelemetryCrashReport) async throws {}
-    func send(_: TelemetryFailureReport) async throws {}
-    func send(_: TelemetryExternalFailureReport) async throws {}
-}
 
 @inline(never)
 func overflow(_ depth: Int) -> Int {
@@ -27,27 +20,30 @@ func crash(_ kind: String) {
     case "memory": UnsafeMutablePointer<Int>(bitPattern: 8)?.pointee = sheetText.count
     case "sent": kill(getpid(), SIGSEGV)
     case "overflow": print(overflow(0))
+    case "exception": NSException(name: NSExceptionName(sheetText), reason: sheetText, userInfo: ["sheet": sheetText]).raise()
     default: break
     }
 }
 
+let folder = URL(filePath: arguments[1], directoryHint: .isDirectory)
+let kind = arguments[4]
 let telemetry = TelemetryRecorder(
     defaults: UserDefaults(suiteName: arguments[2])!,
-    transport: SilentTransport(),
-    pendingReports: URL(filePath: arguments[1] + "-Pending", directoryHint: .isDirectory),
-    crashes: CrashDiagnostics(
-        folder: URL(filePath: arguments[1], directoryHint: .isDirectory),
-        solvrVersion: "0.0.7",
+    service: SentryTelemetry(
+        dsn: arguments[3],
+        folder: folder.appending(path: "Sentry"),
+        solvrVersion: kind == "send" ? "0.0.8" : "0.0.7",
         modules: ["CrashHelper"]
-    )
+    ),
+    externalFailures: folder.appending(path: "Telemetry")
 )
-telemetry.startCrashReporting()
-for argument in arguments.dropFirst(4) where argument == "off" || argument == "on" {
+for argument in arguments.dropFirst(5) where argument == "off" || argument == "on" {
     telemetry.setEnabled(argument == "on")
 }
 
-let kind = arguments[3]
-if arguments.contains("background") {
+if kind == "send" {
+    RunLoop.main.run(until: Date().addingTimeInterval(1.5))
+} else if arguments.contains("background") {
     Thread { crash(kind) }.start()
     sleep(10)
 } else {

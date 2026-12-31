@@ -15,8 +15,8 @@ final class AccessAndSettingsUsageTests {
     private static let otherShortcut = Shortcut(keyCode: 107, modifiers: [.control, .option, .shift, .command])
     private let suiteName = "dev.adeonir.labs.AppTests.AccessAndSettingsUsage.\(UUID().uuidString)"
     private let defaults: UserDefaults
-    private let receiver: LocalSentryReceiver
-    private let pendingReports = FileManager.default.temporaryDirectory
+    private let service = RecordedTelemetry()
+    private let folder = FileManager.default.temporaryDirectory
         .appending(path: UUID().uuidString, directoryHint: .isDirectory)
     private let loginItem = TestLoginItem()
     private let menuBarIcon = TestMenuBarIcon()
@@ -25,19 +25,15 @@ final class AccessAndSettingsUsageTests {
 
     init() throws {
         defaults = try #require(UserDefaults(suiteName: suiteName))
-        receiver = try LocalSentryReceiver()
     }
 
     deinit {
-        receiver.stop()
-        try? FileManager.default.removeItem(at: pendingReports)
+        try? FileManager.default.removeItem(at: folder)
         UserDefaults.standard.removePersistentDomain(forName: suiteName)
     }
 
-    private func makeRecorder() async throws -> TelemetryRecorder {
-        let port = try await receiver.start()
-        let transport = try #require(SentryTelemetryTransport(dsn: "http://publickey@127.0.0.1:\(port)/42"))
-        return TelemetryRecorder(defaults: defaults, transport: transport, pendingReports: pendingReports)
+    private func makeRecorder() -> TelemetryRecorder {
+        TelemetryRecorder(defaults: defaults, service: service, externalFailures: folder)
     }
 
     private func makeCoordinator(_ telemetry: TelemetryRecorder, hotkeys: HotkeyRegistration? = nil) -> AccessCoordinator {
@@ -49,35 +45,6 @@ final class AccessAndSettingsUsageTests {
             defaults: defaults,
             telemetry: telemetry
         )
-    }
-
-    private func isFailureReport(_ request: ReceivedHTTPRequest) throws -> Bool {
-        let header = try #require(request.body.split(separator: 0x0A).dropFirst().first)
-        let item = try #require(try JSONSerialization.jsonObject(with: header) as? [String: Any])
-        return item["type"] as? String == "event"
-    }
-
-    /// The actions that reached the receiver, in session order. Fails when more or fewer than `count` arrive.
-    private func actions(_ count: Int) async throws -> [String] {
-        var logs: [(ordinal: Int, action: String)] = []
-        while logs.count < count {
-            let request = try await receiver.nextRequest()
-            // Failure reports share the receiver and are not usage.
-            if try isFailureReport(request) { continue }
-            let line = try #require(request.body.split(separator: 0x0A).last)
-            let payload = try #require(try JSONSerialization.jsonObject(with: line) as? [String: Any])
-            let log = try #require((payload["items"] as? [[String: Any]])?.first)
-            #expect(Set(log.keys) == ["attributes", "body", "level", "timestamp", "trace_id"])
-            let attributes = try #require(log["attributes"] as? [String: [String: Any]])
-            #expect(Array(attributes.keys) == ["ordinal"])
-            try logs.append((#require(attributes["ordinal"]?["value"] as? Int), #require(log["body"] as? String)))
-        }
-        try await Task.sleep(for: .milliseconds(300))
-        while receiver.pendingRequestCount > 0 {
-            let request = try await receiver.nextRequest()
-            #expect(try isFailureReport(request))
-        }
-        return logs.sorted { $0.ordinal < $1.ordinal }.map(\.action)
     }
 
     private func settle() {
@@ -113,7 +80,7 @@ final class AccessAndSettingsUsageTests {
     @Test func aPressOfTheGlobalHotkeyRecordsOneHotkeyAction() async throws {
         let registration = CarbonHotkeyRegistration()
         defer { registration.unregister() }
-        let coordinator = try await makeCoordinator(makeRecorder(), hotkeys: registration)
+        let coordinator = makeCoordinator(makeRecorder(), hotkeys: registration)
         Self.hotkeyCoordinators.append(coordinator)
         try registration.replaceRegistration(Self.shortcut, opening: coordinator)
 
@@ -122,13 +89,16 @@ final class AccessAndSettingsUsageTests {
         let pressed = try #require(event)
         defer { ReleaseEvent(pressed) }
         #expect(SendEventToEventTarget(pressed, GetApplicationEventTarget()) == noErr)
+        for _ in 0 ..< 250 where service.actions.isEmpty {
+            try await Task.sleep(for: .milliseconds(20))
+        }
 
-        #expect(try await actions(1) == ["openWindowFromHotkey"])
+        #expect(service.actions == [.openWindowFromHotkey])
         #expect(presentation.frontToBack.count == 1)
     }
 
-    @Test func openSolvrInTheMenuRecordsOneMenuAction() async throws {
-        let coordinator = try await makeCoordinator(makeRecorder())
+    @Test func openSolvrInTheMenuRecordsOneMenuAction() throws {
+        let coordinator = makeCoordinator(makeRecorder())
         let menu = NSHostingMenu(rootView: AccessMenu(coordinator: coordinator))
         menu.update()
         let item = menu.indexOfItem(withTitle: "Open Solvr")
@@ -136,22 +106,22 @@ final class AccessAndSettingsUsageTests {
 
         menu.performActionForItem(at: item)
 
-        #expect(try await actions(1) == ["openWindowFromMenu"])
+        #expect(service.actions == [.openWindowFromMenu])
         #expect(presentation.frontToBack.count == 1)
     }
 
-    @Test func openingTheWindowAnyOtherWayAddsNoEvent() async throws {
-        let coordinator = try await makeCoordinator(makeRecorder())
+    @Test func openingTheWindowAnyOtherWayAddsNoEvent() {
+        let coordinator = makeCoordinator(makeRecorder())
 
         coordinator.launch(isLoginLaunch: false)
         coordinator.openMainWindow()
         coordinator.openNewSheet()
 
-        #expect(try await actions(0) == [])
+        #expect(service.actions == [])
     }
 
-    @Test func eachCommittedAccessPreferenceRecordsOneActionWithoutItsValue() async throws {
-        let coordinator = try await makeCoordinator(makeRecorder())
+    @Test func eachCommittedAccessPreferenceRecordsOneActionWithoutItsValue() {
+        let coordinator = makeCoordinator(makeRecorder())
 
         coordinator.setShowInMenuBar(true)
         coordinator.setShowInMenuBar(true)
@@ -166,11 +136,11 @@ final class AccessAndSettingsUsageTests {
         coordinator.handleHotkeyFieldKey(Self.otherShortcut)
         coordinator.handleHotkeyFieldKey(Shortcut(keyCode: 51, modifiers: []))
 
-        #expect(try await actions(7) == Array(repeating: "changePreference", count: 7))
+        #expect(service.actions == Array(repeating: .changePreference, count: 7))
     }
 
-    @Test func cancelledAndFailedAccessActionsAddNoEvent() async throws {
-        let coordinator = try await makeCoordinator(makeRecorder())
+    @Test func cancelledAndFailedAccessActionsAddNoEvent() {
+        let coordinator = makeCoordinator(makeRecorder())
         hotkeys.failing = [Self.shortcut]
         loginItem.registrationOutcome = .failure(TestLoginItemError())
 
@@ -185,13 +155,13 @@ final class AccessAndSettingsUsageTests {
         coordinator.handleHotkeyFieldKey(Self.shortcut)
         coordinator.handleHotkeyFieldKey(Shortcut(keyCode: 51, modifiers: []))
 
-        #expect(try await actions(0) == [])
+        #expect(service.actions == [])
     }
 
-    @Test func eachManualCheckRecordsOneActionAndABackgroundCheckNone() async throws {
+    @Test func eachManualCheckRecordsOneActionAndABackgroundCheckNone() {
         let updater = TestUpdater()
         updater.isAvailable = true
-        let model = try await UpdateModel(updater: updater, telemetry: makeRecorder())
+        let model = UpdateModel(updater: updater, telemetry: makeRecorder())
 
         updater.check()
         updater.finishCheck()
@@ -205,23 +175,23 @@ final class AccessAndSettingsUsageTests {
         updater.fail(message: "offline")
         updater.finishCheck()
 
-        #expect(try await actions(2) == ["checkForUpdates", "checkForUpdates"])
+        #expect(service.actions == [.checkForUpdates, .checkForUpdates])
     }
 
-    @Test func eachChangeOfAutomaticUpdatesRecordsOneAction() async throws {
+    @Test func eachChangeOfAutomaticUpdatesRecordsOneAction() {
         let updater = TestUpdater()
         updater.isAvailable = true
-        let model = try await UpdateModel(updater: updater, telemetry: makeRecorder())
+        let model = UpdateModel(updater: updater, telemetry: makeRecorder())
 
         model.setAutomaticUpdates(false)
         updater.changeAutomaticUpdatesInSparkleWindow(isOn: false)
         updater.changeAutomaticUpdatesInSparkleWindow(isOn: true)
 
-        #expect(try await actions(2) == ["changePreference", "changePreference"])
+        #expect(service.actions == [.changePreference, .changePreference])
     }
 
-    @Test func aTypedPrecisionRecordsOneActionWhenTheEditEnds() async throws {
-        let telemetry = try await makeRecorder()
+    @Test func aTypedPrecisionRecordsOneActionWhenTheEditEnds() throws {
+        let telemetry = makeRecorder()
         let view = HostedView(PrecisionSettingsView(
             access: makeCoordinator(telemetry),
             telemetry: telemetry,
@@ -231,7 +201,7 @@ final class AccessAndSettingsUsageTests {
         try #require(fields.count == 2)
 
         try type("12", into: fields[0], of: view)
-        #expect(receiver.pendingRequestCount == 0)
+        #expect(service.actions.isEmpty)
         endEditing(view)
         try type("12", into: fields[0], of: view)
         endEditing(view)
@@ -240,11 +210,11 @@ final class AccessAndSettingsUsageTests {
         settle()
         endEditing(view)
 
-        #expect(try await actions(2) == ["changePreference", "changePreference"])
+        #expect(service.actions == [.changePreference, .changePreference])
     }
 
-    @Test func aPreferenceTypedWhileTelemetryIsOffIsNeverReported() async throws {
-        let telemetry = try await makeRecorder()
+    @Test func aPreferenceTypedWhileTelemetryIsOffIsNeverReported() throws {
+        let telemetry = makeRecorder()
         let view = HostedView(PrecisionSettingsView(
             access: makeCoordinator(telemetry),
             telemetry: telemetry,
@@ -259,15 +229,15 @@ final class AccessAndSettingsUsageTests {
         telemetry.setEnabled(true)
         settle()
         endEditing(view)
-        #expect(try await actions(0) == [])
+        #expect(service.actions == [])
 
         try type("5", into: fields[0], of: view)
         endEditing(view)
-        #expect(try await actions(1) == ["changePreference"])
+        #expect(service.actions == [.changePreference])
     }
 
-    @Test func eachAppearanceChoiceAndTypedValueRecordsOneAction() async throws {
-        let view = try await HostedView(AppearanceSettingsView(telemetry: makeRecorder(), defaults: defaults), height: 600)
+    @Test func eachAppearanceChoiceAndTypedValueRecordsOneAction() throws {
+        let view = HostedView(AppearanceSettingsView(telemetry: makeRecorder(), defaults: defaults), height: 600)
         let fields = try textFields(of: view)
         try #require(fields.count == 2)
         let content = try #require(view.window.contentView)
@@ -281,26 +251,26 @@ final class AccessAndSettingsUsageTests {
         try type("2.5", into: fields[1], of: view)
         endEditing(view)
 
-        #expect(try await actions(3) == Array(repeating: "changePreference", count: 3))
+        #expect(service.actions == Array(repeating: .changePreference, count: 3))
     }
 
-    @Test func changingTelemetryAddsNoEventAndDisabledActionsAreNeverReported() async throws {
-        let telemetry = try await makeRecorder()
+    @Test func changingTelemetryAddsNoEventAndDisabledActionsAreNeverReported() {
+        let telemetry = makeRecorder()
         let coordinator = makeCoordinator(telemetry)
 
         coordinator.openMainWindowFromMenu()
         telemetry.setEnabled(true)
         coordinator.openMainWindowFromHotkey()
-        #expect(try await actions(2) == ["openWindowFromMenu", "openWindowFromHotkey"])
+        #expect(service.actions == [.openWindowFromMenu, .openWindowFromHotkey])
 
         telemetry.setEnabled(false)
         coordinator.openMainWindowFromMenu()
         coordinator.setShowInMenuBar(true)
         telemetry.setEnabled(true)
-        #expect(try await actions(0) == [])
+        #expect(service.actions == [.openWindowFromMenu, .openWindowFromHotkey])
 
         coordinator.openMainWindowFromMenu()
         coordinator.openMainWindowFromMenu()
-        #expect(try await actions(2) == ["openWindowFromMenu", "openWindowFromMenu"])
+        #expect(service.actions == [.openWindowFromMenu, .openWindowFromHotkey, .openWindowFromMenu, .openWindowFromMenu])
     }
 }
