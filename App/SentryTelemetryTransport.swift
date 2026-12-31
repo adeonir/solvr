@@ -51,9 +51,17 @@ final class SentryTelemetryTransport: TelemetryTransport {
     }
 
     func send(_ report: TelemetryActionReport) async throws {
+        try await post(envelope(for: report))
+    }
+
+    func send(_ report: TelemetryFailureReport) async throws {
+        try await post(envelope(for: report))
+    }
+
+    private func post(_ body: Data) async throws {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
-        request.httpBody = try envelope(for: report)
+        request.httpBody = body
         request.setValue("application/x-sentry-envelope", forHTTPHeaderField: "Content-Type")
         request.setValue(
             "Sentry sentry_version=7,sentry_client=solvr/1,sentry_key=\(publicKey)",
@@ -86,7 +94,28 @@ final class SentryTelemetryTransport: TelemetryTransport {
             "item_count": 1,
             "content_type": "application/vnd.sentry.items.log+json"
         ]
-        let lines = try [[:], item, payload].map {
+        return try lines([[:], item, payload])
+    }
+
+    private func envelope(for report: TelemetryFailureReport) throws -> Data {
+        let id = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        let operation = report.operation.rawValue
+        let category = report.category.rawValue
+        // No timestamp: Sentry dates the event on arrival.
+        let event: [String: Any] = [
+            "event_id": id,
+            "platform": "other",
+            "level": "error",
+            "message": "\(operation): \(category)",
+            "tags": ["operation": operation, "category": category],
+            "fingerprint": [operation, category],
+            "sdk": ["name": "solvr", "version": "1", "settings": ["infer_ip": "never"]]
+        ]
+        return try lines([["event_id": id], ["type": "event"], event])
+    }
+
+    private func lines(_ objects: [[String: Any]]) throws -> Data {
+        let lines = try objects.map {
             try JSONSerialization.data(withJSONObject: $0, options: .sortedKeys)
         }
         return Data(lines.joined(separator: Data("\n".utf8)))

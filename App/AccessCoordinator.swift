@@ -85,6 +85,7 @@ final class AccessCoordinator {
     @ObservationIgnored private let loginItem: LoginItem
     @ObservationIgnored private let menuBarIcon: MenuBarIcon
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let telemetry: TelemetryRecorder?
     @ObservationIgnored private var mainWindow: (any MainWindow)?
     @ObservationIgnored var openSettings: (@MainActor () -> Void)?
     @ObservationIgnored private var createSheet: (@MainActor () -> Void)?
@@ -95,13 +96,15 @@ final class AccessCoordinator {
         hotkeys: HotkeyRegistration,
         loginItem: LoginItem,
         menuBarIcon: MenuBarIcon,
-        defaults: UserDefaults
+        defaults: UserDefaults,
+        telemetry: TelemetryRecorder? = nil
     ) {
         self.presentation = presentation
         self.hotkeys = hotkeys
         self.loginItem = loginItem
         self.menuBarIcon = menuBarIcon
         self.defaults = defaults
+        self.telemetry = telemetry
         hotkey = defaults.string(forKey: PrecisionSettingsView.globalHotkeyKey).flatMap(Shortcut.init(rawValue:))
         launchAtLoginStatus = loginItem.status
         isShowInMenuBarOn = defaults.bool(forKey: PrecisionSettingsView.showInMenuBarKey)
@@ -124,6 +127,7 @@ final class AccessCoordinator {
                 try loginItem.unregister()
             }
         } catch {
+            telemetry?.recordFailure(of: .setLaunchAtLogin, category: .systemRefused)
             let status = loginItem.status
             launchAtLoginStatus = status
             launchAtLoginFailure = isOn ? .registrationFailed : .removalFailed(status)
@@ -224,6 +228,7 @@ final class AccessCoordinator {
             try hotkeys.replaceRegistration(hotkey, opening: self)
             isHotkeyInactive = false
         } catch {
+            telemetry?.recordFailure(of: .registerHotkey, category: .systemRefused)
             isHotkeyInactive = true
         }
     }
@@ -266,6 +271,7 @@ final class AccessCoordinator {
             defaults.set(shortcut.rawValue, forKey: PrecisionSettingsView.globalHotkeyKey)
             isHotkeyInactive = false
         } catch {
+            telemetry?.recordFailure(of: .registerHotkey, category: .systemRefused)
             hotkeyRejection = .registrationFailed(shortcut)
             registerStoredHotkey()
         }

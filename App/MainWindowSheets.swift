@@ -23,6 +23,7 @@ final class MainWindowSheets {
     private let defaults: UserDefaults
     private let lastOpenedSheet: LastOpenedSheet
     private let autosave: SheetAutosave
+    private let telemetry: TelemetryRecorder?
     private let logger = Logger(subsystem: "Solvr", category: "SheetStore")
 
     init(
@@ -30,14 +31,17 @@ final class MainWindowSheets {
         folderList: FolderList,
         defaults: UserDefaults,
         saveTimer: any SheetSaveTimer,
-        notifications: NotificationCenter = .default
+        notifications: NotificationCenter = .default,
+        telemetry: TelemetryRecorder? = nil
     ) {
         self.store = store
         self.folderList = folderList
         self.defaults = defaults
+        self.telemetry = telemetry
         lastOpenedSheet = LastOpenedSheet(defaults: defaults)
         autosave = SheetAutosave(store: store, timer: saveTimer) { [logger] error in
             logger.error("Could not save sheet: \(error.localizedDescription)")
+            telemetry?.recordFailure(of: .saveSheet, error: error)
         }
         for name in [NSWindow.willCloseNotification, NSApplication.willTerminateNotification] {
             notifications.addObserver(self, selector: #selector(saveOpenSheet), name: name, object: nil)
@@ -50,6 +54,7 @@ final class MainWindowSheets {
             sheets = result.sheets
             for skipped in result.skipped {
                 logger.error("Skipped \(skipped.url.path): \(skipped.reason)")
+                telemetry?.recordFailure(of: .readSheet, category: .unreadableFile)
             }
             if sheets.isEmpty {
                 let sheet = try store.create(title: "Untitled")
@@ -58,6 +63,7 @@ final class MainWindowSheets {
             selectedID = lastOpenedSheet.selection(in: sheets.map(\.id))
         } catch {
             logger.error("Could not list sheets: \(error.localizedDescription)")
+            telemetry?.recordFailure(of: .listSheets, error: error)
         }
     }
 
@@ -103,6 +109,7 @@ final class MainWindowSheets {
             selectedID = sheet.id
         } catch {
             logger.error("Could not create sheet: \(error.localizedDescription)")
+            telemetry?.recordFailure(of: .createSheet, error: error)
         }
     }
 
@@ -114,11 +121,16 @@ final class MainWindowSheets {
 
     func renameOpenSheet() {
         guard let id = selectedID, let sheet = sheets.first(where: { $0.id == id }), typedTitle != sheet.title else { return }
+        let title = typedTitle
         do {
-            sheets = try SheetActions(store: store).rename(id, title: typedTitle, sheets: sheets)
+            sheets = try SheetActions(store: store).rename(id, title: title, sheets: sheets)
         } catch {
             typedTitle = sheet.title
             logger.error("Could not rename sheet: \(error.localizedDescription)")
+            // A blank title is refused input, not a failed operation.
+            if !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                telemetry?.recordFailure(of: .renameSheet, error: error)
+            }
         }
     }
 
@@ -131,6 +143,7 @@ final class MainWindowSheets {
             selectedID = result.copy.id
         } catch {
             logger.error("Could not duplicate sheet: \(error.localizedDescription)")
+            telemetry?.recordFailure(of: .duplicateSheet, error: error)
         }
     }
 
@@ -146,6 +159,7 @@ final class MainWindowSheets {
             sheets = try SheetActions(store: store).move(id, to: folderID, sheets: sheets)
         } catch {
             logger.error("Could not move sheet: \(error.localizedDescription)")
+            telemetry?.recordFailure(of: .moveSheet, error: error)
         }
     }
 
@@ -184,6 +198,7 @@ final class MainWindowSheets {
             sheetToDelete = nil
         } catch {
             logger.error("Could not delete sheet: \(error.localizedDescription)")
+            telemetry?.recordFailure(of: .deleteSheet, error: error)
             sheetToDelete = nil
         }
     }
@@ -213,6 +228,7 @@ final class MainWindowSheets {
             }
         } catch {
             logger.error("Could not create sheet: \(error.localizedDescription)")
+            telemetry?.recordFailure(of: .createSheet, error: error)
         }
     }
 }

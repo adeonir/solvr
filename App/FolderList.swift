@@ -8,7 +8,8 @@ import OSLog
 final class FolderList {
     static let shared = FolderList(
         store: FolderStore(folder: LaunchData.current.folder.appending(path: "Folders", directoryHint: .isDirectory)),
-        defaults: LaunchData.current.defaults
+        defaults: LaunchData.current.defaults,
+        telemetry: SolvrApplicationDelegate.telemetry
     )
 
     private(set) var folders: [StoredFolder] = []
@@ -20,11 +21,13 @@ final class FolderList {
     private static let manualPositionsKey = "manualFolderPositions"
     private let store: FolderStore
     private let defaults: UserDefaults
+    private let telemetry: TelemetryRecorder?
     private let logger = Logger(subsystem: "Solvr", category: "FolderStore")
 
-    init(store: FolderStore, defaults: UserDefaults) {
+    init(store: FolderStore, defaults: UserDefaults, telemetry: TelemetryRecorder? = nil) {
         self.store = store
         self.defaults = defaults
+        self.telemetry = telemetry
         closedIDs = Set((defaults.stringArray(forKey: Self.closedKey) ?? []).compactMap(UUID.init(uuidString:)))
         sortOrder = defaults.string(forKey: Self.sortOrderKey).flatMap(FolderSortOrder.init(rawValue:)) ?? .alphabetical
         manualPositions = defaults.stringArray(forKey: Self.manualPositionsKey)?.compactMap(UUID.init(uuidString:))
@@ -33,9 +36,11 @@ final class FolderList {
             folders = result.folders
             for skipped in result.skipped {
                 logger.error("Skipped \(skipped.url.path): \(skipped.reason)")
+                telemetry?.recordFailure(of: .readFolder, category: .unreadableFile)
             }
         } catch {
             logger.error("Could not list folders: \(error.localizedDescription)")
+            telemetry?.recordFailure(of: .listFolders, error: error)
         }
     }
 
@@ -80,6 +85,9 @@ final class FolderList {
             try folders.append(store.create(name: name))
         } catch {
             logger.error("Could not create folder: \(error.localizedDescription)")
+            if FolderStore.isValid(name: name) {
+                telemetry?.recordFailure(of: .createFolder, error: error)
+            }
         }
     }
 
@@ -87,6 +95,9 @@ final class FolderList {
         let deletion = actions.deleteFolder(id, in: store)
         for failure in deletion.failures {
             logger.error("Could not delete folder: \(failure.localizedDescription)")
+        }
+        if let failure = deletion.failures.first {
+            telemetry?.recordFailure(of: .deleteFolder, error: failure)
         }
         if deletion.isFolderDeleted {
             folders.removeAll { $0.id == id }
@@ -102,6 +113,9 @@ final class FolderList {
             folders = folders.map { $0.id == id ? renamed : $0 }
         } catch {
             logger.error("Could not rename folder: \(error.localizedDescription)")
+            if FolderStore.isValid(name: name) {
+                telemetry?.recordFailure(of: .renameFolder, error: error)
+            }
         }
     }
 }

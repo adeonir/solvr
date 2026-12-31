@@ -3,6 +3,7 @@ import Observation
 
 protocol TelemetryTransport: Sendable {
     func send(_ report: TelemetryActionReport) async throws
+    func send(_ report: TelemetryFailureReport) async throws
 }
 
 struct TelemetryActionReport: Equatable, Sendable {
@@ -14,6 +15,36 @@ struct TelemetryActionReport: Equatable, Sendable {
 enum TelemetryAction: String, Equatable, Sendable {
     case launch
     case openSheet
+}
+
+/// A failed app operation. The predefined values are everything a report says about it.
+struct TelemetryFailureReport: Equatable, Sendable {
+    let operation: TelemetryOperation
+    let category: TelemetryFailureCategory
+}
+
+enum TelemetryOperation: String, Equatable, Sendable {
+    case listSheets, readSheet, createSheet, saveSheet, renameSheet, duplicateSheet, moveSheet, deleteSheet
+    case listFolders, readFolder, createFolder, renameFolder, deleteFolder
+    case setLaunchAtLogin, registerHotkey, startUpdater
+}
+
+enum TelemetryFailureCategory: String, Equatable, Sendable {
+    case missingFile, accessDenied, diskFull, invalidData, unreadableFile, systemRefused, unknown
+
+    init(_ error: any Error) {
+        if error is DecodingError {
+            self = .invalidData
+            return
+        }
+        switch (error as? CocoaError)?.code {
+        case .fileNoSuchFile, .fileReadNoSuchFile: self = .missingFile
+        case .fileReadNoPermission, .fileWriteNoPermission, .fileWriteVolumeReadOnly: self = .accessDenied
+        case .fileWriteOutOfSpace: self = .diskFull
+        case .fileReadCorruptFile, .fileReadInapplicableStringEncoding: self = .invalidData
+        default: self = .unknown
+        }
+    }
 }
 
 @MainActor
@@ -49,10 +80,24 @@ final class TelemetryRecorder {
         guard isEnabled, let transport else { return }
         let report = TelemetryActionReport(sessionToken: sessionToken, action: action, ordinal: nextOrdinal)
         nextOrdinal += 1
+        deliver { try await transport.send(report) }
+    }
+
+    func recordFailure(of operation: TelemetryOperation, category: TelemetryFailureCategory) {
+        guard isEnabled, let transport else { return }
+        let report = TelemetryFailureReport(operation: operation, category: category)
+        deliver { try await transport.send(report) }
+    }
+
+    func recordFailure(of operation: TelemetryOperation, error: any Error) {
+        recordFailure(of: operation, category: TelemetryFailureCategory(error))
+    }
+
+    private func deliver(_ send: @escaping @Sendable () async throws -> Void) {
         let id = UUID()
         deliveries[id] = Task { [weak self] in
             guard !Task.isCancelled else { return }
-            try? await transport.send(report)
+            try? await send()
             self?.deliveries[id] = nil
         }
     }

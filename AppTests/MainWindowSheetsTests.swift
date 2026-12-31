@@ -29,14 +29,18 @@ final class TestData {
         defaults.removePersistentDomain(forName: root.lastPathComponent)
     }
 
-    func launch(notifications: NotificationCenter = NotificationCenter()) -> (window: MainWindowSheets, folderList: Solvr.FolderList) {
-        let folderList = Solvr.FolderList(store: folders, defaults: defaults)
+    func launch(
+        notifications: NotificationCenter = NotificationCenter(),
+        telemetry: TelemetryRecorder? = nil
+    ) -> (window: MainWindowSheets, folderList: Solvr.FolderList) {
+        let folderList = Solvr.FolderList(store: folders, defaults: defaults, telemetry: telemetry)
         let window = MainWindowSheets(
             store: sheets,
             folderList: folderList,
             defaults: defaults,
             saveTimer: TestSaveTimer(),
-            notifications: notifications
+            notifications: notifications,
+            telemetry: telemetry
         )
         window.load()
         _ = window.showSelectedSheet()

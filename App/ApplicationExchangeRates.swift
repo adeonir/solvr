@@ -46,11 +46,13 @@ final class ApplicationExchangeRates: NSObject {
 @MainActor
 final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     let mainWindows = SceneMainWindowPresentation()
-    private(set) lazy var updateModel = UpdateModel(updater: Self.makeUpdater())
-    private(set) lazy var telemetry = TelemetryRecorder(
+    private(set) lazy var updateModel = UpdateModel(updater: Self.makeUpdater(), telemetry: telemetry)
+    /// Static because the folder list and the window read it without a reference to the delegate.
+    static let telemetry = TelemetryRecorder(
         defaults: LaunchData.current.defaults,
-        transport: Self.makeTelemetryTransport()
+        transport: makeTelemetryTransport()
     )
+    var telemetry: TelemetryRecorder { Self.telemetry }
 
     private static var isDebugBuild: Bool {
         #if DEBUG
@@ -83,7 +85,8 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
             hotkeys: CarbonHotkeyRegistration(),
             loginItem: SystemLoginItem(),
             menuBarIcon: menuBarIcon,
-            defaults: LaunchData.current.defaults
+            defaults: LaunchData.current.defaults,
+            telemetry: telemetry
         )
         menuBarIcon.coordinator = coordinator
         return coordinator

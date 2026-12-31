@@ -99,7 +99,8 @@ private struct SheetEditorView: View {
         store: SheetStore(folder: LaunchData.current.folder.appending(path: "Sheets", directoryHint: .isDirectory)),
         folderList: .shared,
         defaults: LaunchData.current.defaults,
-        saveTimer: AppSaveTimer()
+        saveTimer: AppSaveTimer(),
+        telemetry: SolvrApplicationDelegate.telemetry
     )
     @State private var isNamingFolder = false
     @State private var foldersHeight: CGFloat = 0
