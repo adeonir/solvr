@@ -16,7 +16,7 @@ final class MainWindowSheets {
 
     private(set) var sheets: [StoredSheet] = []
     private(set) var deletedSheets: [StoredSheet] = []
-    /// Expansion lives only in memory and starts collapsed at every launch.
+    /// Expansion lives only in memory and starts collapsed each time the window opens.
     var isRecentlyDeletedExpanded = false
     /// The deleted sheet shown read-only in the main pane; nil shows the active `selectedID`.
     private(set) var selectedDeletedID: UUID?
@@ -75,7 +75,11 @@ final class MainWindowSheets {
         }
     }
 
+    /// Runs at launch and each time the window opens again, which starts on the last active sheet with
+    /// Recently Deleted collapsed.
     func load() {
+        selectedDeletedID = nil
+        isRecentlyDeletedExpanded = false
         var operation = TelemetryOperation.listSheets
         do {
             let result = try store.list()

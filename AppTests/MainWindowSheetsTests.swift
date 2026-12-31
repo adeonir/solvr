@@ -626,6 +626,23 @@ struct MainWindowSheetsTests {
         #expect(relaunch.window.isRecentlyDeletedExpanded == false)
     }
 
+    @Test func reopeningTheWindowShowsTheLastActiveSheetAndCollapsesRecentlyDeleted() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let trip = try data.deletedSheet("Trip", deletedAt: Date(timeIntervalSince1970: 1_700_050_000))
+        let budget = try data.sheet("Budget")
+        let (window, _) = data.launch()
+        window.toggleRecentlyDeleted()
+        window.openDeleted(trip.id)
+
+        window.load()
+
+        #expect(window.selectedDeletedID == nil)
+        #expect(window.selectedID == budget.id)
+        #expect(!window.isRecentlyDeletedExpanded)
+        #expect(window.deletedSheets.map(\.id) == [trip.id])
+    }
+
     @Test func launchListsDeletedSheetsNewestFirstWithTheirTextAndDeletionDate() throws {
         let data = try TestData()
         defer { data.remove() }
