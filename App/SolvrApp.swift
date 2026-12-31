@@ -329,31 +329,7 @@ private struct SheetEditorView: View {
         Button {
             window.openDeleted(sheet.id)
         } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(sheet.title)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color(nsColor: palette.text))
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    Text(SheetStamp.text(for: sheet.deletedAt ?? sheet.updated))
-                        .font(.system(size: 11))
-                        .monospacedDigit()
-                        .foregroundStyle(Color(nsColor: palette.tertiaryText))
-                }
-                Text(Self.preview(of: sheet.text))
-                    .font(.system(size: 11))
-                    .foregroundStyle(Color(nsColor: palette.secondaryText))
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(
-                window.selectedDeletedID == sheet.id ? Color(nsColor: palette.activeLine) : Color.clear,
-                in: RoundedRectangle(cornerRadius: 8)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 8))
+            sheetRowLabel(sheet, date: sheet.deletedAt ?? sheet.updated, isSelected: window.selectedDeletedID == sheet.id)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(AccessibilityIdentifiers.deletedSheetRow)
@@ -469,31 +445,7 @@ private struct SheetEditorView: View {
         Button {
             window.open(sheet.id)
         } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(sheet.title)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color(nsColor: palette.text))
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    Text(SheetStamp.text(for: sheet.updated))
-                        .font(.system(size: 11))
-                        .monospacedDigit()
-                        .foregroundStyle(Color(nsColor: palette.tertiaryText))
-                }
-                Text(Self.preview(of: sheet.text))
-                    .font(.system(size: 11))
-                    .foregroundStyle(Color(nsColor: palette.secondaryText))
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(
-                window.selectedID == sheet.id ? Color(nsColor: palette.selectedSheet) : Color.clear,
-                in: RoundedRectangle(cornerRadius: 8)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 8))
+            sheetRowLabel(sheet, date: sheet.updated, isSelected: window.selectedDeletedID == nil && window.selectedID == sheet.id)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(AccessibilityIdentifiers.sheetRow)
@@ -504,6 +456,34 @@ private struct SheetEditorView: View {
             Divider()
             Button("Delete", role: .destructive) { window.requestDeletion(sheet) }
         }
+    }
+
+    private func sheetRowLabel(_ sheet: StoredSheet, date: Date, isSelected: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(sheet.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color(nsColor: palette.text))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Text(SheetStamp.text(for: date))
+                    .font(.system(size: 11))
+                    .monospacedDigit()
+                    .foregroundStyle(Color(nsColor: palette.tertiaryText))
+            }
+            Text(Self.preview(of: sheet.text))
+                .font(.system(size: 11))
+                .foregroundStyle(Color(nsColor: palette.secondaryText))
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(
+            isSelected ? Color(nsColor: palette.selectedSheet) : Color.clear,
+            in: RoundedRectangle(cornerRadius: 8)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 8))
     }
 
     private static func preview(of text: String) -> String {
