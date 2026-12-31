@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 @testable import Solvr
 import Testing
 
@@ -61,6 +61,28 @@ final class TelemetryTests {
         recorder.record(.openSheet)
 
         #expect(service.actionReports == [TelemetryActionReport(action: .openSheet, ordinal: 1)])
+    }
+
+    @Test func theAppRecordsOneLaunchPerRun() {
+        let recorder = makeRecorder()
+        let delegate = SolvrApplicationDelegate(telemetry: recorder)
+
+        delegate.applicationWillFinishLaunching(Notification(name: NSApplication.willFinishLaunchingNotification))
+        recorder.setEnabled(false)
+        recorder.setEnabled(true)
+
+        #expect(service.actions == [.launch])
+    }
+
+    @Test func aLaunchWithTelemetryOffIsNotRecorded() {
+        let recorder = makeRecorder()
+        recorder.setEnabled(false)
+        let delegate = SolvrApplicationDelegate(telemetry: recorder)
+
+        delegate.applicationWillFinishLaunching(Notification(name: NSApplication.willFinishLaunchingNotification))
+        recorder.setEnabled(true)
+
+        #expect(service.actions.isEmpty)
     }
 
     @Test func onlyAReleaseBuildWithTheUsersDataReportsToTheProductionProject() {

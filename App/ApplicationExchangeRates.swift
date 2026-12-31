@@ -54,7 +54,16 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
         service: makeTelemetryService(),
         externalFailures: LaunchData.current.folder.appending(path: "Telemetry", directoryHint: .isDirectory)
     )
-    var telemetry: TelemetryRecorder { Self.telemetry }
+    let telemetry: TelemetryRecorder
+
+    override convenience init() {
+        self.init(telemetry: Self.telemetry)
+    }
+
+    init(telemetry: TelemetryRecorder) {
+        self.telemetry = telemetry
+        super.init()
+    }
 
     private static var isDebugBuild: Bool {
         #if DEBUG
@@ -101,14 +110,12 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     }()
 
     func applicationWillFinishLaunching(_: Notification) {
-        // Creating the recorder starts it, so a crash during the rest of the launch is captured.
-        _ = telemetry
+        telemetry.record(.launch)
     }
 
     func applicationDidFinishLaunching(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)
         _ = updateModel
-        telemetry.record(.launch)
         let isLoginLaunch = Self.isLoginLaunch()
         // SwiftUI attaches the content of a new launch window only after this method returns.
         DispatchQueue.main.async {
