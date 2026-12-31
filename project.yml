@@ -12,6 +12,9 @@ packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     from: "2.11.1"
+  Sentry:
+    url: https://github.com/getsentry/sentry-cocoa
+    from: "9.38.0"
 
 settings:
   base:
@@ -59,6 +62,7 @@ targets:
     dependencies:
       - target: Core
       - package: Sparkle
+      - package: Sentry
     info:
       path: App/Info.plist
       properties:
@@ -85,13 +89,38 @@ targets:
         MARKETING_VERSION: "0.1.2"
         CURRENT_PROJECT_VERSION: "2"
 
+  CrashHelper:
+    type: tool
+    platform: macOS
+    sources:
+      - AppTests/CrashHelper
+      - App/Telemetry.swift
+      - App/ExternalFailureTotals.swift
+      - App/LaunchData.swift
+      - App/SentryTelemetry.swift
+    dependencies:
+      - target: Core
+        embed: false
+      - package: Sentry
+    settings:
+      base:
+        LD_RUNPATH_SEARCH_PATHS: "@executable_path"
+        # Core is signed only when it is embedded, and the hardened runtime refuses to load it unsigned.
+        ENABLE_HARDENED_RUNTIME: NO
+        PRODUCT_BUNDLE_IDENTIFIER: dev.adeonir.labs.CrashHelper
+
   AppTests:
     type: bundle.unit-test
     platform: macOS
     sources:
-      - AppTests
+      - path: AppTests
+        excludes:
+          - CrashHelper
     dependencies:
       - target: Solvr
+      - target: CrashHelper
+        embed: false
+        link: false
       - target: Core
         embed: false
     settings:

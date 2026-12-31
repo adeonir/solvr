@@ -11,7 +11,8 @@ final class ApplicationExchangeRates: NSObject {
     override private init() {
         service = ExchangeRateService(
             source: CoinbaseExchangeRateSource(),
-            cache: FileExchangeRateCache(url: LaunchData.current.folder.appending(path: "exchange-rates.json"))
+            cache: FileExchangeRateCache(url: LaunchData.current.folder.appending(path: "exchange-rates.json")),
+            onFailure: { SolvrApplicationDelegate.telemetry.recordExternalFailure($0) }
         )
         super.init()
     }
@@ -46,14 +47,47 @@ final class ApplicationExchangeRates: NSObject {
 @MainActor
 final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
     let mainWindows = SceneMainWindowPresentation()
-    private(set) lazy var updateModel = UpdateModel(updater: Self.makeUpdater())
+    private(set) lazy var updateModel = UpdateModel(updater: Self.makeUpdater(), telemetry: telemetry)
+    /// Static because the folder list and the window read it without a reference to the delegate.
+    static let telemetry = TelemetryRecorder(
+        defaults: LaunchData.current.defaults,
+        service: makeTelemetryService(),
+        externalFailures: LaunchData.current.folder.appending(path: "Telemetry", directoryHint: .isDirectory)
+    )
+    let telemetry: TelemetryRecorder
+
+    override convenience init() {
+        self.init(telemetry: Self.telemetry)
+    }
+
+    init(telemetry: TelemetryRecorder) {
+        self.telemetry = telemetry
+        super.init()
+    }
+
+    private static var isDebugBuild: Bool {
+        #if DEBUG
+            true
+        #else
+            false
+        #endif
+    }
+
+    private static func makeTelemetryService() -> (any TelemetryService)? {
+        let selection = TelemetryDestination(
+            isDebugBuild: isDebugBuild,
+            environment: ProcessInfo.processInfo.environment
+        )
+        return selection.dsn.map {
+            SentryTelemetry(
+                dsn: $0,
+                folder: LaunchData.current.folder.appending(path: "Sentry", directoryHint: .isDirectory),
+                solvrVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+            )
+        }
+    }
 
     private static func makeUpdater() -> Updater {
-        #if DEBUG
-            let isDebugBuild = true
-        #else
-            let isDebugBuild = false
-        #endif
         let selection = UpdaterSelection(
             isDebugBuild: isDebugBuild,
             environment: ProcessInfo.processInfo.environment
@@ -68,11 +102,16 @@ final class SolvrApplicationDelegate: NSObject, NSApplicationDelegate {
             hotkeys: CarbonHotkeyRegistration(),
             loginItem: SystemLoginItem(),
             menuBarIcon: menuBarIcon,
-            defaults: LaunchData.current.defaults
+            defaults: LaunchData.current.defaults,
+            telemetry: telemetry
         )
         menuBarIcon.coordinator = coordinator
         return coordinator
     }()
+
+    func applicationWillFinishLaunching(_: Notification) {
+        telemetry.record(.launch)
+    }
 
     func applicationDidFinishLaunching(_: Notification) {
         ApplicationExchangeRates.shared.setForeground(NSApp.isActive)

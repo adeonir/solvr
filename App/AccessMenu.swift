@@ -6,7 +6,7 @@ struct AccessMenu: View {
 
     var body: some View {
         Button("Open Solvr") {
-            coordinator.openMainWindow()
+            coordinator.openMainWindowFromMenu()
         }
         Button("Settings…") {
             coordinator.openSettingsWindow()

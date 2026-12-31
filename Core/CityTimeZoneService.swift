@@ -33,12 +33,19 @@ public final class CityTimeZoneService {
     public private(set) var lastUpdateFailed = false
     @ObservationIgnored private let source: any CityTimeZoneSource
     @ObservationIgnored private let cache: any CityTimeZoneCache
+    @ObservationIgnored private let onFailure: @MainActor (ExternalServiceFailure) -> Void
     @ObservationIgnored private var attempts: [String: Date] = [:]
     @ObservationIgnored private var pending: Set<String> = []
 
-    public init(source: any CityTimeZoneSource, cache: any CityTimeZoneCache) {
+    /// `onFailure` receives each failed operation as it happens.
+    public init(
+        source: any CityTimeZoneSource,
+        cache: any CityTimeZoneCache,
+        onFailure: @escaping @MainActor (ExternalServiceFailure) -> Void = { _ in }
+    ) {
         self.source = source
         self.cache = cache
+        self.onFailure = onFailure
         snapshot = (try? cache.load()) ?? .empty
     }
 
@@ -70,12 +77,23 @@ public final class CityTimeZoneService {
                     )
                 } catch {
                     failed = true
+                    let isInvalid = error as? CityLookupError == .invalidResponse
+                    report(isInvalid ? .invalidResponse : .requestFailed)
                 }
             }
             lastUpdateFailed = failed
-            guard resolved != snapshot, (try? cache.save(resolved)) != nil else { continue }
-            snapshot = resolved
+            guard resolved != snapshot else { continue }
+            do {
+                try cache.save(resolved)
+                snapshot = resolved
+            } catch {
+                report(.cacheWriteFailed)
+            }
         }
+    }
+
+    private func report(_ reason: ExternalServiceFailure.Reason) {
+        onFailure(ExternalServiceFailure(source: .cityTimeZones, reason: reason))
     }
 
     static let recheckInterval: TimeInterval = 1800

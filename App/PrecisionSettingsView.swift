@@ -8,16 +8,26 @@ struct PrecisionSettingsView: View {
     static let globalHotkeyKey = "globalHotkey"
 
     let access: AccessCoordinator
+    let telemetry: TelemetryRecorder
 
-    @AppStorage(generalKey, store: LaunchData.current.defaults) private var generalPrecision = PrecisionSetting.generalDefault
-    @AppStorage(cryptoKey, store: LaunchData.current.defaults) private var cryptoPrecision = PrecisionSetting.cryptoDefault
+    @AppStorage private var generalPrecision: Int
+    @AppStorage private var cryptoPrecision: Int
     @State private var generalText = ""
     @State private var cryptoText = ""
+    @State private var generalBaseline = PreferenceBaseline<Int>()
+    @State private var cryptoBaseline = PreferenceBaseline<Int>()
     @FocusState private var focused: Field?
 
     private enum Field {
         case general
         case crypto
+    }
+
+    init(access: AccessCoordinator, telemetry: TelemetryRecorder, defaults: UserDefaults = LaunchData.current.defaults) {
+        self.access = access
+        self.telemetry = telemetry
+        _generalPrecision = AppStorage(wrappedValue: PrecisionSetting.generalDefault, Self.generalKey, store: defaults)
+        _cryptoPrecision = AppStorage(wrappedValue: PrecisionSetting.cryptoDefault, Self.cryptoKey, store: defaults)
     }
 
     private var generalValue: Int {
@@ -61,6 +71,20 @@ struct PrecisionSettingsView: View {
         .settingsRow()
     }
 
+    private var telemetryRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle("Telemetry", isOn: Binding(
+                get: { telemetry.isEnabled },
+                set: { telemetry.setEnabled($0) }
+            ))
+            .accessibilityIdentifier(AccessibilityIdentifiers.telemetryToggle)
+            Text("Sends crash reports, errors, and usage data.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .settingsRow()
+    }
+
     var body: some View {
         Form {
             Section {
@@ -72,6 +96,7 @@ struct PrecisionSettingsView: View {
                         .multilineTextAlignment(.trailing)
                         .frame(width: 64)
                         .focused($focused, equals: .general)
+                        .onSubmit(recordChanges)
                 }
                 .frame(height: AppearanceSettingsView.rowHeight)
                 .settingsRow()
@@ -83,6 +108,7 @@ struct PrecisionSettingsView: View {
                         .multilineTextAlignment(.trailing)
                         .frame(width: 64)
                         .focused($focused, equals: .crypto)
+                        .onSubmit(recordChanges)
                 }
                 .frame(height: AppearanceSettingsView.rowHeight)
                 .settingsRow()
@@ -102,6 +128,11 @@ struct PrecisionSettingsView: View {
             } header: {
                 Text("Access").settingsHeader()
             }
+            Section {
+                telemetryRow
+            } header: {
+                Text("Privacy").settingsHeader()
+            }
         }
         .formStyle(.grouped)
         .settingsThemed()
@@ -109,7 +140,12 @@ struct PrecisionSettingsView: View {
         .onAppear {
             generalText = String(generalValue)
             cryptoText = String(cryptoValue)
+            startBaselines()
         }
+        // A change made while Telemetry was off is never reported, also when its edit ends later.
+        .onChange(of: telemetry.isEnabled) { startBaselines() }
+        .onDisappear(perform: recordChanges)
+        .background(WindowCloseObserver(onClose: recordChanges))
         .onChange(of: generalText) { _, text in
             generalPrecision = PrecisionSetting.committed(text, in: PrecisionSetting.generalRange, lastValid: generalValue)
         }
@@ -123,6 +159,23 @@ struct PrecisionSettingsView: View {
             if previous == .crypto, current != .crypto {
                 cryptoText = String(cryptoValue)
             }
+            if previous != nil {
+                recordChanges()
+            }
+        }
+    }
+
+    private func startBaselines() {
+        generalBaseline.start(at: generalValue)
+        cryptoBaseline.start(at: cryptoValue)
+    }
+
+    private func recordChanges() {
+        if generalBaseline.commit(generalValue) {
+            telemetry.record(.changePreference)
+        }
+        if cryptoBaseline.commit(cryptoValue) {
+            telemetry.record(.changePreference)
         }
     }
 }

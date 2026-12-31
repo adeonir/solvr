@@ -61,6 +61,6 @@ private func openMainWindowOnHotkeyPress(
 ) -> OSStatus {
     guard let userData else { return OSStatus(eventNotHandledErr) }
     let coordinator = Unmanaged<AccessCoordinator>.fromOpaque(userData).takeUnretainedValue()
-    Task { @MainActor in coordinator.openMainWindow() }
+    Task { @MainActor in coordinator.openMainWindowFromHotkey() }
     return noErr
 }

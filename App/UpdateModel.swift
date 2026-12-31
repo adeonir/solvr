@@ -22,12 +22,14 @@ final class UpdateModel: UpdaterDelegate {
     private(set) var isChecking = false
 
     @ObservationIgnored private let updater: Updater
+    @ObservationIgnored private let telemetry: TelemetryRecorder?
     @ObservationIgnored private let logger = Logger(subsystem: "Solvr", category: "Updates")
     @ObservationIgnored private var pendingCheck = false
     @ObservationIgnored private var isRestarting = false
 
-    init(updater: Updater) {
+    init(updater: Updater, telemetry: TelemetryRecorder? = nil) {
         self.updater = updater
+        self.telemetry = telemetry
         installedVersion = updater.installedVersion
         isAutomaticUpdatesOn = updater.isAutomaticUpdatesOn
         isEnabled = updater.isAvailable
@@ -37,6 +39,7 @@ final class UpdateModel: UpdaterDelegate {
             try updater.start()
         } catch {
             logger.error("Could not start the updater: \(error.localizedDescription, privacy: .public)")
+            telemetry?.recordFailure(of: .startUpdater, category: .systemRefused)
             isEnabled = false
         }
     }
@@ -81,6 +84,7 @@ final class UpdateModel: UpdaterDelegate {
         guard canCheckForUpdates, !isReady else { return }
         isChecking = true
         state = .checking
+        telemetry?.record(.checkForUpdates)
         if updater.canCheck {
             updater.check()
         } else {
@@ -97,7 +101,7 @@ final class UpdateModel: UpdaterDelegate {
     func setAutomaticUpdates(_ isOn: Bool) {
         guard canSetAutomaticUpdates else { return }
         updater.setAutomaticUpdates(isOn)
-        isAutomaticUpdatesOn = updater.isAutomaticUpdatesOn
+        showAutomaticUpdates(updater.isAutomaticUpdatesOn)
     }
 
     func updaterDidStartCheck() {
@@ -144,7 +148,13 @@ final class UpdateModel: UpdaterDelegate {
     }
 
     func updaterDidChangeAutomaticUpdates(isOn: Bool) {
+        showAutomaticUpdates(isOn)
+    }
+
+    private func showAutomaticUpdates(_ isOn: Bool) {
+        guard isOn != isAutomaticUpdatesOn else { return }
         isAutomaticUpdatesOn = isOn
+        telemetry?.record(.changePreference)
     }
 
     func updaterDidFinishCheck() {

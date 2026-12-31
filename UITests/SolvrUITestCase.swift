@@ -185,6 +185,11 @@ struct IsolatedApp {
         app.launch()
     }
 
+    func relaunch() {
+        app.terminate()
+        app.launch()
+    }
+
     func remove() {
         app.terminate()
         try? FileManager.default.removeItem(at: folder)

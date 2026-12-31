@@ -33,12 +33,19 @@ public final class ExchangeRateService {
     public private(set) var isForeground = false
     @ObservationIgnored private let source: any ExchangeRateSource
     @ObservationIgnored private let cache: any ExchangeRateCache
+    @ObservationIgnored private let onFailure: @MainActor (ExternalServiceFailure) -> Void
     @ObservationIgnored private var hasAttempted = false
     @ObservationIgnored private var lastAttempt: Date?
 
-    public init(source: any ExchangeRateSource, cache: any ExchangeRateCache) {
+    /// `onFailure` receives each failed operation as it happens.
+    public init(
+        source: any ExchangeRateSource,
+        cache: any ExchangeRateCache,
+        onFailure: @escaping @MainActor (ExternalServiceFailure) -> Void = { _ in }
+    ) {
         self.source = source
         self.cache = cache
+        self.onFailure = onFailure
         if let cached = try? cache.load(),
            (try? ExchangeRateTable(base: cached.base, rates: cached.rates).validate()) != nil,
            cached.fetchedAt.timeIntervalSince1970.isFinite
@@ -74,11 +81,23 @@ public final class ExchangeRateService {
             let table = try await source.fetch()
             try table.validate()
             let fresh = ExchangeRateSnapshot(base: table.base, rates: table.rates, fetchedAt: now)
-            try cache.save(fresh)
+            do {
+                try cache.save(fresh)
+            } catch {
+                fail(.cacheWriteFailed)
+                return
+            }
             snapshot = fresh
             lastUpdateFailed = false
+        } catch is DecodingError, ExchangeRateUpdateError.invalidResponse {
+            fail(.invalidResponse)
         } catch {
-            lastUpdateFailed = true
+            fail(.requestFailed)
         }
+    }
+
+    private func fail(_ reason: ExternalServiceFailure.Reason) {
+        lastUpdateFailed = true
+        onFailure(ExternalServiceFailure(source: .exchangeRates, reason: reason))
     }
 }

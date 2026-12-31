@@ -17,6 +17,12 @@ extension SolvrUITestCase {
         return toggle
     }
 
+    func telemetryToggle(of app: XCUIApplication) -> XCUIElement {
+        let toggle = app.descendants(matching: .any)[AccessibilityIdentifiers.telemetryToggle]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        return toggle
+    }
+
     func chooseFromMenuBarIconMenu(_ title: String, of app: XCUIApplication) {
         let icon = app.statusItems.firstMatch
         XCTAssertTrue(icon.waitForExistence(timeout: 10))
