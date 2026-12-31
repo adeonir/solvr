@@ -24,6 +24,7 @@ Solvr is a beautiful text calculator for Mac. It combines a calculation language
 - The app and `Core` target macOS 26.0 or later and build with Xcode 27 or later.
 - Generate the Xcode project with `xcodegen generate`, then build with `xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' build`.
 - Test with `xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' test`. On a machine without the team's Apple Development certificate, append `CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Automatic`. For the full suite, run `scripts/test-all.sh`, which builds once and runs the four `.github/scripts/split-tests.py` selections in sequence.
+- Use `CoreTests` for storage and domain rules, `AppTests` for window state, app behavior, and telemetry, and `UITests` for interface interactions, layout, and macOS integration.
 - Run only the `AppTests` and `CoreTests` a change reaches with `scripts/test-unit.sh <AppTests|CoreTests>[/<Suite>]...`. It prints the counts and the failing cases, and fails when a selection matches no test.
 - A `UITests` run takes over the screen, keyboard and mouse, so scope it with `scripts/test-ui.sh <Suite>` and run one at a time; `UITests/AGENTS.md` holds the cheap path and the constraints.
 - Judge a test run by the exit status of `xcodebuild`, with `set -o pipefail` when the output is piped, and by a nonzero count in each Swift Testing line `Test run with <N> tests`. `UITests` reports through the XCTest line `Executed <N> tests`.
