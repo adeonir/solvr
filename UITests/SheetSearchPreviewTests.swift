@@ -25,22 +25,28 @@ final class SheetSearchPreviewTests: SolvrUITestCase {
 
         let image = try XCTUnwrap(NSBitmapImageRep(data: filed.screenshot().pngRepresentation))
         let middle = image.pixelsHigh / 2
-        XCTAssertEqual(highlightCount(in: image, rows: 0 ..< middle), 2, "Title highlights")
-        XCTAssertEqual(highlightCount(in: image, rows: middle ..< image.pixelsHigh), 3, "Preview highlights")
+        let scale = CGFloat(image.pixelsWide) / filed.frame.width
+        XCTAssertEqual(highlightCount(in: image, rows: 0 ..< middle, scale: scale), 2, "Title highlights")
+        XCTAssertEqual(highlightCount(in: image, rows: middle ..< image.pixelsHigh, scale: scale), 3, "Preview highlights")
     }
 
-    private func highlightCount(in image: NSBitmapImageRep, rows: Range<Int>) -> Int {
-        var count = 0
-        var previousColumnIsHighlighted = false
+    private func highlightCount(in image: NSBitmapImageRep, rows: Range<Int>, scale: CGFloat) -> Int {
+        var highlightedColumns = IndexSet()
+        var previous: Int?
         for x in 0 ..< image.pixelsWide {
             let columnIsHighlighted = rows.contains { y in
                 guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
-                return color.redComponent > 0.9 && color.greenComponent > 0.8
-                    && color.blueComponent > 0.4 && color.blueComponent < 0.6
+                return color.redComponent > 0.85 && color.greenComponent > 0.75
+                    && color.greenComponent - color.blueComponent > 0.2
             }
-            if columnIsHighlighted, !previousColumnIsHighlighted { count += 1 }
-            previousColumnIsHighlighted = columnIsHighlighted
+            guard columnIsHighlighted else { continue }
+            if let previous, x - previous <= Int(2 * scale) + 1 {
+                highlightedColumns.insert(integersIn: previous ..< (x + 1))
+            } else {
+                highlightedColumns.insert(x)
+            }
+            previous = x
         }
-        return count
+        return highlightedColumns.rangeView.count { $0.count >= Int(8 * scale) }
     }
 }
