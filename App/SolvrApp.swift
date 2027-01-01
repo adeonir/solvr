@@ -95,6 +95,7 @@ private struct SheetEditorView: View {
     @AppStorage(AppearanceSettingsView.lineHeightKey, store: LaunchData.current.defaults) private var lineHeight = TypographySetting.lineHeightDefault
     @State private var sheetText = ""
     @FocusState private var titleFocused: Bool
+    @FocusState private var searchFocused: Bool
     @State private var window = MainWindowSheets(
         store: SheetStore(folder: LaunchData.current.folder.appending(path: "Sheets", directoryHint: .isDirectory)),
         folderList: .shared,
@@ -245,33 +246,92 @@ private struct SheetEditorView: View {
     }
 
     private var sidebar: some View {
-        VStack(spacing: 0) {
+        let results = window.searchResults
+        return VStack(spacing: 0) {
             HStack(spacing: 0) {
                 Spacer()
-                SortOrderMenu(order: folderList.sortOrder, color: Color(nsColor: palette.secondaryText)) {
-                    folderList.choose($0, sheets: window.sheets)
+                if results == nil {
+                    SortOrderMenu(order: folderList.sortOrder, color: Color(nsColor: palette.secondaryText)) {
+                        folderList.choose($0, sheets: window.sheets)
+                    }
                 }
             }
             .padding(.trailing, 10)
             .frame(height: MainWindowLayout.titleBarHeight)
-            GeometryReader { viewport in
-                ScrollView {
-                    VStack(spacing: 0) {
-                        LazyVStack(spacing: 4) {
-                            folderRows
-                        }
-                        .padding(.bottom, !folderList.folders.isEmpty && !unfiledSheets.isEmpty ? Self.sidebarSectionSpacing : 0)
-                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { foldersHeight = $0 }
-                        areaBelowFolders(minHeight: viewport.size.height - foldersHeight)
-                    }
-                    .padding(.horizontal, 8)
-                    .background(KnobOpacity())
-                }
+            if let results {
+                sidebarSearchResults(results)
+            } else {
+                sidebarSheetList
             }
+            sidebarSearchField
         }
         .frame(maxHeight: .infinity)
         .background(SecondaryClickObserver { titleFocused = false })
         .background(Color(nsColor: palette.sidebar))
+    }
+
+    private var sidebarSheetList: some View {
+        GeometryReader { viewport in
+            ScrollView {
+                VStack(spacing: 0) {
+                    LazyVStack(spacing: 4) {
+                        folderRows
+                    }
+                    .padding(.bottom, !folderList.folders.isEmpty && !unfiledSheets.isEmpty ? Self.sidebarSectionSpacing : 0)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { foldersHeight = $0 }
+                    areaBelowFolders(minHeight: viewport.size.height - foldersHeight)
+                }
+                .padding(.horizontal, 8)
+                .background(KnobOpacity())
+            }
+        }
+    }
+
+    private func sidebarSearchResults(_ results: [StoredSheet]) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 4) {
+                Text(results.isEmpty ? "No Results" : results.count == 1 ? "1 Result" : "\(results.count) Results")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color(nsColor: palette.secondaryText))
+                    .padding(.horizontal, 12)
+                    .frame(height: 24)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(results) { sheet in
+                    sidebarRow(sheet)
+                }
+            }
+            .padding(.top, 8)
+            .padding(.horizontal, 8)
+            .background(KnobOpacity())
+        }
+    }
+
+    private var sidebarSearchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 12))
+                .foregroundStyle(Color(nsColor: palette.secondaryText))
+                .accessibilityHidden(true)
+            TextField("Search", text: $window.searchQuery)
+                .textFieldStyle(.plain)
+                .font(.system(size: 13))
+                .foregroundStyle(Color(nsColor: palette.text))
+                .focused($searchFocused)
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 30)
+        .background {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(nsColor: palette.background))
+                .onTapGesture { searchFocused = true }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(searchFocused ? Color.accentColor : Color(nsColor: palette.border), lineWidth: searchFocused ? 2 : 1)
+                .allowsHitTesting(false)
+        }
+        .pointerStyle(.horizontalText)
+        .padding(8)
     }
 
     private static let minimumDropStripHeight: CGFloat = 40

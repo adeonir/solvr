@@ -35,6 +35,17 @@ final class MainWindowSheets {
     }
 
     var typedTitle = ""
+    var searchQuery = ""
+
+    var searchResults: [StoredSheet]? {
+        let term = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return nil }
+        return sheets.filter { sheet in
+            sheet.title.range(of: term, options: .literal) != nil ||
+                sheet.text.range(of: term, options: .literal) != nil
+        }
+    }
+
     var sheetToDelete: StoredSheet?
     var folderToDelete: StoredFolder?
     var sheetToDeletePermanently: StoredSheet?
@@ -78,6 +89,7 @@ final class MainWindowSheets {
     /// Runs at launch and each time the window opens again, which starts on the last active sheet with
     /// Recently Deleted collapsed.
     func load() {
+        searchQuery = ""
         selectedDeletedID = nil
         isRecentlyDeletedExpanded = false
         var operation = TelemetryOperation.listSheets
