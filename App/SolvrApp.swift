@@ -309,7 +309,10 @@ private struct SheetEditorView: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: 24)
                 ForEach(results) { result in
-                    sidebarRow(result.sheet) { openSearchResult(result) }
+                    let folderName = folderList.folders.first { $0.id == result.sheet.folderID }?.name
+                    sidebarRow(result.sheet, searchRow: SheetSearchRow(result: result, folderName: folderName)) {
+                        openSearchResult(result)
+                    }
                 }
             }
             .padding(.top, 8)
@@ -468,9 +471,14 @@ private struct SheetEditorView: View {
         }
     }
 
-    private func sidebarRow(_ sheet: StoredSheet, open: (() -> Void)? = nil) -> some View {
+    private func sidebarRow(_ sheet: StoredSheet, searchRow: SheetSearchRow? = nil, open: (() -> Void)? = nil) -> some View {
         Button(action: open ?? { window.open(sheet.id) }) {
-            sheetRowLabel(sheet, stamp: SheetStamp.text(for: sheet.updated), isSelected: window.selectedDeletedID == nil && window.selectedID == sheet.id)
+            sheetRowLabel(
+                sheet,
+                stamp: SheetStamp.text(for: sheet.updated),
+                isSelected: window.selectedDeletedID == nil && window.selectedID == sheet.id,
+                searchRow: searchRow
+            )
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(AccessibilityIdentifiers.sheetRow)
@@ -483,10 +491,10 @@ private struct SheetEditorView: View {
         }
     }
 
-    private func sheetRowLabel(_ sheet: StoredSheet, stamp: String, isSelected: Bool) -> some View {
+    private func sheetRowLabel(_ sheet: StoredSheet, stamp: String, isSelected: Bool, searchRow: SheetSearchRow? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(sheet.title)
+                Text(searchRow?.title ?? AttributedString(sheet.title))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color(nsColor: palette.text))
                     .lineLimit(1)
@@ -498,7 +506,7 @@ private struct SheetEditorView: View {
                     .fixedSize()
                     .foregroundStyle(Color(nsColor: palette.tertiaryText))
             }
-            Text(Self.preview(of: sheet.text))
+            Text(searchRow?.subtitle ?? AttributedString(SheetSearchRow.usualPreview(of: sheet.text)))
                 .font(.system(size: 11))
                 .foregroundStyle(Color(nsColor: palette.secondaryText))
                 .lineLimit(1)
@@ -511,12 +519,6 @@ private struct SheetEditorView: View {
             in: RoundedRectangle(cornerRadius: 8)
         )
         .contentShape(RoundedRectangle(cornerRadius: 8))
-    }
-
-    private static func preview(of text: String) -> String {
-        let line = text.split(separator: "\n", omittingEmptySubsequences: true)
-            .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        return line.map(String.init) ?? "No content"
     }
 
     private func createSheetUnlessADialogIsOpen() {

@@ -4,6 +4,59 @@ import Testing
 
 @MainActor
 struct MainWindowSheetSearchTests {
+    @Test func searchPreviewShowsTheFolderOnlyForFiledSheets() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let folder = try data.folders.create(name: "Finances")
+        let filed = try data.sheet("Salary", in: folder)
+        try data.sheets.write(filed.id, text: "salary = R$ 8.000")
+        let unfiled = try data.sheet("Salary Estimate")
+        try data.sheets.write(unfiled.id, text: "salary = R$ 9.000")
+        let (window, folders) = data.launch()
+        window.searchQuery = "salary"
+
+        let results = try #require(window.searchResults)
+        let subtitles = Dictionary(uniqueKeysWithValues: results.map { result in
+            let folderName = folders.folders.first { $0.id == result.sheet.folderID }?.name
+            let row = SheetSearchRow(result: result, folderName: folderName)
+            return (result.id, String(row.subtitle.characters))
+        })
+        #expect(subtitles[filed.id] == "Finances · salary = R$ 8.000")
+        #expect(subtitles[unfiled.id] == "salary = R$ 9.000")
+    }
+
+    @Test func searchPreviewShowsThePassageAroundTheEarliestTextMatch() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let sheet = try data.sheet("Budget")
+        try data.sheets.write(sheet.id, text: """
+        Notes from the previous month
+        A long description that would push the actual result out of view before Café = 10
+        rent = 1200
+        """)
+        let window = data.launch().window
+        window.searchQuery = "rent cafe"
+
+        let result = try #require(window.searchResults?.first)
+        let subtitle = String(SheetSearchRow(result: result, folderName: nil).subtitle.characters)
+        #expect(subtitle.hasPrefix("…"))
+        #expect(subtitle.hasSuffix("before Café = 10"))
+        #expect(!subtitle.contains("rent"))
+    }
+
+    @Test func titleOnlySearchKeepsTheUsualSheetPreview() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let sheet = try data.sheet("Café")
+        try data.sheets.write(sheet.id, text: "\n  \n  Usual preview\nLater line")
+        let window = data.launch().window
+        window.searchQuery = "cafe"
+
+        let result = try #require(window.searchResults?.first)
+        let subtitle = SheetSearchRow(result: result, folderName: nil).subtitle
+        #expect(String(subtitle.characters) == "  Usual preview")
+    }
+
     @Test func anotherWindowAndTheNextLaunchStartWithAnEmptyQuery() throws {
         let data = try TestData()
         defer { data.remove() }
