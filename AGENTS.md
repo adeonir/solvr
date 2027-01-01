@@ -30,7 +30,7 @@ Solvr is a beautiful text calculator for Mac. It combines a calculation language
 - A `UITests` run takes over the screen, keyboard and mouse, so scope it with `scripts/test-ui.sh <Suite>` and run one at a time; `UITests/AGENTS.md` holds the cheap path and the constraints.
 - Judge a test run by the exit status of `xcodebuild`, with `set -o pipefail` when the output is piped, and by a nonzero count in each Swift Testing line `Test run with <N> tests`. `UITests` reports through the XCTest line `Executed <N> tests`.
 - The app lands in Xcode's default DerivedData folder: `~/Library/Developer/Xcode/DerivedData/Solvr-<hash>/Build/Products/Debug/Solvr.app`. Print the exact folder with `xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' -showBuildSettings | grep BUILT_PRODUCTS_DIR`.
-- To see a visual change, build the `Solvr` scheme, run `scripts/capture-window.sh <Main|General|Appearance|Updates> <file.png>`, and read the image. It captures only that window of the Debug build, with temporary data, and accepts launch arguments such as `-appearanceMode Dark`. The terminal needs the macOS Screen Recording and Accessibility permissions.
+- To see a visual change, open the Debug build with `open -g -n --env SOLVR_DATA_FOLDER=<temporary folder> <Solvr.app> --args -ApplePersistenceIgnoreState YES`, then drive and capture that process with `ardia computer`.
 
 ## CI
 
