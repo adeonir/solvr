@@ -84,6 +84,81 @@ struct MainWindowSheetSearchClearingTests {
         #expect(folders.closedIDs == closedBeforeSecondSearch)
     }
 
+    @Test func clearingSearchRevealsASheetDuplicatedFromAResult() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let folder = try data.folders.create(name: "Target Folder")
+        let otherFolder = try data.folders.create(name: "Other Folder")
+        let source = try data.sheet("Travel Budget", in: folder)
+        try data.sheet("Current Budget", day: 2)
+        let (window, folders) = data.launch()
+        folders.toggle(folder.id)
+        folders.toggle(otherFolder.id)
+
+        window.searchQuery = "travel"
+        window.duplicate(source)
+        #expect(window.selectedID != source.id)
+        window.searchQuery = ""
+
+        #expect(folders.closedIDs == [otherFolder.id])
+        #expect(window.revealSelectionCount == 1)
+    }
+
+    @Test func clearingSearchRevealsASheetCreatedBesideTheOpenSheet() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let folder = try data.folders.create(name: "Target Folder")
+        let current = try data.sheet("Travel Budget", in: folder)
+        let (window, folders) = data.launch()
+        folders.toggle(folder.id)
+
+        window.searchQuery = "travel"
+        window.createSheetBesideOpenSheet()
+        #expect(window.selectedID != current.id)
+        window.searchQuery = ""
+
+        #expect(folders.closedIDs.isEmpty)
+        #expect(window.revealSelectionCount == 1)
+    }
+
+    @Test func clearingSearchRevealsARecoveredSheet() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let folder = try data.folders.create(name: "Target Folder")
+        let deleted = try data.deletedSheet("Old Budget", in: folder, deletedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        try data.sheet("Current Budget", day: 2)
+        let (window, folders) = data.launch()
+        folders.toggle(folder.id)
+        window.openDeleted(deleted.id)
+
+        window.searchQuery = "budget"
+        window.recover(deleted)
+        #expect(window.selectedID == deleted.id)
+        window.searchQuery = ""
+
+        #expect(folders.closedIDs.isEmpty)
+        #expect(window.revealSelectionCount == 1)
+    }
+
+    @Test func clearingSearchRevealsTheActiveSheetOpenedInPlaceOfADeletedSheet() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let folder = try data.folders.create(name: "Target Folder")
+        let active = try data.sheet("Travel Budget", in: folder)
+        let deleted = try data.deletedSheet("Old Budget", deletedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let (window, folders) = data.launch()
+        folders.toggle(folder.id)
+        window.openDeleted(deleted.id)
+
+        window.searchQuery = "travel"
+        window.open(active.id)
+        #expect(window.selectedDeletedID == nil)
+        window.searchQuery = ""
+
+        #expect(folders.closedIDs.isEmpty)
+        #expect(window.revealSelectionCount == 1)
+    }
+
     @Test func reloadingClearsSearchWithoutRestoringStaleExpansion() throws {
         let data = try TestData()
         defer { data.remove() }

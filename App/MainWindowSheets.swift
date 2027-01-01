@@ -30,6 +30,9 @@ final class MainWindowSheets {
         didSet {
             if selectedID != oldValue {
                 endEditing()
+                if searchClosedFolderIDs != nil {
+                    openedAnotherSheetInSearch = true
+                }
             }
         }
     }
@@ -261,11 +264,11 @@ final class MainWindowSheets {
 
     func open(_ id: UUID) {
         renameOpenSheet()
-        selectedDeletedID = nil
-        guard id != selectedID else { return }
-        if searchClosedFolderIDs != nil {
+        if searchClosedFolderIDs != nil, selectedDeletedID != nil {
             openedAnotherSheetInSearch = true
         }
+        selectedDeletedID = nil
+        guard id != selectedID else { return }
         selectedID = id
         telemetry?.record(.openSheet)
     }
