@@ -307,38 +307,44 @@ private struct SheetEditorView: View {
     }
 
     private func sidebarSearchResults(_ results: [SheetSearchResult]) -> some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Text(results.isEmpty ? "No Results" : results.count == 1 ? "1 Result" : "\(results.count) Results")
-                        .font(.system(size: 12, weight: .semibold))
-                        .fixedSize(horizontal: true, vertical: false)
-                        .accessibilityAddTraits(.isHeader)
-                    if window.hasUnreadableActiveSheets {
-                        Text("Some sheets couldn’t be read.")
-                            .font(.system(size: 11))
-                            .fixedSize(horizontal: false, vertical: true)
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Text(results.isEmpty ? "No Results" : results.count == 1 ? "1 Result" : "\(results.count) Results")
+                            .font(.system(size: 12, weight: .semibold))
+                            .fixedSize(horizontal: true, vertical: false)
+                            .accessibilityAddTraits(.isHeader)
+                        if window.hasUnreadableActiveSheets {
+                            Text("Some sheets couldn’t be read.")
+                                .font(.system(size: 11))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .foregroundStyle(Color(nsColor: palette.secondaryText))
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 24)
+                    ForEach(results) { result in
+                        let folderName = folderList.folders.first { $0.id == result.sheet.folderID }?.name
+                        let isHighlighted = window.searchSelectionID == result.id
+                        sidebarRow(
+                            result.sheet,
+                            searchRow: SheetSearchRow(result: result, folderName: folderName),
+                            isHighlighted: isHighlighted
+                        ) {
+                            openSearchResult(result)
+                        }
+                        .accessibilityAddTraits(isHighlighted ? .isSelected : [])
                     }
                 }
-                .foregroundStyle(Color(nsColor: palette.secondaryText))
-                .padding(.horizontal, 12)
-                .frame(minHeight: 24)
-                ForEach(results) { result in
-                    let folderName = folderList.folders.first { $0.id == result.sheet.folderID }?.name
-                    let isHighlighted = window.searchSelectionID == result.id
-                    sidebarRow(
-                        result.sheet,
-                        searchRow: SheetSearchRow(result: result, folderName: folderName),
-                        isHighlighted: isHighlighted
-                    ) {
-                        openSearchResult(result)
-                    }
-                    .accessibilityAddTraits(isHighlighted ? .isSelected : [])
-                }
+                .padding(.top, 8)
+                .padding(.horizontal, 8)
+                .background(KnobOpacity())
             }
-            .padding(.top, 8)
-            .padding(.horizontal, 8)
-            .background(KnobOpacity())
+            .onChange(of: window.searchSelectionID) { _, id in
+                guard let id else { return }
+                proxy.scrollTo(id)
+            }
         }
     }
 
