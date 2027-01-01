@@ -308,7 +308,7 @@ final class MainWindowSheets {
     }
 
     private func updateSearchSession() {
-        if searchResults != nil {
+        if searchQuery.contains(where: { !$0.isWhitespace }) {
             if searchClosedFolderIDs == nil {
                 searchClosedFolderIDs = folderList.closedIDs
                 openedAnotherSheetInSearch = false
