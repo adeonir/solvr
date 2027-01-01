@@ -23,12 +23,13 @@ Solvr is a beautiful text calculator for Mac. It combines a calculation language
 
 - The app and `Core` target macOS 26.0 or later and build with Xcode 27 or later.
 - Generate the Xcode project with `xcodegen generate`, then build with `xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' build`.
-- Test with `xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' test`. On a machine without the team's Apple Development certificate, append `CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Automatic`. For the full suite, run `scripts/test-all.sh`, which builds once and runs the four `.github/scripts/split-tests.py` selections in sequence.
+- `scripts/test-all.sh` runs the full suite locally, building once and running the four `.github/scripts/split-tests.py` selections in sequence; use it only when the user asks for a local full run.
 - Use `CoreTests` for storage and domain rules, `AppTests` for window state, app behavior, and telemetry, and `UITests` for interface interactions, layout, and macOS integration.
+- While editing, run only the `CoreTests` and `AppTests` the change reaches. Once they pass and the change touches the interface, run the `UITests` suites for that area. The full suite runs in CI, on the pull request.
 - Run only the `AppTests` and `CoreTests` a change reaches with `scripts/test-unit.sh <AppTests|CoreTests>[/<Suite>]...`. It prints the counts and the failing cases, and fails when a selection matches no test.
 - A `UITests` run takes over the screen, keyboard and mouse, so scope it with `scripts/test-ui.sh <Suite>` and run one at a time; `UITests/AGENTS.md` holds the cheap path and the constraints.
 - Judge a test run by the exit status of `xcodebuild`, with `set -o pipefail` when the output is piped, and by a nonzero count in each Swift Testing line `Test run with <N> tests`. `UITests` reports through the XCTest line `Executed <N> tests`.
-- The app lands in Xcode's default DerivedData folder: `~/Library/Developer/Xcode/DerivedData/Solvr-<hash>/Build/Products/Debug/Solvr.app`. The hash differs per machine; print the exact folder with `xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' -showBuildSettings | grep BUILT_PRODUCTS_DIR`.
+- The app lands in Xcode's default DerivedData folder: `~/Library/Developer/Xcode/DerivedData/Solvr-<hash>/Build/Products/Debug/Solvr.app`. Print the exact folder with `xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' -showBuildSettings | grep BUILT_PRODUCTS_DIR`.
 - To see a visual change, build the `Solvr` scheme, run `scripts/capture-window.sh <Main|General|Appearance|Updates> <file.png>`, and read the image. It captures only that window of the Debug build, with temporary data, and accepts launch arguments such as `-appearanceMode Dark`. The terminal needs the macOS Screen Recording and Accessibility permissions.
 
 ## CI

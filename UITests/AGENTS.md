@@ -13,7 +13,7 @@ Facts about the `UITests` target that the app and the other test targets do not 
 
 - Run suites or single tests with `scripts/test-ui.sh <Suite>[/<testMethod>]...`. It builds once for all of them, then prints the result bundle, the counts and the failing cases.
 - Run only the tests the change reaches, once per version of the test code. A failure is read from the result bundle, not provoked again.
-- The full run belongs to CI and to the branch that integrates the work, not to each change along the way.
+- The full run belongs to CI, on the pull request, not to each change along the way.
 
 ## Reading a result
 
