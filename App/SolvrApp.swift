@@ -94,7 +94,11 @@ private struct SheetEditorView: View {
     @AppStorage(AppearanceSettingsView.sizeKey, store: LaunchData.current.defaults) private var fontSize = TypographySetting.sizeDefault
     @AppStorage(AppearanceSettingsView.lineHeightKey, store: LaunchData.current.defaults) private var lineHeight = TypographySetting.lineHeightDefault
     @State private var sheetText = ""
+    @State private var displayedActiveSheetID: UUID?
+    @State private var searchActivation: SearchEditorActivation?
+    @State private var editorFocusRequest = 0
     @FocusState private var titleFocused: Bool
+    @FocusState private var searchFocused: Bool
     @State private var window = MainWindowSheets(
         store: SheetStore(folder: LaunchData.current.folder.appending(path: "Sheets", directoryHint: .isDirectory)),
         folderList: .shared,
@@ -157,6 +161,9 @@ private struct SheetEditorView: View {
                 }
                 SheetTextView(
                     text: $sheetText,
+                    searchActivation: $searchActivation,
+                    editorFocusRequest: editorFocusRequest,
+                    displayedSheetID: displayedActiveSheetID,
                     results: coordinator.results.map(SheetLineResult.init),
                     typography: typography,
                     palette: palette,
@@ -245,33 +252,164 @@ private struct SheetEditorView: View {
     }
 
     private var sidebar: some View {
-        VStack(spacing: 0) {
+        let results = window.searchResults
+        return VStack(spacing: 0) {
             HStack(spacing: 0) {
                 Spacer()
-                SortOrderMenu(order: folderList.sortOrder, color: Color(nsColor: palette.secondaryText)) {
-                    folderList.choose($0, sheets: window.sheets)
+                if results == nil {
+                    SortOrderMenu(order: folderList.sortOrder, color: Color(nsColor: palette.secondaryText)) {
+                        folderList.choose($0, sheets: window.sheets)
+                    }
                 }
             }
             .padding(.trailing, 10)
             .frame(height: MainWindowLayout.titleBarHeight)
-            GeometryReader { viewport in
-                ScrollView {
-                    VStack(spacing: 0) {
-                        LazyVStack(spacing: 4) {
-                            folderRows
-                        }
-                        .padding(.bottom, !folderList.folders.isEmpty && !unfiledSheets.isEmpty ? Self.sidebarSectionSpacing : 0)
-                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { foldersHeight = $0 }
-                        areaBelowFolders(minHeight: viewport.size.height - foldersHeight)
+            ScrollViewReader { proxy in
+                ZStack {
+                    sidebarSheetList
+                        .opacity(results == nil ? 1 : 0)
+                        .accessibilityHidden(results != nil)
+                        .allowsHitTesting(results == nil)
+                    if let results {
+                        sidebarSearchResults(results)
+                            .background(Color(nsColor: palette.sidebar))
                     }
-                    .padding(.horizontal, 8)
-                    .background(KnobOpacity())
+                }
+                .onChange(of: window.revealSelectionCount) {
+                    guard let selectedID = window.selectedID else { return }
+                    DispatchQueue.main.async {
+                        proxy.scrollTo(selectedID)
+                    }
                 }
             }
+            sidebarSearchField
         }
         .frame(maxHeight: .infinity)
         .background(SecondaryClickObserver { titleFocused = false })
         .background(Color(nsColor: palette.sidebar))
+    }
+
+    private var sidebarSheetList: some View {
+        GeometryReader { viewport in
+            ScrollView {
+                VStack(spacing: 0) {
+                    LazyVStack(spacing: 4) {
+                        folderRows
+                    }
+                    .padding(.bottom, !folderList.folders.isEmpty && !unfiledSheets.isEmpty ? Self.sidebarSectionSpacing : 0)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { foldersHeight = $0 }
+                    areaBelowFolders(minHeight: viewport.size.height - foldersHeight)
+                }
+                .padding(.horizontal, 8)
+                .background(KnobOpacity())
+            }
+        }
+    }
+
+    private func sidebarSearchResults(_ results: [SheetSearchResult]) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Text(results.isEmpty ? "No Results" : results.count == 1 ? "1 Result" : "\(results.count) Results")
+                            .font(.system(size: 12, weight: .semibold))
+                            .fixedSize(horizontal: true, vertical: false)
+                            .accessibilityAddTraits(.isHeader)
+                        if window.hasUnreadableActiveSheets {
+                            Text("Some sheets couldn’t be read.")
+                                .font(.system(size: 11))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .foregroundStyle(Color(nsColor: palette.secondaryText))
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 24)
+                    ForEach(results) { result in
+                        let folderName = folderList.folders.first { $0.id == result.sheet.folderID }?.name
+                        let isHighlighted = window.searchSelectionID == result.id
+                        sidebarRow(
+                            result.sheet,
+                            searchRow: SheetSearchRow(result: result, folderName: folderName),
+                            isHighlighted: isHighlighted
+                        ) {
+                            openSearchResult(result)
+                        }
+                        .accessibilityAddTraits(isHighlighted ? .isSelected : [])
+                    }
+                }
+                .padding(.top, 8)
+                .padding(.horizontal, 8)
+                .background(KnobOpacity())
+            }
+            .onChange(of: window.searchSelectionID) { _, id in
+                guard let id else { return }
+                proxy.scrollTo(id)
+            }
+        }
+    }
+
+    private var sidebarSearchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 12))
+                .foregroundStyle(Color(nsColor: palette.secondaryText))
+                .accessibilityHidden(true)
+            TextField("Search", text: $window.searchQuery)
+                .textFieldStyle(.plain)
+                .font(.system(size: 13))
+                .foregroundStyle(Color(nsColor: palette.text))
+                .focused($searchFocused)
+                .onKeyPress(.upArrow) {
+                    window.moveSearchSelectionUp()
+                    return .handled
+                }
+                .onKeyPress(.downArrow) {
+                    window.moveSearchSelectionDown()
+                    return .handled
+                }
+                .onKeyPress(.return) {
+                    openKeyboardSearchSelection()
+                    return .handled
+                }
+                .onExitCommand(perform: clearSearchAndFocusEditor)
+                .pointerStyle(.horizontalText)
+            if !window.searchQuery.isEmpty {
+                Button(action: clearSearch) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color(nsColor: palette.secondaryText))
+                        .frame(width: 16, height: 16)
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .accessibilityLabel("Clear Search")
+                .help("Clear Search")
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 30)
+        .background {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(nsColor: palette.background))
+                .onTapGesture { searchFocused = true }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(searchFocused ? Color.accentColor : Color(nsColor: palette.border), lineWidth: searchFocused ? 2 : 1)
+                .allowsHitTesting(false)
+        }
+        .padding(8)
+    }
+
+    private func clearSearch() {
+        window.searchQuery = ""
+        searchFocused = true
+    }
+
+    private func clearSearchAndFocusEditor() {
+        window.searchQuery = ""
+        searchFocused = false
+        editorFocusRequest += 1
     }
 
     private static let minimumDropStripHeight: CGFloat = 40
@@ -285,6 +423,7 @@ private struct SheetEditorView: View {
         LazyVStack(spacing: 4) {
             ForEach(unfiledSheets) { sheet in
                 sidebarRow(sheet)
+                    .id(sheet.id)
             }
             recentlyDeletedSection
         }
@@ -392,15 +531,26 @@ private struct SheetEditorView: View {
             ForEach(contents) { sheet in
                 sidebarRow(sheet)
                     .padding(.bottom, sheet.id == contents.last?.id ? 8 : 0)
+                    .id(sheet.id)
             }
         }
     }
 
-    private func sidebarRow(_ sheet: StoredSheet) -> some View {
-        Button {
-            window.open(sheet.id)
-        } label: {
-            sheetRowLabel(sheet, stamp: SheetStamp.text(for: sheet.updated), isSelected: window.selectedDeletedID == nil && window.selectedID == sheet.id)
+    private func sidebarRow(
+        _ sheet: StoredSheet,
+        searchRow: SheetSearchRow? = nil,
+        isHighlighted: Bool = false,
+        open: (() -> Void)? = nil
+    ) -> some View {
+        let isOpenSheet = window.selectedDeletedID == nil && window.selectedID == sheet.id
+        let hasKeyboardSelection = searchRow != nil && window.searchSelectionID != nil
+        return Button(action: open ?? { window.open(sheet.id) }) {
+            sheetRowLabel(
+                sheet,
+                stamp: SheetStamp.text(for: sheet.updated),
+                isSelected: hasKeyboardSelection ? isHighlighted : isOpenSheet,
+                searchRow: searchRow
+            )
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(AccessibilityIdentifiers.sheetRow)
@@ -413,10 +563,10 @@ private struct SheetEditorView: View {
         }
     }
 
-    private func sheetRowLabel(_ sheet: StoredSheet, stamp: String, isSelected: Bool) -> some View {
+    private func sheetRowLabel(_ sheet: StoredSheet, stamp: String, isSelected: Bool, searchRow: SheetSearchRow? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(sheet.title)
+                Text(searchRow?.title ?? AttributedString(sheet.title))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color(nsColor: palette.text))
                     .lineLimit(1)
@@ -428,7 +578,7 @@ private struct SheetEditorView: View {
                     .fixedSize()
                     .foregroundStyle(Color(nsColor: palette.tertiaryText))
             }
-            Text(Self.preview(of: sheet.text))
+            Text(searchRow?.subtitle ?? AttributedString(SheetSearchRow.usualPreview(of: sheet.text)))
                 .font(.system(size: 11))
                 .foregroundStyle(Color(nsColor: palette.secondaryText))
                 .lineLimit(1)
@@ -441,12 +591,6 @@ private struct SheetEditorView: View {
             in: RoundedRectangle(cornerRadius: 8)
         )
         .contentShape(RoundedRectangle(cornerRadius: 8))
-    }
-
-    private static func preview(of text: String) -> String {
-        let line = text.split(separator: "\n", omittingEmptySubsequences: true)
-            .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        return line.map(String.init) ?? "No content"
     }
 
     private func createSheetUnlessADialogIsOpen() {
@@ -482,6 +626,7 @@ private struct SheetEditorView: View {
 
     private func showDisplayedSheet() {
         if let deleted = window.selectedDeletedSheet {
+            displayedActiveSheetID = nil
             sheetText = deleted.text
             openSheet()
         } else {
@@ -491,8 +636,19 @@ private struct SheetEditorView: View {
 
     private func showSelectedSheet() {
         guard let sheet = window.showSelectedSheet() else { return }
+        displayedActiveSheetID = sheet.id
         sheetText = sheet.text
         openSheet()
+    }
+
+    private func openSearchResult(_ result: SheetSearchResult) {
+        window.open(result.id)
+        searchActivation = SearchEditorActivation(result: result)
+    }
+
+    private func openKeyboardSearchSelection() {
+        guard let result = window.openSearchSelection() else { return }
+        searchActivation = SearchEditorActivation(result: result)
     }
 
     private func openSheet() {
@@ -713,8 +869,16 @@ private struct Metrics {
     }
 }
 
+private struct SearchEditorActivation {
+    let id = UUID()
+    let result: SheetSearchResult
+}
+
 private struct SheetTextView: NSViewRepresentable {
     @Binding var text: String
+    @Binding var searchActivation: SearchEditorActivation?
+    var editorFocusRequest: Int
+    var displayedSheetID: UUID?
     var results: [SheetLineResult]
     var typography: SheetTypography
     var palette: Palette
@@ -770,24 +934,56 @@ private struct SheetTextView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        context.coordinator.parent = self
+        let coordinator = context.coordinator
+        coordinator.parent = self
         guard let textView = scrollView.documentView as? ShortcutTextView else { return }
         textView.palette = palette
         textView.typography = typography
         textView.isEditable = isEditable
-        if textView.string != text {
+        let activation = searchActivation.flatMap { $0.result.id == displayedSheetID ? $0 : nil }
+        if textView.string != text || (activation != nil && !textView.string.utf16.elementsEqual(text.utf16)) {
             textView.string = text
             textView.applySheetStyle()
         }
         if textView.lineResults != results {
             textView.lineResults = results
         }
+        if let activation {
+            // Let SwiftUI finish updating the window before changing its first responder.
+            DispatchQueue.main.async {
+                coordinator.focusSearchMatch(activation, in: textView)
+            }
+        }
+        if editorFocusRequest != coordinator.handledEditorFocusRequest {
+            coordinator.handledEditorFocusRequest = editorFocusRequest
+            DispatchQueue.main.async {
+                guard let window = textView.window else { return }
+                window.makeFirstResponder(textView)
+            }
+        }
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: SheetTextView
+        var handledEditorFocusRequest: Int
         init(_ parent: SheetTextView) {
             self.parent = parent
+            handledEditorFocusRequest = parent.editorFocusRequest
+        }
+
+        @MainActor
+        func focusSearchMatch(_ activation: SearchEditorActivation, in view: NSTextView) {
+            let result = activation.result
+            guard parent.searchActivation?.id == activation.id, parent.displayedSheetID == result.id else { return }
+            parent.searchActivation = nil
+            guard view.window?.makeFirstResponder(view) == true,
+                  let firstMatch = result.textRanges.first,
+                  view.string.utf16.elementsEqual(result.sheet.text.utf16)
+            else { return }
+
+            let range = NSRange(firstMatch, in: result.sheet.text)
+            view.setSelectedRange(NSRange(location: range.location, length: 0))
+            view.scrollRangeToVisible(range)
         }
 
         func textDidChange(_ notification: Notification) {
