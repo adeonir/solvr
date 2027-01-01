@@ -310,9 +310,15 @@ private struct SheetEditorView: View {
                 .frame(minHeight: 24)
                 ForEach(results) { result in
                     let folderName = folderList.folders.first { $0.id == result.sheet.folderID }?.name
-                    sidebarRow(result.sheet, searchRow: SheetSearchRow(result: result, folderName: folderName)) {
+                    let isHighlighted = window.searchSelectionID == result.id
+                    sidebarRow(
+                        result.sheet,
+                        searchRow: SheetSearchRow(result: result, folderName: folderName),
+                        isHighlighted: isHighlighted
+                    ) {
                         openSearchResult(result)
                     }
+                    .accessibilityAddTraits(isHighlighted ? .isSelected : [])
                 }
             }
             .padding(.top, 8)
@@ -332,6 +338,18 @@ private struct SheetEditorView: View {
                 .font(.system(size: 13))
                 .foregroundStyle(Color(nsColor: palette.text))
                 .focused($searchFocused)
+                .onKeyPress(.upArrow) {
+                    window.moveSearchSelectionUp()
+                    return .handled
+                }
+                .onKeyPress(.downArrow) {
+                    window.moveSearchSelectionDown()
+                    return .handled
+                }
+                .onKeyPress(.return) {
+                    openKeyboardSearchSelection()
+                    return .handled
+                }
         }
         .padding(.horizontal, 12)
         .frame(height: 30)
@@ -471,12 +489,17 @@ private struct SheetEditorView: View {
         }
     }
 
-    private func sidebarRow(_ sheet: StoredSheet, searchRow: SheetSearchRow? = nil, open: (() -> Void)? = nil) -> some View {
+    private func sidebarRow(
+        _ sheet: StoredSheet,
+        searchRow: SheetSearchRow? = nil,
+        isHighlighted: Bool = false,
+        open: (() -> Void)? = nil
+    ) -> some View {
         Button(action: open ?? { window.open(sheet.id) }) {
             sheetRowLabel(
                 sheet,
                 stamp: SheetStamp.text(for: sheet.updated),
-                isSelected: window.selectedDeletedID == nil && window.selectedID == sheet.id,
+                isSelected: isHighlighted || (window.selectedDeletedID == nil && window.selectedID == sheet.id),
                 searchRow: searchRow
             )
         }
@@ -571,6 +594,11 @@ private struct SheetEditorView: View {
 
     private func openSearchResult(_ result: SheetSearchResult) {
         window.open(result.id)
+        searchActivation = SearchEditorActivation(result: result)
+    }
+
+    private func openKeyboardSearchSelection() {
+        guard let result = window.openSearchSelection() else { return }
         searchActivation = SearchEditorActivation(result: result)
     }
 

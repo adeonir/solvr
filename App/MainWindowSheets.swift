@@ -35,7 +35,15 @@ final class MainWindowSheets {
     }
 
     var typedTitle = ""
-    var searchQuery = ""
+    var searchQuery = "" {
+        didSet {
+            if searchQuery != oldValue {
+                searchSelectionID = nil
+            }
+        }
+    }
+
+    private(set) var searchSelectionID: UUID?
     private(set) var hasUnreadableActiveSheets = false
 
     var searchResults: [SheetSearchResult]? {
@@ -93,6 +101,7 @@ final class MainWindowSheets {
     /// Recently Deleted collapsed.
     func load() {
         searchQuery = ""
+        searchSelectionID = nil
         selectedDeletedID = nil
         isRecentlyDeletedExpanded = false
         var operation = TelemetryOperation.listSheets
@@ -250,6 +259,37 @@ final class MainWindowSheets {
         guard id != selectedID else { return }
         selectedID = id
         telemetry?.record(.openSheet)
+    }
+
+    func moveSearchSelectionUp() {
+        moveSearchSelection(by: -1)
+    }
+
+    func moveSearchSelectionDown() {
+        moveSearchSelection(by: 1)
+    }
+
+    private func moveSearchSelection(by offset: Int) {
+        guard let results = searchResults, !results.isEmpty else {
+            searchSelectionID = nil
+            return
+        }
+        guard let currentID = searchSelectionID,
+              let index = results.firstIndex(where: { $0.id == currentID })
+        else {
+            searchSelectionID = results[0].id
+            return
+        }
+        let nextIndex = min(max(index + offset, 0), results.count - 1)
+        searchSelectionID = results[nextIndex].id
+    }
+
+    @discardableResult
+    func openSearchSelection() -> SheetSearchResult? {
+        guard let results = searchResults, !results.isEmpty else { return nil }
+        let target = searchSelectionID.flatMap { id in results.first { $0.id == id } } ?? results[0]
+        open(target.id)
+        return target
     }
 
     func edit(_ text: String) {

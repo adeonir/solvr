@@ -266,4 +266,129 @@ struct MainWindowSheetSearchTests {
         #expect(match.textRanges.map { String(match.sheet.text[$0]) } == ["10%", "Cafe\u{301}", "CAFÉ"])
         #expect(match.textRanges.map { NSRange($0, in: match.sheet.text).length } == [3, 5, 4])
     }
+
+    @Test func firstArrowPressInEitherDirectionSelectsTheFirstResultWithoutOpeningIt() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let first = try data.sheet("Rent First")
+        try data.sheets.write(first.id, text: "rent = 10", now: Date(timeIntervalSince1970: 2000))
+        let second = try data.sheet("Rent Second")
+        try data.sheets.write(second.id, text: "rent = 20", now: Date(timeIntervalSince1970: 1000))
+        let open = try data.sheet("Open Calculation", day: 5)
+        let window = data.launch().window
+        #expect(window.selectedID == open.id)
+        window.searchQuery = "rent"
+
+        window.moveSearchSelectionDown()
+        #expect(window.searchSelectionID == first.id)
+        #expect(window.selectedID == open.id)
+
+        window.searchQuery = "rent "
+        #expect(window.searchSelectionID == nil)
+        window.moveSearchSelectionUp()
+        #expect(window.searchSelectionID == first.id)
+        #expect(window.selectedID == open.id)
+    }
+
+    @Test func laterArrowPressesMoveOneRowAndStopAtTheEndsWithoutChangingTheEditor() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let newest = try data.sheet("Rent Newest")
+        try data.sheets.write(newest.id, text: "rent", now: Date(timeIntervalSince1970: 3000))
+        let middle = try data.sheet("Rent Middle")
+        try data.sheets.write(middle.id, text: "rent", now: Date(timeIntervalSince1970: 2000))
+        let oldest = try data.sheet("Rent Oldest")
+        try data.sheets.write(oldest.id, text: "rent", now: Date(timeIntervalSince1970: 1000))
+        let open = try data.sheet("Open Calculation", day: 5)
+        let window = data.launch().window
+        window.searchQuery = "rent"
+
+        window.moveSearchSelectionUp()
+        #expect(window.searchSelectionID == newest.id)
+        window.moveSearchSelectionUp()
+        #expect(window.searchSelectionID == newest.id)
+
+        window.moveSearchSelectionDown()
+        #expect(window.searchSelectionID == middle.id)
+        window.moveSearchSelectionDown()
+        #expect(window.searchSelectionID == oldest.id)
+        window.moveSearchSelectionDown()
+        #expect(window.searchSelectionID == oldest.id)
+        #expect(window.selectedID == open.id)
+    }
+
+    @Test func changingTheQueryResetsKeyboardNavigation() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let first = try data.sheet("Rent First")
+        try data.sheets.write(first.id, text: "rent", now: Date(timeIntervalSince1970: 2000))
+        let second = try data.sheet("Rent Second")
+        try data.sheets.write(second.id, text: "rent", now: Date(timeIntervalSince1970: 1000))
+        let window = data.launch().window
+        window.searchQuery = "rent"
+        window.moveSearchSelectionDown()
+        window.moveSearchSelectionDown()
+        #expect(window.searchSelectionID == second.id)
+
+        window.searchQuery = "ren"
+        #expect(window.searchSelectionID == nil)
+        window.moveSearchSelectionDown()
+        #expect(window.searchSelectionID == first.id)
+
+        window.moveSearchSelectionDown()
+        #expect(window.searchSelectionID == second.id)
+        window.searchQuery = "   "
+        #expect(window.searchSelectionID == nil)
+        #expect(window.searchResults == nil)
+    }
+
+    @Test func arrowsAndReturnDoNothingWhenThereAreNoResults() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        _ = try data.sheet("Rent Estimate")
+        let open = try data.sheet("Open Calculation", day: 5)
+        let window = data.launch().window
+        window.searchQuery = "unmatched"
+
+        window.moveSearchSelectionDown()
+        window.moveSearchSelectionUp()
+        let opened = window.openSearchSelection()
+
+        #expect(opened == nil)
+        #expect(window.searchSelectionID == nil)
+        #expect(window.selectedID == open.id)
+        #expect(window.searchQuery == "unmatched")
+    }
+
+    @Test func returnOpensTheSelectedResultOrTheFirstWithoutLeavingSearch() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let first = try data.sheet("Rent First")
+        try data.sheets.write(first.id, text: "rent = 10", now: Date(timeIntervalSince1970: 2000))
+        let second = try data.sheet("Rent Second")
+        try data.sheets.write(second.id, text: "rent = 20", now: Date(timeIntervalSince1970: 1000))
+        let open = try data.sheet("Open Calculation", day: 5)
+        let window = data.launch().window
+        window.searchQuery = "rent"
+
+        let openedFirst = try #require(window.openSearchSelection())
+        _ = window.showSelectedSheet()
+        #expect(openedFirst.id == first.id)
+        #expect(window.selectedID == first.id)
+        #expect(window.searchQuery == "rent")
+        #expect(window.searchResults?.count == 2)
+
+        window.open(open.id)
+        _ = window.showSelectedSheet()
+        window.moveSearchSelectionUp()
+        window.moveSearchSelectionDown()
+        #expect(window.searchSelectionID == second.id)
+        let openedSecond = try #require(window.openSearchSelection())
+        _ = window.showSelectedSheet()
+        #expect(openedSecond.id == second.id)
+        #expect(openedSecond.textRanges.first != nil)
+        #expect(window.selectedID == second.id)
+        #expect(window.searchQuery == "rent")
+        #expect(window.searchResults?.map(\.id) == [first.id, second.id])
+    }
 }
