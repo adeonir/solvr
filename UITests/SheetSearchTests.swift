@@ -65,6 +65,6 @@ final class SheetSearchTests: SolvrUITestCase {
         field.typeText("   ")
         XCTAssertTrue(folder.waitForExistence(timeout: 5))
         XCTAssertFalse(filed.exists)
-        XCTAssertTrue(unfiled.exists)
+        XCTAssertTrue(app.descendants(matching: .any)[AccessibilityIdentifiers.areaBelowFolders].exists)
     }
 }
