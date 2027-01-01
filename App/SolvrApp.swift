@@ -542,11 +542,13 @@ private struct SheetEditorView: View {
         isHighlighted: Bool = false,
         open: (() -> Void)? = nil
     ) -> some View {
-        Button(action: open ?? { window.open(sheet.id) }) {
+        let isOpenSheet = window.selectedDeletedID == nil && window.selectedID == sheet.id
+        let hasKeyboardSelection = searchRow != nil && window.searchSelectionID != nil
+        return Button(action: open ?? { window.open(sheet.id) }) {
             sheetRowLabel(
                 sheet,
                 stamp: SheetStamp.text(for: sheet.updated),
-                isSelected: isHighlighted || (window.selectedDeletedID == nil && window.selectedID == sheet.id),
+                isSelected: hasKeyboardSelection ? isHighlighted : isOpenSheet,
                 searchRow: searchRow
             )
         }

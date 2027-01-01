@@ -317,6 +317,26 @@ struct MainWindowSheetSearchTests {
         #expect(window.selectedID == open.id)
     }
 
+    @Test func openingAResultMovesAnExistingKeyboardSelectionToIt() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let third = try data.sheet("Rent Third", day: 1)
+        let second = try data.sheet("Rent Second", day: 2)
+        let first = try data.sheet("Rent First", day: 3)
+        let (window, _) = data.launch()
+        window.searchQuery = "rent"
+
+        window.open(second.id)
+        #expect(window.searchSelectionID == nil)
+
+        window.moveSearchSelectionDown()
+        #expect(window.searchSelectionID == first.id)
+        window.open(third.id)
+        #expect(window.searchSelectionID == third.id)
+        #expect(window.openSearchSelection()?.id == third.id)
+        #expect(window.selectedID == third.id)
+    }
+
     @Test func changingTheQueryResetsKeyboardNavigation() throws {
         let data = try TestData()
         defer { data.remove() }

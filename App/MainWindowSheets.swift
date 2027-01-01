@@ -268,6 +268,9 @@ final class MainWindowSheets {
             openedAnotherSheetInSearch = true
         }
         selectedDeletedID = nil
+        if searchSelectionID != nil {
+            searchSelectionID = id
+        }
         guard id != selectedID else { return }
         selectedID = id
         telemetry?.record(.openSheet)
