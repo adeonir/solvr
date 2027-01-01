@@ -287,7 +287,7 @@ private struct SheetEditorView: View {
         }
     }
 
-    private func sidebarSearchResults(_ results: [StoredSheet]) -> some View {
+    private func sidebarSearchResults(_ results: [SheetSearchResult]) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 4) {
                 Text(results.isEmpty ? "No Results" : results.count == 1 ? "1 Result" : "\(results.count) Results")
@@ -296,8 +296,8 @@ private struct SheetEditorView: View {
                     .padding(.horizontal, 12)
                     .frame(height: 24)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(results) { sheet in
-                    sidebarRow(sheet)
+                ForEach(results) { result in
+                    sidebarRow(result.sheet)
                 }
             }
             .padding(.top, 8)

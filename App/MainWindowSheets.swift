@@ -37,13 +37,8 @@ final class MainWindowSheets {
     var typedTitle = ""
     var searchQuery = ""
 
-    var searchResults: [StoredSheet]? {
-        let term = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { return nil }
-        return sheets.filter { sheet in
-            sheet.title.range(of: term, options: .literal) != nil ||
-                sheet.text.range(of: term, options: .literal) != nil
-        }
+    var searchResults: [SheetSearchResult]? {
+        SheetSearchResult.matches(searchQuery, in: sheets)
     }
 
     var sheetToDelete: StoredSheet?

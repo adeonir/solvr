@@ -26,7 +26,7 @@ struct MainWindowSheetSearchTests {
         defer { data.remove() }
         let rent = try data.sheet("Rent")
         let travel = try data.sheet("Travel")
-        let current = try data.sheet("Current Calculation", day: 2)
+        let current = try data.sheet("Open Calculation", day: 2)
         let window = data.launch().window
         #expect(window.selectedID == current.id)
         #expect(window.searchResults == nil)
@@ -76,5 +76,61 @@ struct MainWindowSheetSearchTests {
 
         window.searchQuery = "Payments"
         #expect(window.searchResults?.isEmpty == true)
+    }
+
+    @Test func matchesRegardlessOfCaseAndAccents() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let sheet = try data.sheet("Café")
+        let window = data.launch().window
+
+        window.searchQuery = "cafe"
+        #expect(window.searchResults?.map(\.id) == [sheet.id])
+    }
+
+    @Test func matchesEveryFragmentAcrossTitleAndTextInAnyOrder() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let split = try data.sheet("Rent")
+        try data.sheets.write(split.id, text: "March 1250")
+        let reversed = try data.sheet("Budget")
+        try data.sheets.write(reversed.id, text: "rent in March 1250")
+        _ = try data.sheet("Rent only")
+        let window = data.launch().window
+
+        window.searchQuery = " march\t rent\n25 "
+        #expect(Set(window.searchResults?.map(\.id) ?? []) == [split.id, reversed.id])
+    }
+
+    @Test func ranksCompleteTitleMatchesFirstAndEachGroupByLastEdit() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let olderTitle = try data.sheet("March Rent", day: 1)
+        let newerTitle = try data.sheet("Rent for March", day: 2)
+        let split = try data.sheet("Rent")
+        try data.sheets.write(split.id, text: "March", now: Date(timeIntervalSince1970: 300_000))
+        let textOnly = try data.sheet("Budget")
+        try data.sheets.write(textOnly.id, text: "March rent", now: Date(timeIntervalSince1970: 400_000))
+        let window = data.launch().window
+
+        window.searchQuery = "march rent"
+        #expect(window.searchResults?.map(\.id) == [newerTitle.id, olderTitle.id, textOnly.id, split.id])
+    }
+
+    @Test func keepsLiteralMatchesInOriginalTitleAndTextOrder() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let sheet = try data.sheet("Café 10%")
+        try data.sheets.write(sheet.id, text: "𝄞 10% Cafe\u{301} CAFÉ")
+        _ = try data.sheet("Cafe 10 and 10 %")
+        let window = data.launch().window
+
+        window.searchQuery = "cafe 10%"
+        let results = try #require(window.searchResults)
+        #expect(results.map(\.id) == [sheet.id])
+        let match = try #require(results.first)
+        #expect(match.titleRanges.map { String(match.sheet.title[$0]) } == ["Café", "10%"])
+        #expect(match.textRanges.map { String(match.sheet.text[$0]) } == ["10%", "Cafe\u{301}", "CAFÉ"])
+        #expect(match.textRanges.map { NSRange($0, in: match.sheet.text).length } == [3, 5, 4])
     }
 }
