@@ -94,6 +94,8 @@ private struct SheetEditorView: View {
     @AppStorage(AppearanceSettingsView.sizeKey, store: LaunchData.current.defaults) private var fontSize = TypographySetting.sizeDefault
     @AppStorage(AppearanceSettingsView.lineHeightKey, store: LaunchData.current.defaults) private var lineHeight = TypographySetting.lineHeightDefault
     @State private var sheetText = ""
+    @State private var displayedActiveSheetID: UUID?
+    @State private var searchActivation: SearchEditorActivation?
     @FocusState private var titleFocused: Bool
     @FocusState private var searchFocused: Bool
     @State private var window = MainWindowSheets(
@@ -158,6 +160,8 @@ private struct SheetEditorView: View {
                 }
                 SheetTextView(
                     text: $sheetText,
+                    searchActivation: $searchActivation,
+                    displayedSheetID: displayedActiveSheetID,
                     results: coordinator.results.map(SheetLineResult.init),
                     typography: typography,
                     palette: palette,
@@ -305,7 +309,7 @@ private struct SheetEditorView: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: 24)
                 ForEach(results) { result in
-                    sidebarRow(result.sheet)
+                    sidebarRow(result.sheet) { openSearchResult(result) }
                 }
             }
             .padding(.top, 8)
@@ -464,10 +468,8 @@ private struct SheetEditorView: View {
         }
     }
 
-    private func sidebarRow(_ sheet: StoredSheet) -> some View {
-        Button {
-            window.open(sheet.id)
-        } label: {
+    private func sidebarRow(_ sheet: StoredSheet, open: (() -> Void)? = nil) -> some View {
+        Button(action: open ?? { window.open(sheet.id) }) {
             sheetRowLabel(sheet, stamp: SheetStamp.text(for: sheet.updated), isSelected: window.selectedDeletedID == nil && window.selectedID == sheet.id)
         }
         .buttonStyle(.plain)
@@ -550,6 +552,7 @@ private struct SheetEditorView: View {
 
     private func showDisplayedSheet() {
         if let deleted = window.selectedDeletedSheet {
+            displayedActiveSheetID = nil
             sheetText = deleted.text
             openSheet()
         } else {
@@ -559,8 +562,14 @@ private struct SheetEditorView: View {
 
     private func showSelectedSheet() {
         guard let sheet = window.showSelectedSheet() else { return }
+        displayedActiveSheetID = sheet.id
         sheetText = sheet.text
         openSheet()
+    }
+
+    private func openSearchResult(_ result: SheetSearchResult) {
+        window.open(result.id)
+        searchActivation = SearchEditorActivation(result: result)
     }
 
     private func openSheet() {
@@ -781,8 +790,15 @@ private struct Metrics {
     }
 }
 
+private struct SearchEditorActivation {
+    let id = UUID()
+    let result: SheetSearchResult
+}
+
 private struct SheetTextView: NSViewRepresentable {
     @Binding var text: String
+    @Binding var searchActivation: SearchEditorActivation?
+    var displayedSheetID: UUID?
     var results: [SheetLineResult]
     var typography: SheetTypography
     var palette: Palette
@@ -838,17 +854,25 @@ private struct SheetTextView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        context.coordinator.parent = self
+        let coordinator = context.coordinator
+        coordinator.parent = self
         guard let textView = scrollView.documentView as? ShortcutTextView else { return }
         textView.palette = palette
         textView.typography = typography
         textView.isEditable = isEditable
-        if textView.string != text {
+        let activation = searchActivation.flatMap { $0.result.id == displayedSheetID ? $0 : nil }
+        if textView.string != text || (activation != nil && !textView.string.utf16.elementsEqual(text.utf16)) {
             textView.string = text
             textView.applySheetStyle()
         }
         if textView.lineResults != results {
             textView.lineResults = results
+        }
+        if let activation {
+            // Let SwiftUI finish updating the window before changing its first responder.
+            DispatchQueue.main.async {
+                coordinator.focusSearchMatch(activation, in: textView)
+            }
         }
     }
 
@@ -856,6 +880,21 @@ private struct SheetTextView: NSViewRepresentable {
         var parent: SheetTextView
         init(_ parent: SheetTextView) {
             self.parent = parent
+        }
+
+        @MainActor
+        func focusSearchMatch(_ activation: SearchEditorActivation, in view: NSTextView) {
+            let result = activation.result
+            guard parent.searchActivation?.id == activation.id, parent.displayedSheetID == result.id else { return }
+            parent.searchActivation = nil
+            guard view.window?.makeFirstResponder(view) == true,
+                  let firstMatch = result.textRanges.first,
+                  view.string.utf16.elementsEqual(result.sheet.text.utf16)
+            else { return }
+
+            let range = NSRange(firstMatch, in: result.sheet.text)
+            view.setSelectedRange(NSRange(location: range.location, length: 0))
+            view.scrollRangeToVisible(range)
         }
 
         func textDidChange(_ notification: Notification) {

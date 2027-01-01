@@ -39,7 +39,14 @@ final class MainWindowSheets {
     private(set) var hasUnreadableActiveSheets = false
 
     var searchResults: [SheetSearchResult]? {
-        SheetSearchResult.matches(searchQuery, in: sheets)
+        guard selectedDeletedID == nil,
+              let index = sheets.firstIndex(where: { $0.id == selectedID }),
+              sheets[index].title != typedTitle
+        else { return SheetSearchResult.matches(searchQuery, in: sheets) }
+
+        var searchableSheets = sheets
+        searchableSheets[index] = sheets[index].changing(title: typedTitle)
+        return SheetSearchResult.matches(searchQuery, in: searchableSheets)
     }
 
     var sheetToDelete: StoredSheet?

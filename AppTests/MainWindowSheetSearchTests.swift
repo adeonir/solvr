@@ -62,6 +62,73 @@ struct MainWindowSheetSearchTests {
         #expect(window.searchResults?.map(\.id) == [rent.id])
     }
 
+    @Test func resultsFollowTheTypedTitleAndKeepTheSheetOpenWhenItStopsMatching() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let sheet = try data.sheet("Rent")
+        let window = data.launch().window
+        window.searchQuery = "July"
+
+        window.typedTitle = "July Rent"
+
+        #expect(window.searchResults?.map(\.sheet.title) == ["July Rent"])
+        #expect(try data.saved(sheet.id).title == "Rent")
+        window.renameOpenSheet()
+        #expect(window.searchResults?.map(\.sheet.title) == ["July Rent"])
+
+        window.typedTitle = "August Rent"
+
+        #expect(window.searchResults?.isEmpty == true)
+        #expect(window.selectedID == sheet.id)
+    }
+
+    @Test func aFailedRenameRestoresThePreviousSearchMatch() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let sheet = try data.sheet("Rent")
+        let window = data.launch().window
+        window.searchQuery = "rent"
+        try data.blockSheetFolder()
+
+        window.typedTitle = "Expenses"
+        #expect(window.searchResults?.isEmpty == true)
+
+        window.renameOpenSheet()
+
+        #expect(window.typedTitle == "Rent")
+        #expect(window.searchResults?.map(\.id) == [sheet.id])
+        #expect(window.selectedID == sheet.id)
+    }
+
+    @Test func openingAMatchKeepsSearchActiveAndResultsFollowUnsavedTextEdits() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let budget = try data.sheet("Budget")
+        try data.sheets.write(budget.id, text: "rent = 1200", now: budget.updated)
+        let current = try data.sheet("Open Calculation", day: 2)
+        let window = data.launch().window
+        #expect(window.selectedID == current.id)
+        window.searchQuery = "rent"
+        let match = try #require(window.searchResults?.first)
+
+        window.open(match.id)
+
+        #expect(window.showSelectedSheet()?.id == budget.id)
+        #expect(window.searchQuery == "rent")
+        #expect(window.searchResults?.map(\.id) == [budget.id])
+
+        window.edit("insurance = 400")
+
+        #expect(window.searchResults?.isEmpty == true)
+        #expect(window.selectedID == budget.id)
+        #expect(try data.saved(budget.id).text == "rent = 1200")
+
+        window.edit("new rent = 1300")
+
+        #expect(window.searchResults?.first?.sheet.text == "new rent = 1300")
+        #expect(try data.saved(budget.id).text == "rent = 1200")
+    }
+
     @Test func matchesEachActiveSheetThroughItsTitleOrWrittenText() throws {
         let data = try TestData()
         defer { data.remove() }
