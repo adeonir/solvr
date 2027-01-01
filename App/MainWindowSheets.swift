@@ -37,6 +37,7 @@ final class MainWindowSheets {
     var typedTitle = ""
     var searchQuery = "" {
         didSet {
+            updateSearchSession()
             if searchQuery != oldValue {
                 searchSelectionID = nil
             }
@@ -44,7 +45,10 @@ final class MainWindowSheets {
     }
 
     private(set) var searchSelectionID: UUID?
+    private(set) var revealSelectionCount = 0
     private(set) var hasUnreadableActiveSheets = false
+    @ObservationIgnored private var searchClosedFolderIDs: Set<UUID>?
+    @ObservationIgnored private var openedAnotherSheetInSearch = false
 
     var searchResults: [SheetSearchResult]? {
         guard selectedDeletedID == nil,
@@ -100,6 +104,8 @@ final class MainWindowSheets {
     /// Runs at launch and each time the window opens again, which starts on the last active sheet with
     /// Recently Deleted collapsed.
     func load() {
+        searchClosedFolderIDs = nil
+        openedAnotherSheetInSearch = false
         searchQuery = ""
         searchSelectionID = nil
         selectedDeletedID = nil
@@ -257,6 +263,9 @@ final class MainWindowSheets {
         renameOpenSheet()
         selectedDeletedID = nil
         guard id != selectedID else { return }
+        if searchClosedFolderIDs != nil {
+            openedAnotherSheetInSearch = true
+        }
         selectedID = id
         telemetry?.record(.openSheet)
     }
@@ -290,6 +299,30 @@ final class MainWindowSheets {
         let target = searchSelectionID.flatMap { id in results.first { $0.id == id } } ?? results[0]
         open(target.id)
         return target
+    }
+
+    private func updateSearchSession() {
+        if searchResults != nil {
+            if searchClosedFolderIDs == nil {
+                searchClosedFolderIDs = folderList.closedIDs
+                openedAnotherSheetInSearch = false
+            }
+        } else if searchClosedFolderIDs != nil {
+            endSearchSession()
+        }
+    }
+
+    private func endSearchSession() {
+        guard let previousClosedIDs = searchClosedFolderIDs else { return }
+        searchClosedFolderIDs = nil
+        folderList.restoreClosed(previousClosedIDs)
+        if openedAnotherSheetInSearch {
+            openedAnotherSheetInSearch = false
+            if let sheet = sheets.first(where: { $0.id == selectedID }) {
+                openFolder(of: sheet)
+                revealSelectionCount += 1
+            }
+        }
     }
 
     func edit(_ text: String) {

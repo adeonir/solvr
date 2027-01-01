@@ -83,6 +83,11 @@ final class FolderList {
         storeClosedIDs()
     }
 
+    func restoreClosed(_ ids: Set<UUID>) {
+        closedIDs = ids
+        storeClosedIDs()
+    }
+
     private func storeClosedIDs() {
         defaults.set(closedIDs.map(\.uuidString), forKey: Self.closedKey)
     }

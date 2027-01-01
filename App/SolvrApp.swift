@@ -96,6 +96,7 @@ private struct SheetEditorView: View {
     @State private var sheetText = ""
     @State private var displayedActiveSheetID: UUID?
     @State private var searchActivation: SearchEditorActivation?
+    @State private var editorFocusRequest = 0
     @FocusState private var titleFocused: Bool
     @FocusState private var searchFocused: Bool
     @State private var window = MainWindowSheets(
@@ -161,6 +162,7 @@ private struct SheetEditorView: View {
                 SheetTextView(
                     text: $sheetText,
                     searchActivation: $searchActivation,
+                    editorFocusRequest: editorFocusRequest,
                     displayedSheetID: displayedActiveSheetID,
                     results: coordinator.results.map(SheetLineResult.init),
                     typography: typography,
@@ -262,10 +264,23 @@ private struct SheetEditorView: View {
             }
             .padding(.trailing, 10)
             .frame(height: MainWindowLayout.titleBarHeight)
-            if let results {
-                sidebarSearchResults(results)
-            } else {
-                sidebarSheetList
+            ScrollViewReader { proxy in
+                ZStack {
+                    sidebarSheetList
+                        .opacity(results == nil ? 1 : 0)
+                        .accessibilityHidden(results != nil)
+                        .allowsHitTesting(results == nil)
+                    if let results {
+                        sidebarSearchResults(results)
+                            .background(Color(nsColor: palette.sidebar))
+                    }
+                }
+                .onChange(of: window.revealSelectionCount) {
+                    guard let selectedID = window.selectedID else { return }
+                    DispatchQueue.main.async {
+                        proxy.scrollTo(selectedID)
+                    }
+                }
             }
             sidebarSearchField
         }
@@ -350,6 +365,20 @@ private struct SheetEditorView: View {
                     openKeyboardSearchSelection()
                     return .handled
                 }
+                .onExitCommand(perform: clearSearchAndFocusEditor)
+                .pointerStyle(.horizontalText)
+            if !window.searchQuery.isEmpty {
+                Button(action: clearSearch) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color(nsColor: palette.secondaryText))
+                        .frame(width: 16, height: 16)
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .accessibilityLabel("Clear Search")
+                .help("Clear Search")
+            }
         }
         .padding(.horizontal, 12)
         .frame(height: 30)
@@ -363,8 +392,18 @@ private struct SheetEditorView: View {
                 .strokeBorder(searchFocused ? Color.accentColor : Color(nsColor: palette.border), lineWidth: searchFocused ? 2 : 1)
                 .allowsHitTesting(false)
         }
-        .pointerStyle(.horizontalText)
         .padding(8)
+    }
+
+    private func clearSearch() {
+        window.searchQuery = ""
+        searchFocused = true
+    }
+
+    private func clearSearchAndFocusEditor() {
+        window.searchQuery = ""
+        searchFocused = false
+        editorFocusRequest += 1
     }
 
     private static let minimumDropStripHeight: CGFloat = 40
@@ -378,6 +417,7 @@ private struct SheetEditorView: View {
         LazyVStack(spacing: 4) {
             ForEach(unfiledSheets) { sheet in
                 sidebarRow(sheet)
+                    .id(sheet.id)
             }
             recentlyDeletedSection
         }
@@ -485,6 +525,7 @@ private struct SheetEditorView: View {
             ForEach(contents) { sheet in
                 sidebarRow(sheet)
                     .padding(.bottom, sheet.id == contents.last?.id ? 8 : 0)
+                    .id(sheet.id)
             }
         }
     }
@@ -828,6 +869,7 @@ private struct SearchEditorActivation {
 private struct SheetTextView: NSViewRepresentable {
     @Binding var text: String
     @Binding var searchActivation: SearchEditorActivation?
+    var editorFocusRequest: Int
     var displayedSheetID: UUID?
     var results: [SheetLineResult]
     var typography: SheetTypography
@@ -904,12 +946,21 @@ private struct SheetTextView: NSViewRepresentable {
                 coordinator.focusSearchMatch(activation, in: textView)
             }
         }
+        if editorFocusRequest != coordinator.handledEditorFocusRequest {
+            coordinator.handledEditorFocusRequest = editorFocusRequest
+            DispatchQueue.main.async {
+                guard let window = textView.window else { return }
+                window.makeFirstResponder(textView)
+            }
+        }
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: SheetTextView
+        var handledEditorFocusRequest: Int
         init(_ parent: SheetTextView) {
             self.parent = parent
+            handledEditorFocusRequest = parent.editorFocusRequest
         }
 
         @MainActor
