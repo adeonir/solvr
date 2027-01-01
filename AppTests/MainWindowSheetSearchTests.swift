@@ -49,6 +49,19 @@ struct MainWindowSheetSearchTests {
         #expect(window.searchResults == nil)
     }
 
+    @Test func searchKeepsReadableMatchesWhenAnActiveSheetCannotBeRead() throws {
+        let data = try TestData()
+        defer { data.remove() }
+        let rent = try data.sheet("Rent")
+        let unreadable = data.sheets.folder.appending(path: "\(UUID().uuidString).md")
+        try Data("not frontmatter".utf8).write(to: unreadable)
+        let window = data.launch().window
+
+        window.searchQuery = "Rent"
+
+        #expect(window.searchResults?.map(\.id) == [rent.id])
+    }
+
     @Test func matchesEachActiveSheetThroughItsTitleOrWrittenText() throws {
         let data = try TestData()
         defer { data.remove() }

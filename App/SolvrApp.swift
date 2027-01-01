@@ -290,12 +290,20 @@ private struct SheetEditorView: View {
     private func sidebarSearchResults(_ results: [SheetSearchResult]) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 4) {
-                Text(results.isEmpty ? "No Results" : results.count == 1 ? "1 Result" : "\(results.count) Results")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color(nsColor: palette.secondaryText))
-                    .padding(.horizontal, 12)
-                    .frame(height: 24)
-                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 8) {
+                    Text(results.isEmpty ? "No Results" : results.count == 1 ? "1 Result" : "\(results.count) Results")
+                        .font(.system(size: 12, weight: .semibold))
+                        .fixedSize(horizontal: true, vertical: false)
+                        .accessibilityAddTraits(.isHeader)
+                    if window.hasUnreadableActiveSheets {
+                        Text("Some sheets couldn’t be read.")
+                            .font(.system(size: 11))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .foregroundStyle(Color(nsColor: palette.secondaryText))
+                .padding(.horizontal, 12)
+                .frame(minHeight: 24)
                 ForEach(results) { result in
                     sidebarRow(result.sheet)
                 }

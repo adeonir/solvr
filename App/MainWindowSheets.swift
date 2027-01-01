@@ -36,6 +36,7 @@ final class MainWindowSheets {
 
     var typedTitle = ""
     var searchQuery = ""
+    private(set) var hasUnreadableActiveSheets = false
 
     var searchResults: [SheetSearchResult]? {
         SheetSearchResult.matches(searchQuery, in: sheets)
@@ -91,6 +92,7 @@ final class MainWindowSheets {
         do {
             let result = try store.list()
             sheets = result.sheets
+            hasUnreadableActiveSheets = !result.skipped.isEmpty
             for skipped in result.skipped {
                 logger.error("Skipped \(skipped.url.path): \(skipped.reason)")
                 telemetry?.recordFailure(of: .readSheet, category: .unreadableFile)
