@@ -55,6 +55,7 @@ Solvr is a beautiful text calculator for Mac. It combines a calculation language
 - Delete migration scaffolding, such as a conditional compilation guard or a compatibility shim, once its condition can no longer be false; do not leave it disabled.
 - Commits follow Conventional Commits in English, with `docs:` for document-only changes so far.
 - Conventional commit messages carry the Linear issue they implement as the scope, in lowercase, e.g. `feat(adk-233): add the Solvr core package`. A fix made after a task is integrated into its spec branch takes the spec's issue as scope.
+- Write a pull request title as `type: description`, without the Linear issue as the scope, e.g. `feat: add the Solvr core package`.
 - Pull requests merge into `main` with a merge commit.
 
 ## Issue tracker
