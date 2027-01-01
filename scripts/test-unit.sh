@@ -6,6 +6,7 @@
 set -euo pipefail
 
 cd "${0:A:h}/.."
+source scripts/xcodebuild-options.sh
 
 if (( $# == 0 )); then
     print -u2 "usage: ${0:t} <AppTests|CoreTests>[/<Suite>[/<testMethod>()]]..."
@@ -24,8 +25,8 @@ bundle=$results/unit.xcresult
 
 xcodegen generate --quiet
 run_status=0
-xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' test "${@/#/-only-testing:}" \
-    -resultBundlePath "$bundle" CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Automatic >"$log" 2>&1 || run_status=$?
+xcodebuild "${project[@]}" test "${@/#/-only-testing:}" \
+    -resultBundlePath "$bundle" "${signing[@]}" >"$log" 2>&1 || run_status=$?
 if (( run_status != 0 )) && grep -E '(^|[^A-Za-z])error: ' "$log" | grep -E '\.(swift|c|m|h|yml):[0-9]+|xcodebuild: error' >&2; then
     exit $run_status
 fi

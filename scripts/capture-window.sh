@@ -14,13 +14,14 @@ window=$1
 output=${2:A}
 shift 2
 cd "${0:A:h}/.."
+source scripts/xcodebuild-options.sh
 
 fail() {
     print -u2 "error: $1"
     exit 1
 }
 
-products=$(xcodebuild -project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS' -showBuildSettings 2>/dev/null |
+products=$(xcodebuild "${project[@]}" -showBuildSettings 2>/dev/null |
     sed -n 's/^ *BUILT_PRODUCTS_DIR = //p' | head -1)
 binary=$products/Solvr.app/Contents/MacOS/Solvr
 [[ -x $binary ]] || fail "no Debug build at $products; build the Solvr scheme first"

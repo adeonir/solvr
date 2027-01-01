@@ -6,6 +6,7 @@
 set -euo pipefail
 
 cd "${0:A:h}/.."
+source scripts/xcodebuild-options.sh
 
 if (( $# == 0 )); then
     print -u2 "usage: ${0:t} <Suite>[/<testMethod>]..."
@@ -16,8 +17,6 @@ scripts/require-no-solvr.sh
 
 results=$(mktemp -d)
 log=$results/xcodebuild.log
-project=(-project Solvr.xcodeproj -scheme Solvr -destination 'platform=macOS')
-signing=(CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Automatic)
 
 xcodegen generate --quiet
 if ! xcodebuild "${project[@]}" build-for-testing "${signing[@]}" >"$log" 2>&1; then
