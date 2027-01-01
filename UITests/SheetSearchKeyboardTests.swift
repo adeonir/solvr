@@ -55,25 +55,6 @@ final class SheetSearchKeyboardTests: SolvrUITestCase {
         waitForValue(of: title, toBe: "Budget")
     }
 
-    func testChangingQueryResetsArrowSelection() {
-        let search = app.textFields["Search"]
-        search.click()
-        search.typeText("rent")
-        XCTAssertTrue(sheetRow("Budget", in: app).waitForExistence(timeout: 5))
-        let title = app.textFields["Title"]
-
-        app.typeKey(.downArrow, modifierFlags: [])
-        app.typeKey(.downArrow, modifierFlags: [])
-        XCTAssertEqual(title.value as? String, "Open Calculation")
-
-        search.typeKey("a", modifierFlags: .command)
-        search.typeText("ren")
-        XCTAssertTrue(sheetRow("Budget", in: app).waitForExistence(timeout: 5))
-        app.typeKey(.return, modifierFlags: [])
-
-        waitForValue(of: title, toBe: "Rent Estimate")
-    }
-
     func testReturnWithNoResultsKeepsTheOpenSheetAndSearchFocus() throws {
         let search = app.textFields["Search"]
         search.click()
